@@ -65,8 +65,8 @@ class DecompositionAwareObserverTest {
 
         var observer = DecompositionAwareObserver.wrap(delegate, List.of(mapping0, mapping1));
 
-        var result0 = new MappingExecutionResult(10, 5, 1, 0, Duration.ofMillis(100), CompletionReason.EXHAUSTED);
-        var result1 = new MappingExecutionResult(20, 8, 2, 1, Duration.ofMillis(200), CompletionReason.EXHAUSTED);
+        var result0 = new MappingExecutionResult(10, 5, 1, 0, Duration.ofMillis(100), CompletionReason.END_OF_SOURCE);
+        var result1 = new MappingExecutionResult(20, 8, 2, 1, Duration.ofMillis(200), CompletionReason.END_OF_SOURCE);
 
         observer.onMappingComplete(mapping0, result0);
         observer.onMappingComplete(mapping1, result1);

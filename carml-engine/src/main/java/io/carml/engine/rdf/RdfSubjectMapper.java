@@ -116,8 +116,6 @@ public class RdfSubjectMapper {
     }
 
     public Result map(ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
-        LOG.debug("Determining subjects ...");
-
         // graphs to be used when generating statements in predicate object mapper
         Set<MappedValue<Resource>> graphs = graphGenerators.stream()
                 .flatMap(graph -> graph.apply(expressionEvaluation, datatypeMapper).stream())
@@ -125,7 +123,11 @@ public class RdfSubjectMapper {
 
         var subjects = Set.copyOf(subjectGenerator.apply(expressionEvaluation, datatypeMapper));
 
-        LOG.debug("Determined subjects {}", subjects);
+        if (LOG.isTraceEnabled()) {
+            LOG.trace(
+                    "Determined subjects: {}",
+                    subjects.stream().map(MappedValue::getValue).toList());
+        }
 
         if (subjects.isEmpty()) {
             return resultOf(subjects, Set.of(), Flux.empty());
@@ -154,9 +156,11 @@ public class RdfSubjectMapper {
 
     private Flux<MappingResult<Statement>> mapTypeStatements(
             Set<MappedValue<Resource>> subjects, Set<MappedValue<Resource>> graphs) {
-        LOG.debug(
-                "Generating triples for subjects: {}",
-                subjects.stream().map(MappedValue::getValue).toList());
+        if (LOG.isTraceEnabled()) {
+            LOG.trace(
+                    "Generating triples for subjects: {}",
+                    subjects.stream().map(MappedValue::getValue).toList());
+        }
 
         Stream<MappingResult<Statement>> typeStatementStream = streamCartesianProductMappedStatements(
                 subjects,

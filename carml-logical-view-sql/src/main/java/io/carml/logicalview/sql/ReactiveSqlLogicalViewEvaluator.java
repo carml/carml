@@ -1,5 +1,7 @@
 package io.carml.logicalview.sql;
 
+import static io.carml.util.LogUtil.log;
+
 import io.carml.logicalsourceresolver.ResolvedSource;
 import io.carml.logicalview.DefaultLogicalViewEvaluator;
 import io.carml.logicalview.EvaluationContext;
@@ -80,7 +82,7 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
             LogicalView view, Function<Source, ResolvedSource<?>> sourceResolver, EvaluationContext context) {
         return Flux.defer(() -> {
             var compiledSql = ReactiveSqlViewCompiler.compile(view, context, dialect);
-            LOG.debug("Executing reactive SQL query for view [{}]", view.getResourceName());
+            LOG.debug("Executing reactive SQL query for view {}", log(view));
             return streamQuery(compiledSql, view);
         });
     }

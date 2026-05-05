@@ -80,7 +80,7 @@ public final class ModelSerializer {
             Set<Namespace> namespaces,
             boolean causedException) {
         if (resource instanceof IRI) {
-            return String.format("resource <%s>", resource.stringValue());
+            return String.format("<%s>", resource.stringValue());
         }
 
         Model reverseBNodeDescription = new LinkedHashModel();

@@ -1,6 +1,7 @@
 package io.carml.engine.rdf;
 
 import static io.carml.util.LogUtil.exception;
+import static io.carml.util.LogUtil.log;
 import static io.carml.vocab.Rdf.Rr;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
@@ -127,7 +128,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
             @NonNull RdfMapperConfig rdfMapperConfig) {
 
         if (LOG.isDebugEnabled()) {
-            LOG.debug("Creating mapper for TriplesMap {}", triplesMap.getResourceName());
+            LOG.debug("Creating mapper for TriplesMap {}", log(triplesMap));
         }
 
         var subjectMappers = createSubjectMappers(triplesMap, rdfMapperConfig);
@@ -171,7 +172,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
             Map<RefObjectMap, String> refObjectMapPrefixes) {
 
         if (LOG.isDebugEnabled()) {
-            LOG.debug("Creating LV mapper for TriplesMap {}", triplesMap.getResourceName());
+            LOG.debug("Creating LV mapper for TriplesMap {}", log(triplesMap));
         }
 
         // Create a view-specific RdfTermGeneratorFactory with refObjectMapPrefixes so that
@@ -224,7 +225,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         if (LOG.isDebugEnabled()) {
             LOG.debug(
                     "Creating decomposed LV mapper for TriplesMap {} with {} POMs, emitsClassTriples={}",
-                    triplesMap.getResourceName(),
+                    log(triplesMap),
                     activePredicateObjectMaps.size(),
                     emitsClassTriples);
         }
@@ -273,7 +274,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         }
 
         return subjectMaps.stream()
-                .peek(sm -> LOG.debug("Creating mapper for SubjectMap {}", sm.getResourceName()))
+                .peek(sm -> LOG.debug("Creating mapper for SubjectMap {}", log(triplesMap, sm)))
                 .map(sm -> RdfSubjectMapper.of(sm, triplesMap, rdfMapperConfig))
                 .collect(toUnmodifiableSet());
     }
@@ -282,7 +283,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
     private static Set<RdfPredicateObjectMapper> createPredicateObjectMappers(
             TriplesMap triplesMap, RdfMapperConfig rdfMapperConfig) {
         return triplesMap.getPredicateObjectMaps().stream()
-                .peek(pom -> LOG.debug("Creating mapper for PredicateObjectMap {}", pom.getResourceName()))
+                .peek(pom -> LOG.debug("Creating mapper for PredicateObjectMap {}", log(triplesMap, pom)))
                 .map(pom -> RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig))
                 .collect(toUnmodifiableSet());
     }
@@ -333,7 +334,9 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
     @SuppressWarnings("unchecked")
     public Flux<MappingResult<Statement>> map(LogicalSourceRecord<?> logicalSourceRecord) {
         var sourceRecord = (R) logicalSourceRecord.getSourceRecord();
-        LOG.trace("Mapping triples for record {}", logicalSourceRecord);
+        if (LOG.isTraceEnabled()) {
+            LOG.trace("Mapping triples for record from {}", log(logicalSourceRecord.getLogicalSource()));
+        }
         fireMappingStartOnce();
         recordsProcessed = true;
         var expressionEvaluation = expressionEvaluationFactory.apply(sourceRecord);

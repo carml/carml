@@ -99,6 +99,8 @@ abstract class CarmlGatherMap extends CarmlTermMap implements GatherMap {
 
         gathers.forEach(gather -> builder.add(Rdf.Rml.gather, gather.getAsResource()));
 
-        builder.add(Rdf.Rml.allowEmptyListAndContainer, allowEmptyListAndContainer);
+        if (allowEmptyListAndContainer) {
+            builder.add(Rdf.Rml.allowEmptyListAndContainer, true);
+        }
     }
 }

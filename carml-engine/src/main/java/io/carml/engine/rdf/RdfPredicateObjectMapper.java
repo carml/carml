@@ -179,7 +179,7 @@ public class RdfPredicateObjectMapper {
             Set<BaseObjectMap> objectMaps, TriplesMap triplesMap, RdfTermGeneratorFactory termGeneratorFactory) {
         return objectMaps.stream()
                 .filter(ObjectMap.class::isInstance)
-                .peek(objectMap -> LOG.debug("Creating term generator for ObjectMap {}", objectMap.getResourceName()))
+                .peek(objectMap -> LOG.debug("Creating term generator for ObjectMap {}", log(triplesMap, objectMap)))
                 .map(objectMap -> {
                     try {
                         return termGeneratorFactory.getObjectGenerator((ObjectMap) objectMap);
@@ -198,7 +198,7 @@ public class RdfPredicateObjectMapper {
         if (LOG.isDebugEnabled()) {
             LOG.debug(
                     "Checking if logicalSource for parent triples map {} is equal",
-                    refObjectMap.getParentTriplesMap().getResourceName());
+                    log(refObjectMap.getParentTriplesMap()));
         }
 
         var parentLogicalSource =
@@ -235,7 +235,7 @@ public class RdfPredicateObjectMapper {
 
         return objectMaps.stream()
                 .filter(RefObjectMap.class::isInstance)
-                .peek(objectMap -> LOG.debug("Creating mapper for RefObjectMap {}", objectMap.getResourceName()))
+                .peek(objectMap -> LOG.debug("Creating mapper for RefObjectMap {}", log(triplesMap, objectMap)))
                 .map(RefObjectMap.class::cast)
                 .filter(refObjMap -> refObjMap.getJoinConditions().isEmpty() || refObjMap.isSelfJoining(triplesMap))
                 // ref object maps without joins MUST have an identical logical source.

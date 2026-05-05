@@ -19,7 +19,7 @@ class TriplesMapRdfSerializeTest {
     private RmlMappingLoader mappingLoader;
 
     @BeforeEach
-    public void init() {
+    void init() {
         mappingLoader = RmlMappingLoader.build();
     }
 

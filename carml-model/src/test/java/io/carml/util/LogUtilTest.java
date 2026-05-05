@@ -62,7 +62,7 @@ class LogUtilTest {
         var logMsg = LogUtil.log(resource);
 
         // Then
-        assertThat(logMsg, is("resource <http://example.org/tm>"));
+        assertThat(logMsg, is("<http://example.org/tm>"));
     }
 
     @Test
@@ -96,8 +96,8 @@ class LogUtilTest {
         assertThat(
                 logMsg,
                 equalToCompressingWhiteSpace(
-                        "resource <http://example.org/tm>," //
-                                + " resource <http://example.org/sm>"));
+                        "<http://example.org/tm>," //
+                                + " <http://example.org/sm>"));
     }
 
     @Test
@@ -109,7 +109,7 @@ class LogUtilTest {
         var exceptionMsg = LogUtil.exception(resource);
 
         // Then
-        assertThat(exceptionMsg, is("resource <http://example.org/tm>"));
+        assertThat(exceptionMsg, is("<http://example.org/tm>"));
     }
 
     @Test
@@ -143,7 +143,7 @@ class LogUtilTest {
         assertThat(
                 exceptionMsg,
                 equalToCompressingWhiteSpace(
-                        "resource <http://example.org/tm>," //
-                                + " resource <http://example.org/sm>"));
+                        "<http://example.org/tm>," //
+                                + " <http://example.org/sm>"));
     }
 }

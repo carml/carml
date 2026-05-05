@@ -1,5 +1,7 @@
 package io.carml.engine;
 
+import static io.carml.util.LogUtil.log;
+
 import io.carml.logicalview.LogicalViewEvaluator;
 import io.carml.logicalview.ViewIteration;
 import io.carml.model.LogicalTarget;
@@ -47,26 +49,43 @@ public final class LoggingObserver implements MappingExecutionObserver {
     @Override
     public void onMappingStart(ResolvedMapping mapping) {
         if (LOG.isInfoEnabled()) {
-            LOG.info(
-                    "Mapping {} started (view: {})",
-                    mapping.getOriginalTriplesMap().getResourceName(),
-                    mapping.getEffectiveView().getResourceName());
+            LOG.info("Mapping {} started", log(mapping.getOriginalTriplesMap()));
         }
     }
 
     @Override
     public void onMappingComplete(ResolvedMapping mapping, MappingExecutionResult result) {
         if (LOG.isInfoEnabled()) {
-            LOG.info(
-                    "Mapping {} completed: {} statements, {} iterations, {} deduplicated, {} errors ({}, reason: {})",
-                    mapping.getOriginalTriplesMap().getResourceName(),
-                    formatNumber(result.statementsGenerated()),
-                    formatNumber(result.iterationsProcessed()),
-                    formatNumber(result.iterationsDeduplicated()),
-                    formatNumber(result.errorsEncountered()),
-                    formatDuration(result.duration()),
-                    result.completionReason());
+            LOG.info("Mapping {} completed: {}", log(mapping.getOriginalTriplesMap()), formatSummary(result));
         }
+    }
+
+    /**
+     * Formats the human-readable summary for {@code onMappingComplete}. Always shows statement
+     * count, iteration count, and duration. Deduplication and error counts are included only when
+     * non-zero; the completion reason is shown only when it differs from the normal
+     * {@link CompletionReason#END_OF_SOURCE} terminal state.
+     */
+    static String formatSummary(MappingExecutionResult result) {
+        var summary = new StringBuilder();
+        summary.append(formatNumber(result.statementsGenerated())).append(" statements, ");
+        summary.append(formatNumber(result.iterationsProcessed())).append(" iterations");
+        if (result.iterationsDeduplicated() > 0) {
+            summary.append(", ")
+                    .append(formatNumber(result.iterationsDeduplicated()))
+                    .append(" deduplicated");
+        }
+        if (result.errorsEncountered() > 0) {
+            summary.append(", ")
+                    .append(formatNumber(result.errorsEncountered()))
+                    .append(" errors");
+        }
+        summary.append(" (").append(formatDuration(result.duration()));
+        if (result.completionReason() != CompletionReason.END_OF_SOURCE) {
+            summary.append(", reason: ").append(result.completionReason());
+        }
+        summary.append(")");
+        return summary.toString();
     }
 
     @Override
@@ -74,7 +93,7 @@ public final class LoggingObserver implements MappingExecutionObserver {
         if (LOG.isDebugEnabled()) {
             LOG.debug(
                     "Mapping {} checkpoint: {} statements (+{}), {} iterations (+{}) (total: {}, since last: {})",
-                    mapping.getOriginalTriplesMap().getResourceName(),
+                    log(mapping.getOriginalTriplesMap()),
                     formatNumber(checkpoint.totalStatementsGenerated()),
                     formatNumber(checkpoint.statementsGeneratedSinceLastCheckpoint()),
                     formatNumber(checkpoint.totalIterationsProcessed()),
@@ -87,32 +106,58 @@ public final class LoggingObserver implements MappingExecutionObserver {
     @Override
     public void onViewEvaluationStart(ResolvedMapping mapping, LogicalViewEvaluator evaluator) {
         if (LOG.isDebugEnabled()) {
-            LOG.debug(
-                    "View {} evaluation started (evaluator: {})",
-                    mapping.getEffectiveView().getResourceName(),
-                    evaluator.getClass().getSimpleName());
+            if (mapping.isImplicitView()) {
+                LOG.debug(
+                        "Implicit view of TriplesMap {} evaluation started (evaluator: {})",
+                        log(mapping.getOriginalTriplesMap()),
+                        evaluator.getClass().getSimpleName());
+            } else {
+                LOG.debug(
+                        "View {} (derived from TriplesMap {}) evaluation started (evaluator: {})",
+                        log(mapping.getEffectiveView()),
+                        log(mapping.getOriginalTriplesMap()),
+                        evaluator.getClass().getSimpleName());
+            }
         }
     }
 
     @Override
     public void onViewIteration(ResolvedMapping mapping, ViewIteration iteration) {
         if (LOG.isTraceEnabled()) {
-            LOG.trace(
-                    "View {} iteration {} (keys: {})",
-                    mapping.getEffectiveView().getResourceName(),
-                    iteration.getIndex(),
-                    iteration.getKeys());
+            if (mapping.isImplicitView()) {
+                LOG.trace(
+                        "Implicit view of TriplesMap {} iteration {} (keys: {})",
+                        log(mapping.getOriginalTriplesMap()),
+                        iteration.getIndex(),
+                        iteration.getKeys());
+            } else {
+                LOG.trace(
+                        "View {} (derived from TriplesMap {}) iteration {} (keys: {})",
+                        log(mapping.getEffectiveView()),
+                        log(mapping.getOriginalTriplesMap()),
+                        iteration.getIndex(),
+                        iteration.getKeys());
+            }
         }
     }
 
     @Override
     public void onViewEvaluationComplete(ResolvedMapping mapping, long iterationCount, Duration duration) {
         if (LOG.isDebugEnabled()) {
-            LOG.debug(
-                    "View {} evaluation completed: {} iterations ({})",
-                    mapping.getEffectiveView().getResourceName(),
-                    formatNumber(iterationCount),
-                    formatDuration(duration));
+            if (mapping.isImplicitView()) {
+                LOG.debug(
+                        "Implicit view of TriplesMap {} evaluation completed: {} iterations ({})",
+                        log(mapping.getOriginalTriplesMap()),
+                        formatNumber(iterationCount),
+                        formatDuration(duration));
+            } else {
+                LOG.debug(
+                        "View {} (derived from TriplesMap {}) evaluation completed: {} iterations ({})",
+                        log(mapping.getEffectiveView()),
+                        log(mapping.getOriginalTriplesMap()),
+                        formatNumber(iterationCount),
+                        formatDuration(duration));
+            }
         }
     }
 
@@ -124,7 +169,7 @@ public final class LoggingObserver implements MappingExecutionObserver {
             // results aggregate across iterations, so no single ResolvedMapping is meaningful).
             LOG.trace(
                     "Mapping {} generated statement: {} (iteration: {}, logicalTargets: {})",
-                    mapping != null ? mapping.getOriginalTriplesMap().getResourceName() : "n/a",
+                    mapping != null ? log(mapping.getOriginalTriplesMap()) : "n/a",
                     statement,
                     source != null ? source.getIndex() : "n/a",
                     logicalTargets != null ? logicalTargets.size() : 0);
@@ -135,23 +180,21 @@ public final class LoggingObserver implements MappingExecutionObserver {
     public void onIterationDeduplicated(ResolvedMapping mapping, ViewIteration iteration) {
         if (LOG.isTraceEnabled()) {
             LOG.trace(
-                    "Mapping {} deduplicated iteration {}",
-                    mapping.getOriginalTriplesMap().getResourceName(),
-                    iteration.getIndex());
+                    "Mapping {} deduplicated iteration {}", log(mapping.getOriginalTriplesMap()), iteration.getIndex());
         }
     }
 
     @Override
     public void onError(ResolvedMapping mapping, ViewIteration iteration, MappingError error) {
         if (LOG.isWarnEnabled()) {
-            var mappingName = mapping.getOriginalTriplesMap().getResourceName();
+            var mappingDescription = log(mapping.getOriginalTriplesMap());
             var iterationIndex = iteration != null ? String.valueOf(iteration.getIndex()) : "n/a";
             var expression = error.expression().orElse("n/a");
 
             if (error.cause().isPresent()) {
                 LOG.warn(
                         "Mapping {} error at iteration {}: {} (expression: {})",
-                        mappingName,
+                        mappingDescription,
                         iterationIndex,
                         error.message(),
                         expression,
@@ -159,7 +202,7 @@ public final class LoggingObserver implements MappingExecutionObserver {
             } else {
                 LOG.warn(
                         "Mapping {} error at iteration {}: {} (expression: {})",
-                        mappingName,
+                        mappingDescription,
                         iterationIndex,
                         error.message(),
                         expression);

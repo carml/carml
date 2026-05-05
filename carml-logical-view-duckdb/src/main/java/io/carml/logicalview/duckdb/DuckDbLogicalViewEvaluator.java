@@ -1,5 +1,7 @@
 package io.carml.logicalview.duckdb;
 
+import static io.carml.util.LogUtil.log;
+
 import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.logicalsourceresolver.ResolvedSource;
 import io.carml.logicalview.DefaultLogicalViewEvaluator;
@@ -281,7 +283,7 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
             UnaryOperator<String> sourceTableResolver = sourceTableCache != null ? this::resolveSourceTable : null;
             var compiledView = DuckDbViewCompiler.compile(
                     view, context, sourceTableResolver, databaseAttacher, ndjsonTranscodeCache, mapping);
-            LOG.debug("Executing DuckDB query for view [{}]", view.getResourceName());
+            LOG.debug("Executing DuckDB query for view {}", log(view));
 
             statement = connection.createStatement();
             resultSet = statement.executeQuery(compiledView.sql());
@@ -335,7 +337,7 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
                 return arrowLoader;
             }
         }
-        LOG.debug("Using JDBC row-by-row transfer for view [{}]", view.getResourceName());
+        LOG.debug("Using JDBC row-by-row transfer for view {}", log(view));
         return new JdbcBatchLoader(
                 resultSet, columnDescriptor, compiledView, referenceableKeys, retainSourceEvaluation);
     }

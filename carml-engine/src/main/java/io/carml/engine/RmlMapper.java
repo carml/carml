@@ -541,7 +541,7 @@ public abstract class RmlMapper<T, K> {
     private <R> Flux<R> withCompletionCallbacks(Flux<R> downstream, ResolvedMapping rm, PipelineCounters counters) {
         return downstream
                 .doOnError(ex -> counters.errorCount.incrementAndGet())
-                .doOnComplete(() -> fireMappingComplete(rm, counters, CompletionReason.EXHAUSTED))
+                .doOnComplete(() -> fireMappingComplete(rm, counters, CompletionReason.END_OF_SOURCE))
                 .doOnError(ex -> fireMappingComplete(rm, counters, CompletionReason.ERROR));
     }
 

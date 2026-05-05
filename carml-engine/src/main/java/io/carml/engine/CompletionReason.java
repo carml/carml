@@ -5,8 +5,8 @@ package io.carml.engine;
  */
 public enum CompletionReason {
 
-    /** All source data was processed (batch mode). */
-    EXHAUSTED,
+    /** Source data was fully consumed; mapping completed normally. */
+    END_OF_SOURCE,
 
     /** Execution was cancelled via {@link MappingExecution#cancel()} (streaming mode). */
     CANCELLED,

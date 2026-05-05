@@ -45,7 +45,7 @@ import org.eclipse.rdf4j.model.Statement;
  *   <tr><td>{@code carml.statements.total}</td><td>Counter</td><td>—</td>
  *       <td>Total statements generated across all mappings</td></tr>
  *   <tr><td>{@code carml.mapping.completed}</td><td>Counter</td><td>{@code triples_map}, {@code reason}</td>
- *       <td>Completed mapping executions by reason (EXHAUSTED, CANCELLED, ERROR)</td></tr>
+ *       <td>Completed mapping executions by reason (END_OF_SOURCE, CANCELLED, ERROR)</td></tr>
  *   <tr><td>{@code carml.mapping.statements}</td><td>DistributionSummary</td><td>{@code triples_map}</td>
  *       <td>Statements produced per mapping execution (count/total/max/mean)</td></tr>
  *   <tr><td>{@code carml.view.evaluation.iterations}</td><td>DistributionSummary</td>
@@ -181,9 +181,7 @@ public final class MetricsObserver implements MappingExecutionObserver {
     @Override
     public void onViewEvaluationComplete(ResolvedMapping mapping, long iterationCount, Duration duration) {
         var evaluatorName = evaluatorPerMapping.getOrDefault(mapping, UNKNOWN);
-        var viewName = mapping.getEffectiveView().getResourceName();
-
-        var resolvedViewName = viewName != null ? viewName : UNKNOWN;
+        var resolvedViewName = viewTagName(mapping);
 
         Timer.builder("carml.view.evaluation.duration")
                 .description("View evaluation time per view and evaluator")
@@ -230,6 +228,20 @@ public final class MetricsObserver implements MappingExecutionObserver {
 
     private static String mappingName(ResolvedMapping mapping) {
         var name = mapping.getOriginalTriplesMap().getResourceName();
+        return name != null ? name : UNKNOWN;
+    }
+
+    /**
+     * Returns the tag value for the {@code view} dimension. Implicit views (synthetic wrappers
+     * around bare {@code rml:LogicalSource}) carry blank-node-style ids that are unstable across
+     * runs and useless for traceability, so the original TriplesMap's resource name is used
+     * instead. Explicit RML-LV views keep their own resource name.
+     */
+    private static String viewTagName(ResolvedMapping mapping) {
+        if (mapping.isImplicitView()) {
+            return mappingName(mapping);
+        }
+        var name = mapping.getEffectiveView().getResourceName();
         return name != null ? name : UNKNOWN;
     }
 }

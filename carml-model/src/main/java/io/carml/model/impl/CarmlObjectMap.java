@@ -109,15 +109,4 @@ public class CarmlObjectMap extends CarmlGatherMap implements ObjectMap {
             return this;
         }
     }
-
-    // // TODO this shouldnt be necessary, maybe we need something like https://github.com/xvik/generics-resolver
-    // @Override
-    // public void setGathers(List<ObjectMap> gathers) {
-    //     super.setGathers(gathers);
-    // }
-    //
-    // @Override
-    // public void setAllowEmptyListAndContainer(boolean allowEmptyListAndContainer) {
-    //     super.setAllowEmptyListAndContainer(allowEmptyListAndContainer);
-    // }
 }

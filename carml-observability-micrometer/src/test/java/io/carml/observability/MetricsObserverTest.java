@@ -282,7 +282,7 @@ class MetricsObserverTest {
 
             var counter = registry.get("carml.mapping.completed")
                     .tag("triples_map", "tm1")
-                    .tag("reason", "EXHAUSTED")
+                    .tag("reason", "END_OF_SOURCE")
                     .counter();
             assertThat(counter.count(), is(1.0));
         }
@@ -298,13 +298,13 @@ class MetricsObserverTest {
             observer.onMappingComplete(
                     rm2, new MappingExecutionResult(0, 0, 0, 1, Duration.ofMillis(10), CompletionReason.ERROR));
 
-            var exhausted = registry.get("carml.mapping.completed")
-                    .tag("reason", "EXHAUSTED")
+            var endOfSource = registry.get("carml.mapping.completed")
+                    .tag("reason", "END_OF_SOURCE")
                     .counter();
             var error = registry.get("carml.mapping.completed")
                     .tag("reason", "ERROR")
                     .counter();
-            assertThat(exhausted.count(), is(1.0));
+            assertThat(endOfSource.count(), is(1.0));
             assertThat(error.count(), is(1.0));
         }
     }
@@ -370,7 +370,7 @@ class MetricsObserverTest {
     private static MappingExecutionResult result(
             long statements, long iterations, long deduplicated, Duration duration) {
         return new MappingExecutionResult(
-                statements, iterations, deduplicated, 0, duration, CompletionReason.EXHAUSTED);
+                statements, iterations, deduplicated, 0, duration, CompletionReason.END_OF_SOURCE);
     }
 
     private static CheckpointInfo checkpoint(long statementsDelta, long statementsTotal) {

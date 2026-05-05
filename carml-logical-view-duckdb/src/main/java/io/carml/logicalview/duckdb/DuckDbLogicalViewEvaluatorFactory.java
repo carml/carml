@@ -1,5 +1,7 @@
 package io.carml.logicalview.duckdb;
 
+import static io.carml.util.LogUtil.log;
+
 import com.google.auto.service.AutoService;
 import io.carml.logicalsourceresolver.MatchedLogicalSourceResolverFactory.MatchScore;
 import io.carml.logicalview.EvaluationContext;
@@ -309,7 +311,7 @@ public class DuckDbLogicalViewEvaluatorFactory
         try {
             var tempDir = Files.createTempDirectory("carml-duckdb-");
             var dbPath = tempDir.resolve("carml.duckdb");
-            LOG.info("Creating on-disk DuckDB database at: {}", dbPath);
+            LOG.debug("Creating on-disk in-process DB at: {}", dbPath);
             var conn = DriverManager.getConnection("jdbc:duckdb:" + dbPath);
 
             var spillDir = applyOnDiskSettings(conn, dbPath, memoryLimit);
@@ -404,22 +406,22 @@ public class DuckDbLogicalViewEvaluatorFactory
             if (threads < availableProcessors) {
                 stmt.execute("SET threads = %d".formatted(threads));
             }
-            LOG.info(
-                    "Set DuckDB threads to {} ({}MB available / 250MB per thread)",
+            LOG.debug(
+                    "Set in-process DB threads to {} ({}MB available / 250MB per thread)",
                     threads,
                     totalAvailable / (1024 * 1024));
 
             // 2. Set memory_limit (buffer pool size)
             if (memoryLimitOverride != null && !memoryLimitOverride.isBlank()) {
                 stmt.execute("SET memory_limit = '%s'".formatted(memoryLimitOverride));
-                LOG.info("Set DuckDB memory_limit to {} (user-specified)", memoryLimitOverride);
+                LOG.debug("Set in-process DB memory_limit to {} (user-specified)", memoryLimitOverride);
             } else {
                 // Buffer pool = total available minus non-buffer overhead per thread
                 var bufferPoolBytes =
                         Math.max(50L * 1024 * 1024, totalAvailable - threads * NON_BUFFER_OVERHEAD_PER_THREAD_BYTES);
                 stmt.execute("SET memory_limit = '%dB'".formatted(bufferPoolBytes));
-                LOG.info(
-                        "Set DuckDB memory_limit to {}MB ({}MB available - {} threads * 150MB non-buffer overhead)",
+                LOG.debug(
+                        "Set in-process DB memory_limit to {}MB ({}MB available - {} threads * 150MB non-buffer overhead)",
                         bufferPoolBytes / (1024 * 1024),
                         totalAvailable / (1024 * 1024),
                         threads);
@@ -436,7 +438,7 @@ public class DuckDbLogicalViewEvaluatorFactory
             }
             var escapedTempDir = tempDir.toString().replace("'", "''");
             stmt.execute("SET temp_directory = '%s'".formatted(escapedTempDir));
-            LOG.info("Set in-process DB temp_directory to {}", tempDir);
+            LOG.debug("Set in-process DB temp_directory to {}", tempDir);
         } catch (SQLException e) {
             LOG.warn("Failed to configure DuckDB on-disk settings: {}", e.getMessage());
         } catch (IOException e) {
@@ -534,7 +536,7 @@ public class DuckDbLogicalViewEvaluatorFactory
     public Optional<MatchedLogicalViewEvaluator> match(LogicalView view) {
         var visited = new HashSet<LogicalView>();
         if (!allSourcesCompatible(view, visited)) {
-            LOG.debug("View [{}] contains incompatible sources for DuckDB evaluator", view.getResourceName());
+            LOG.debug("View {} contains incompatible sources for DuckDB evaluator", log(view));
             return Optional.empty();
         }
 
@@ -552,13 +554,11 @@ public class DuckDbLogicalViewEvaluatorFactory
             DuckDbViewCompiler.compile(view, EvaluationContext.defaults(), null, null, null, mapping);
         } catch (UnsupportedOperationException e) {
             LOG.debug(
-                    "View [{}] declined by DuckDB evaluator (routing to next evaluator): {}",
-                    view.getResourceName(),
-                    e.getMessage());
+                    "View {} declined by DuckDB evaluator (routing to next evaluator): {}", log(view), e.getMessage());
             return Optional.empty();
         }
 
-        LOG.debug("View [{}] matched for DuckDB evaluator", view.getResourceName());
+        LOG.debug("View {} matched for DuckDB evaluator", log(view));
 
         // Try to create a per-evaluator duplicated connection so multiple views can be evaluated
         // in parallel. DuckDBConnection.duplicate() creates a new connection that shares the same

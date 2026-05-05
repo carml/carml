@@ -3,6 +3,7 @@ package io.carml.logicalview.duckdb;
 import static io.carml.logicalview.duckdb.DuckDbSourceStrategy.ORDINAL_FIELD;
 import static io.carml.logicalview.duckdb.DuckDbSourceStrategy.TYPE_SUFFIX;
 import static io.carml.util.LogUtil.exception;
+import static io.carml.util.LogUtil.log;
 import static org.jooq.impl.DSL.asterisk;
 import static org.jooq.impl.DSL.castNull;
 import static org.jooq.impl.DSL.field;
@@ -446,7 +447,7 @@ public final class DuckDbViewCompiler {
                     .orElseGet(fromStep::getSQL);
         }
 
-        LOG.debug("Compiled DuckDB SQL for view [{}]:\n{}", view.getResourceName(), sql);
+        LOG.debug("Compiled DuckDB SQL for view {}:\n{}", log(view), sql);
 
         // Collect metadata for the evaluator: multi-valued field names and non-scalar type values.
         // This is computed here during compilation because the strategy (which knows about

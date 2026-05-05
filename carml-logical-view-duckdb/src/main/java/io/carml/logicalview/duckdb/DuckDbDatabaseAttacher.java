@@ -141,12 +141,22 @@ public final class DuckDbDatabaseAttacher {
             }
         } catch (SQLException e) {
             throw new IllegalStateException(
-                    "Failed to ATTACH database from DSN: %s".formatted(dbSource.getJdbcDsn()), e);
+                    "Failed to attach database from %s".formatted(redactDsn(parsed, attachType)), e);
         }
 
         var catalogSchema = new CatalogSchema(alias, schema);
-        LOG.info("ATTACHed database as \"{}\" (TYPE {}) for DSN: {}", alias, attachType, dbSource.getJdbcDsn());
+        LOG.debug("Attached database as \"{}\" ({}) from {}", alias, attachType, redactDsn(parsed, attachType));
         return catalogSchema;
+    }
+
+    /**
+     * Returns a credential-free description of a parsed JDBC DSN suitable for logs and error
+     * messages: {@code <vendor>://<host>:<port>/<database>}. Username, password, and any query
+     * parameters present in the original DSN are dropped.
+     */
+    static String redactDsn(ParsedDsn parsed, String attachType) {
+        var vendor = attachType == null ? "jdbc" : attachType.toLowerCase(java.util.Locale.ROOT);
+        return "%s://%s:%d/%s".formatted(vendor, parsed.host(), parsed.port(), parsed.database());
     }
 
     private void doDetach(String alias) {

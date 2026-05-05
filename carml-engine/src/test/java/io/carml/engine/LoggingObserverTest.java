@@ -17,6 +17,8 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.Set;
 import org.eclipse.rdf4j.model.Statement;
+import org.eclipse.rdf4j.model.impl.LinkedHashModel;
+import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -32,11 +34,18 @@ class LoggingObserverTest {
         mapping = mock(ResolvedMapping.class);
         var triplesMap = mock(TriplesMap.class);
         var view = mock(LogicalView.class);
+        var vf = SimpleValueFactory.getInstance();
+        var triplesMapIri = vf.createIRI("http://example.org/studentMapping");
+        var viewIri = vf.createIRI("http://example.org/studentView");
 
         when(mapping.getOriginalTriplesMap()).thenReturn(triplesMap);
         when(mapping.getEffectiveView()).thenReturn(view);
         when(triplesMap.getResourceName()).thenReturn(":studentMapping");
+        when(triplesMap.getAsResource()).thenReturn(triplesMapIri);
+        when(triplesMap.asRdf()).thenReturn(new LinkedHashModel());
         when(view.getResourceName()).thenReturn(":studentView");
+        when(view.getAsResource()).thenReturn(viewIri);
+        when(view.asRdf()).thenReturn(new LinkedHashModel());
     }
 
     @Test
@@ -66,7 +75,7 @@ class LoggingObserverTest {
         @Test
         void onMappingComplete_doesNotThrow() {
             var result = new MappingExecutionResult(
-                    1250L, 500L, 12L, 0L, Duration.ofMillis(1200), CompletionReason.EXHAUSTED);
+                    1250L, 500L, 12L, 0L, Duration.ofMillis(1200), CompletionReason.END_OF_SOURCE);
 
             assertDoesNotThrow(() -> observer.onMappingComplete(mapping, result));
         }

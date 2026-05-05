@@ -64,7 +64,7 @@ class CompositeObserverTest {
         var first = mock(MappingExecutionObserver.class);
         var second = mock(MappingExecutionObserver.class);
         var mapping = mock(ResolvedMapping.class);
-        var result = new MappingExecutionResult(10L, 5L, 1L, 0L, Duration.ofSeconds(1), CompletionReason.EXHAUSTED);
+        var result = new MappingExecutionResult(10L, 5L, 1L, 0L, Duration.ofSeconds(1), CompletionReason.END_OF_SOURCE);
 
         var composite = CompositeObserver.of(List.of(first, second));
         composite.onMappingComplete(mapping, result);

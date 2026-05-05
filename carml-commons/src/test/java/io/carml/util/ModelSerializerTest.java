@@ -79,7 +79,7 @@ class ModelSerializerTest {
         var logString = ModelSerializer.formatResourceForLog(model, subject, Set.of(OWL.NS, RDFS.NS), false);
 
         // Then
-        assertThat(logString, is("resource <http://example.org/subject>"));
+        assertThat(logString, is("<http://example.org/subject>"));
     }
 
     @Test
