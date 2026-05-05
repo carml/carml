@@ -74,15 +74,15 @@
 		<maven.compiler.release>17</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-		<rdf4j.version>5.2.2</rdf4j.version>
+		<rdf4j.version>5.3.1</rdf4j.version>
 		<commons-lang3.version>3.20.0</commons-lang3.version>
-		<commons-io.version>2.21.0</commons-io.version>
+		<commons-io.version>2.22.0</commons-io.version>
 		<slf4j.version>2.0.17</slf4j.version>
-		<guava.version>33.5.0-jre</guava.version>
-		<reactor.version>2025.0.3</reactor.version>
+		<guava.version>33.6.0-jre</guava.version>
+		<reactor.version>2025.0.5</reactor.version>
 		<netty.version>4.2.10.Final</netty.version>
 		<jakarta.xml.bind-api.version>4.0.5</jakarta.xml.bind-api.version>
-		<lombok.version>1.18.42</lombok.version>
+		<lombok.version>1.18.46</lombok.version>
 		<fastcsv.version>4.0.0</fastcsv.version>
 		<jayway.version>2.10.0</jayway.version>
 		<jsurfer.version>1.6.5</jsurfer.version>
@@ -91,7 +91,7 @@
 		<jena.version>5.1.0</jena.version>
 		<commons-compress.version>1.28.0</commons-compress.version>
 		<xz.version>1.11</xz.version>
-		<mockito.version>5.21.0</mockito.version>
+		<mockito.version>5.23.0</mockito.version>
 		<junit.version>5.14.3</junit.version>
 		<hamcrest.version>3.0</hamcrest.version>
 		<blockhound.version>1.0.16.RELEASE</blockhound.version>
@@ -665,7 +665,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
-					<version>3.5.4</version>
+					<version>3.5.5</version>
 					<configuration>
 						<argLine>-XX:+AllowRedefinitionToAddDeleteMethods</argLine>
 					</configuration>
