@@ -10,6 +10,7 @@ import io.carml.model.LogicalSource;
 import io.carml.model.LogicalView;
 import io.carml.model.LogicalViewJoin;
 import io.carml.vocab.Rdf;
+import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.sqlclient.Pool;
 import java.util.HashSet;
@@ -20,6 +21,7 @@ import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.rdf4j.model.Resource;
 
@@ -76,6 +78,7 @@ public class ReactiveSqlLogicalViewEvaluatorFactory implements LogicalViewEvalua
      * Creates a factory with auto-discovered {@link SqlClientProvider}s. Used by
      * {@link ServiceLoader} for automatic discovery.
      */
+    @SuppressWarnings("unused")
     public ReactiveSqlLogicalViewEvaluatorFactory() {
         this.providers = ServiceLoader.load(SqlClientProvider.class).stream()
                 .map(ServiceLoader.Provider::get)
@@ -154,8 +157,14 @@ public class ReactiveSqlLogicalViewEvaluatorFactory implements LogicalViewEvalua
                 id -> maxPoolSize > 0
                         ? resolvedProvider.createPool(vertx, representativeSource, maxPoolSize)
                         : resolvedProvider.createPool(vertx, representativeSource));
-        var evaluator =
-                new ReactiveSqlLogicalViewEvaluator(pool, provider.get().dialect(), provider.get(), cursorBatchSize);
+
+        // Deferred + opt-in: keeps match() pure; non-introspecting providers never touch the pool.
+        Supplier<Future<DatabaseSchema>> schemaSupplier = resolvedProvider.providesSchemaIntrospection()
+                ? () -> introspectSchema(pool, resolvedProvider, identity)
+                : () -> Future.succeededFuture(DatabaseSchemas.EMPTY);
+
+        var evaluator = new ReactiveSqlLogicalViewEvaluator(
+                pool, provider.get().dialect(), provider.get(), cursorBatchSize, schemaSupplier);
 
         LOG.debug(
                 "View [{}] matched for reactive SQL evaluator (database: {})",
@@ -266,5 +275,28 @@ public class ReactiveSqlLogicalViewEvaluatorFactory implements LogicalViewEvalua
 
     private Optional<SqlClientProvider> findProvider(DatabaseSource source) {
         return providers.stream().filter(provider -> provider.supports(source)).findFirst();
+    }
+
+    /** Best-effort: any failure resolves to {@link DatabaseSchemas#EMPTY}. */
+    @SuppressWarnings("java:S1612") // () -> conn.close() cannot be a method reference due to ambiguous signature
+    private static Future<DatabaseSchema> introspectSchema(
+            Pool pool, SqlClientProvider provider, DatabaseSourceIdentity identity) {
+        return pool.getConnection()
+                .compose(conn -> provider.introspectSchema(conn)
+                        .eventually(() -> conn.close())
+                        .otherwise(err -> {
+                            LOG.warn(
+                                    "Schema introspection failed for [{}]; falling back to empty schema",
+                                    identity.jdbcDsn(),
+                                    err);
+                            return DatabaseSchemas.EMPTY;
+                        }))
+                .otherwise(err -> {
+                    LOG.warn(
+                            "Could not acquire connection for schema introspection of [{}]; falling back to empty schema",
+                            identity.jdbcDsn(),
+                            err);
+                    return DatabaseSchemas.EMPTY;
+                });
     }
 }

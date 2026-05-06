@@ -229,15 +229,6 @@ class TestRmlIoRegistryTestCases extends RmlTestCaseSuite {
                 "RMLIOREGTC0005w",
 
                 // ====================================================================
-                // MySQL BOOLEAN wire-protocol — MySQL stores `BOOLEAN` as
-                // `TINYINT(1)`, and the Vert.x MySQL client surfaces it as `Byte`.
-                // CARML emits `"0"^^xsd:byte` / `"1"^^xsd:byte` instead of the
-                // expected `"false"^^xsd:boolean` / `"true"^^xsd:boolean`. Fixing
-                // requires explicit boolean detection in the MySQL client provider.
-                // ====================================================================
-                "RMLIOREGTC0004y",
-
-                // ====================================================================
                 // Binary-column encoding — MySQL VARBINARY / PostgreSQL BYTEA
                 // values arrive as Vert.x `Buffer` objects; CARML's term generator
                 // currently URL-encodes raw bytes into the data: IRI rather than

@@ -24,7 +24,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.vocabulary.XSD;
@@ -61,12 +63,17 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
 
     private final int cursorBatchSize;
 
-    ReactiveSqlLogicalViewEvaluator(Pool pool, SQLDialect dialect, SqlClientProvider clientProvider) {
-        this(pool, dialect, clientProvider, DEFAULT_CURSOR_BATCH_SIZE);
-    }
+    /** Lazy schema source. The supplied future always resolves (factory folds failures to empty). */
+    private final Supplier<Future<DatabaseSchema>> schemaSupplier;
+
+    private final AtomicReference<Future<DatabaseSchema>> schemaFuture = new AtomicReference<>();
 
     ReactiveSqlLogicalViewEvaluator(
-            Pool pool, SQLDialect dialect, SqlClientProvider clientProvider, int cursorBatchSize) {
+            Pool pool,
+            SQLDialect dialect,
+            SqlClientProvider clientProvider,
+            int cursorBatchSize,
+            Supplier<Future<DatabaseSchema>> schemaSupplier) {
         if (cursorBatchSize <= 0) {
             throw new IllegalArgumentException(
                     "cursorBatchSize must be positive, but was: %d".formatted(cursorBatchSize));
@@ -75,6 +82,16 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
         this.dialect = dialect;
         this.clientProvider = clientProvider;
         this.cursorBatchSize = cursorBatchSize;
+        this.schemaSupplier = schemaSupplier;
+    }
+
+    private Future<DatabaseSchema> schema() {
+        var existing = schemaFuture.get();
+        if (existing != null) {
+            return existing;
+        }
+        var fresh = schemaSupplier.get();
+        return schemaFuture.compareAndSet(null, fresh) ? fresh : schemaFuture.get();
     }
 
     @Override
@@ -92,19 +109,23 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
         var referenceableKeys = DefaultLogicalViewEvaluator.collectReferenceableKeys(view);
         var lowerToOriginal = buildCaseNormalizationMap(referenceableKeys);
 
-        return Flux.<ViewIteration>create(sink -> pool.getConnection()
-                        .onSuccess(conn -> prepareAndStream(conn, sql, sink, lowerToOriginal, referenceableKeys))
+        return Flux.<ViewIteration>create(sink -> schema().onSuccess(schema -> pool.getConnection()
+                                .onSuccess(conn ->
+                                        prepareAndStream(conn, sql, sink, lowerToOriginal, referenceableKeys, schema))
+                                .onFailure(sink::error))
                         .onFailure(sink::error))
                 .onErrorMap(e -> new RuntimeException(
                         "Failed to execute reactive SQL query for view [%s]".formatted(view.getResourceName()), e));
     }
 
+    @SuppressWarnings("java:S1612") // () -> conn.close() cannot be a method reference due to ambiguous signature
     private void prepareAndStream(
             SqlConnection conn,
             String sql,
             FluxSink<ViewIteration> sink,
             Map<String, String> lowerToOriginal,
-            Set<String> referenceableKeys) {
+            Set<String> referenceableKeys,
+            DatabaseSchema schema) {
         // PostgreSQL requires cursors to run inside a transaction (portals are transaction-scoped).
         // Begin a transaction before preparing the cursor; it is committed/rolled back on close.
         conn.begin()
@@ -112,7 +133,7 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
                         .onSuccess(prepared -> {
                             var cursor = prepared.cursor();
                             sink.onDispose(() -> closeCursorAndConnection(cursor, tx, conn));
-                            fetchNextBatch(cursor, sink, lowerToOriginal, referenceableKeys, null);
+                            fetchNextBatch(cursor, sink, lowerToOriginal, referenceableKeys, null, schema);
                         })
                         .onFailure(err ->
                                 tx.rollback().eventually(() -> conn.close()).onComplete(vd -> sink.error(err))))
@@ -127,7 +148,8 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
             FluxSink<ViewIteration> sink,
             Map<String, String> lowerToOriginal,
             Set<String> referenceableKeys,
-            ColumnMetadata columnMeta) {
+            ColumnMetadata columnMeta,
+            DatabaseSchema schema) {
         if (sink.isCancelled()) {
             return;
         }
@@ -137,7 +159,7 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
                     var meta = columnMeta;
                     if (meta == null) {
                         meta = resolveColumnMetadata(
-                                rowSet.columnsNames(), rowSet.columnDescriptors(), lowerToOriginal);
+                                rowSet.columnsNames(), rowSet.columnDescriptors(), lowerToOriginal, schema);
                     }
 
                     emitRows(rowSet, sink, lowerToOriginal, referenceableKeys, meta);
@@ -145,7 +167,7 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
                     if (!cursor.hasMore() || sink.isCancelled()) {
                         sink.complete();
                     } else {
-                        fetchNextBatch(cursor, sink, lowerToOriginal, referenceableKeys, meta);
+                        fetchNextBatch(cursor, sink, lowerToOriginal, referenceableKeys, meta, schema);
                     }
                 })
                 .onFailure(sink::error);
@@ -200,36 +222,49 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
     }
 
     private ColumnMetadata resolveColumnMetadata(
-            List<String> columnNames, List<ColumnDescriptor> columnDescriptors, Map<String, String> lowerToOriginal) {
+            List<String> columnNames,
+            List<ColumnDescriptor> columnDescriptors,
+            Map<String, String> lowerToOriginal,
+            DatabaseSchema schema) {
         var typeMap = new LinkedHashMap<String, IRI>();
         var booleanColumns = new HashSet<String>();
 
         for (int i = 0; i < columnNames.size(); i++) {
-            var colName = columnNames.get(i);
-            if (ReactiveSqlViewCompiler.INDEX_COLUMN.equals(colName)) {
-                continue;
-            }
-
-            var normalizedName = lowerToOriginal.getOrDefault(colName.toLowerCase(Locale.ROOT), colName);
-            var descriptor = columnDescriptors.get(i);
-            clientProvider
-                    .mapNaturalDatatype(descriptor.jdbcType(), descriptor.typeName())
-                    .ifPresent(dt -> {
-                        typeMap.put(normalizedName, dt);
-                        if (XSD.BOOLEAN.equals(dt)) {
-                            booleanColumns.add(normalizedName);
-                        }
-                    });
+            resolveColumn(
+                    columnNames.get(i), columnDescriptors.get(i), lowerToOriginal, schema, typeMap, booleanColumns);
         }
 
         return new ColumnMetadata(typeMap, booleanColumns);
+    }
+
+    private void resolveColumn(
+            String colName,
+            ColumnDescriptor descriptor,
+            Map<String, String> lowerToOriginal,
+            DatabaseSchema schema,
+            Map<String, IRI> typeMap,
+            Set<String> booleanColumns) {
+        if (ReactiveSqlViewCompiler.INDEX_COLUMN.equals(colName)) {
+            return;
+        }
+
+        var normalizedName = lowerToOriginal.getOrDefault(colName.toLowerCase(Locale.ROOT), colName);
+
+        clientProvider
+                .mapNaturalDatatype(descriptor.jdbcType(), descriptor.typeName(), normalizedName, schema)
+                .ifPresent(dt -> {
+                    typeMap.put(normalizedName, dt);
+                    if (XSD.BOOLEAN.equals(dt)) {
+                        booleanColumns.add(normalizedName);
+                    }
+                });
     }
 
     /**
      * Closes cursor, rolls back the transaction, and returns the connection to the pool. Operations
      * are chained as Vert.x Futures to ensure proper ordering: cursor closes before rollback,
      * rollback completes before connection close. Uses rollback (not commit) since the stream was
-     * disposed/cancelled — the read-only SELECT has no side effects to preserve.
+     * disposed/canceled. The read-only SELECT has no side effects to preserve.
      */
     private static void closeCursorAndConnection(Cursor cursor, Transaction tx, SqlConnection conn) {
         var cursorClose = (cursor != null && !cursor.isClosed()) ? cursor.close() : Future.<Void>succeededFuture();

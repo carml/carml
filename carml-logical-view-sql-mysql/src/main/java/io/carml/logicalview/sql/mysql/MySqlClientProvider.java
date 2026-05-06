@@ -1,13 +1,18 @@
 package io.carml.logicalview.sql.mysql;
 
 import com.google.auto.service.AutoService;
+import io.carml.logicalview.sql.DatabaseSchema;
 import io.carml.logicalview.sql.SqlClientProvider;
 import io.carml.model.DatabaseSource;
+import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.mysqlclient.MySQLConnectOptions;
 import io.vertx.sqlclient.Pool;
 import io.vertx.sqlclient.PoolOptions;
+import io.vertx.sqlclient.SqlConnection;
 import java.sql.JDBCType;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -22,7 +27,7 @@ import org.jooq.SQLDialect;
  *
  * <p>Natural datatype mapping follows the MySQL type system:
  * <ul>
- *   <li>TINYINT(1) / BOOL → xsd:boolean</li>
+ *   <li>TINYINT(1) / BOOL → xsd:boolean (resolved via schema introspection — see below)</li>
  *   <li>TINYINT (non-boolean) → xsd:byte</li>
  *   <li>SMALLINT, MEDIUMINT, INT, BIGINT → xsd:integer</li>
  *   <li>TINYINT UNSIGNED → xsd:unsignedByte</li>
@@ -37,6 +42,12 @@ import org.jooq.SQLDialect;
  *   <li>TIMESTAMP, DATETIME → xsd:dateTime</li>
  *   <li>BINARY, VARBINARY, BLOB variants → xsd:hexBinary</li>
  * </ul>
+ *
+ * <p>BOOLEAN detection: the Vert.x 4.5 reactive MySQL client collapses {@code TINYINT(1)} into
+ * plain {@code TINYINT} in per-row metadata, so {@link #introspectSchema(SqlConnection)} queries
+ * {@code INFORMATION_SCHEMA.COLUMNS} for {@code COLUMN_TYPE = 'tinyint(1)'} (the canonical
+ * {@code BOOL}/{@code BOOLEAN} alias MySQL preserves through the 8.0.17 display-width
+ * deprecation) and feeds the result into per-row coercion via {@link MySqlSchema}.
  */
 @Slf4j
 @AutoService(SqlClientProvider.class)
@@ -45,6 +56,12 @@ public class MySqlClientProvider implements SqlClientProvider {
     private static final Set<String> SUPPORTED_DRIVERS = Set.of("com.mysql.cj.jdbc.Driver", "com.mysql.jdbc.Driver");
 
     private static final int DEFAULT_POOL_SIZE = 4;
+
+    /** MySQL's canonical {@code BOOL}/{@code BOOLEAN} marker in {@code COLUMN_TYPE}. */
+    private static final String TINYINT_ONE_COLUMN_TYPE = "tinyint(1)";
+
+    private static final String SCHEMA_QUERY =
+            "SELECT COLUMN_NAME, COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE()";
 
     @Override
     public boolean supports(DatabaseSource source) {
@@ -83,6 +100,19 @@ public class MySqlClientProvider implements SqlClientProvider {
     }
 
     @Override
+    public Optional<IRI> mapNaturalDatatype(
+            JDBCType jdbcType, String typeName, String columnName, DatabaseSchema schema) {
+        // Vert.x 4.5 collapses TINYINT(1) into plain TINYINT in per-row metadata; recover the
+        // BOOLEAN signal from the schema cache populated by introspectSchema().
+        if (jdbcType == JDBCType.TINYINT
+                && schema instanceof MySqlSchema mySqlSchema
+                && mySqlSchema.isBooleanColumn(columnName)) {
+            return Optional.of(XSD.BOOLEAN);
+        }
+        return mapNaturalDatatype(jdbcType, typeName);
+    }
+
+    @Override
     public Optional<IRI> mapNaturalDatatype(JDBCType jdbcType, String typeName) {
         var upperTypeName = typeName != null ? typeName.toUpperCase(Locale.ROOT) : "";
         var isUnsigned = upperTypeName.contains("UNSIGNED");
@@ -103,12 +133,69 @@ public class MySqlClientProvider implements SqlClientProvider {
         };
     }
 
+    /**
+     * Vert.x 4.5 reports {@code typeName="INT8"} for every {@code TINYINT(*)} so the BOOL/BOOLEAN
+     * string checks below never match against that driver — boolean detection runs through
+     * {@link #introspectSchema(SqlConnection)}. Heuristics retained for future drivers.
+     */
     private static Optional<IRI> mapTinyInt(String upperTypeName, boolean isUnsigned) {
-        // MySQL TINYINT(1) and BOOL/BOOLEAN are boolean
         if (upperTypeName.contains("BOOL") || upperTypeName.contains("TINYINT(1)")) {
             return Optional.of(XSD.BOOLEAN);
         }
         return Optional.of(isUnsigned ? XSD.UNSIGNED_BYTE : XSD.BYTE);
+    }
+
+    @Override
+    public boolean providesSchemaIntrospection() {
+        return true;
+    }
+
+    @Override
+    public Future<DatabaseSchema> introspectSchema(SqlConnection connection) {
+        return connection.query(SCHEMA_QUERY).execute().map(rows -> {
+            var occurrencesByName = new HashMap<String, ColumnTypeOccurrences>();
+            for (var row : rows) {
+                var name = row.getString("COLUMN_NAME");
+                var columnType = row.getString("COLUMN_TYPE");
+                if (name == null || columnType == null) {
+                    continue;
+                }
+                var lowerColumnType = columnType.toLowerCase(Locale.ROOT);
+                occurrencesByName
+                        .computeIfAbsent(name, n -> new ColumnTypeOccurrences())
+                        .addOccurrence(lowerColumnType);
+            }
+            var booleanColumnNames = new HashSet<String>();
+            for (var entry : occurrencesByName.entrySet()) {
+                if (entry.getValue().isUnambiguouslyBoolean()) {
+                    booleanColumnNames.add(entry.getKey());
+                }
+            }
+            LOG.debug(
+                    "MySQL schema introspection: {} distinct column names scanned, {} unambiguously-boolean",
+                    occurrencesByName.size(),
+                    booleanColumnNames.size());
+
+            return MySqlSchema.ofBooleanColumns(booleanColumnNames);
+        });
+    }
+
+    /** "Unambiguously boolean" iff every schema occurrence of the column name is {@code tinyint(1)}. */
+    private static final class ColumnTypeOccurrences {
+        private boolean sawTinyIntOne;
+        private boolean sawOther;
+
+        void addOccurrence(String lowerColumnType) {
+            if (TINYINT_ONE_COLUMN_TYPE.equals(lowerColumnType)) {
+                sawTinyIntOne = true;
+            } else {
+                sawOther = true;
+            }
+        }
+
+        boolean isUnambiguouslyBoolean() {
+            return sawTinyIntOne && !sawOther;
+        }
     }
 
     /**

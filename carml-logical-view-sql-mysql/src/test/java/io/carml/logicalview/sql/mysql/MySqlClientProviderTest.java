@@ -1,17 +1,31 @@
 package io.carml.logicalview.sql.mysql;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.carml.logicalview.sql.DatabaseSchemas;
 import io.carml.model.DatabaseSource;
+import io.vertx.core.Future;
+import io.vertx.sqlclient.Query;
+import io.vertx.sqlclient.Row;
+import io.vertx.sqlclient.RowIterator;
+import io.vertx.sqlclient.RowSet;
+import io.vertx.sqlclient.SqlConnection;
 import java.sql.JDBCType;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.eclipse.rdf4j.model.vocabulary.XSD;
 import org.jooq.SQLDialect;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class MySqlClientProviderTest {
 
@@ -22,44 +36,22 @@ class MySqlClientProviderTest {
     @Nested
     class Supports {
 
-        @Test
-        void supports_mysqlCjDriver_returnsTrue() {
+        @ParameterizedTest(name = "[{index}] driver=''{0}'' supported={1}")
+        @MethodSource("driverCases")
+        void supports_returnsExpected(String jdbcDriver, boolean expected) {
             var source = mock(DatabaseSource.class);
-            when(source.getJdbcDriver()).thenReturn("com.mysql.cj.jdbc.Driver");
+            when(source.getJdbcDriver()).thenReturn(jdbcDriver);
 
-            assertThat(provider.supports(source), is(true));
+            assertThat(provider.supports(source), is(expected));
         }
 
-        @Test
-        void supports_legacyMysqlDriver_returnsTrue() {
-            var source = mock(DatabaseSource.class);
-            when(source.getJdbcDriver()).thenReturn("com.mysql.jdbc.Driver");
-
-            assertThat(provider.supports(source), is(true));
-        }
-
-        @Test
-        void supports_postgresDriver_returnsFalse() {
-            var source = mock(DatabaseSource.class);
-            when(source.getJdbcDriver()).thenReturn("org.postgresql.Driver");
-
-            assertThat(provider.supports(source), is(false));
-        }
-
-        @Test
-        void supports_nullDriver_returnsFalse() {
-            var source = mock(DatabaseSource.class);
-            when(source.getJdbcDriver()).thenReturn(null);
-
-            assertThat(provider.supports(source), is(false));
-        }
-
-        @Test
-        void supports_unknownDriver_returnsFalse() {
-            var source = mock(DatabaseSource.class);
-            when(source.getJdbcDriver()).thenReturn("com.oracle.jdbc.OracleDriver");
-
-            assertThat(provider.supports(source), is(false));
+        static java.util.stream.Stream<Arguments> driverCases() {
+            return java.util.stream.Stream.of(
+                    Arguments.of("com.mysql.cj.jdbc.Driver", true),
+                    Arguments.of("com.mysql.jdbc.Driver", true),
+                    Arguments.of("org.postgresql.Driver", false),
+                    Arguments.of("com.oracle.jdbc.OracleDriver", false),
+                    Arguments.of(null, false));
         }
     }
 
@@ -206,6 +198,164 @@ class MySqlClientProviderTest {
         @Test
         void mapNaturalDatatype_varchar_returnsEmpty() {
             assertThat(provider.mapNaturalDatatype(JDBCType.VARCHAR, "VARCHAR").isEmpty(), is(true));
+        }
+    }
+
+    @Nested
+    class ProvidesSchemaIntrospection {
+
+        @Test
+        void providesSchemaIntrospection_returnsTrue() {
+            assertThat(provider.providesSchemaIntrospection(), is(true));
+        }
+    }
+
+    @Nested
+    class MapNaturalDatatypeFourArg {
+
+        @Test
+        void tinyintWithBooleanColumnInSchema_returnsXsdBoolean() {
+            var schema = MySqlSchema.ofBooleanColumns(Set.of("active"));
+
+            assertThat(
+                    provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", schema),
+                    is(Optional.of(XSD.BOOLEAN)));
+        }
+
+        @Test
+        void tinyintWithBooleanColumn_lookupCaseInsensitive_returnsXsdBoolean() {
+            var schema = MySqlSchema.ofBooleanColumns(Set.of("IsActive"));
+
+            assertThat(
+                    provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "isactive", schema),
+                    is(Optional.of(XSD.BOOLEAN)));
+        }
+
+        @Test
+        void tinyintWithEmptySchema_fallsThroughToXsdByte() {
+            assertThat(
+                    provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", DatabaseSchemas.EMPTY),
+                    is(Optional.of(XSD.BYTE)));
+        }
+
+        @Test
+        void tinyintWithUnknownColumn_fallsThroughToXsdByte() {
+            var schema = MySqlSchema.ofBooleanColumns(Set.of("other"));
+
+            assertThat(
+                    provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", schema), is(Optional.of(XSD.BYTE)));
+        }
+
+        @Test
+        void integerColumnIgnoresSchema_returnsXsdInteger() {
+            var schema = MySqlSchema.ofBooleanColumns(Set.of("count"));
+
+            assertThat(
+                    provider.mapNaturalDatatype(JDBCType.INTEGER, "INT32", "count", schema),
+                    is(Optional.of(XSD.INTEGER)));
+        }
+
+        @Test
+        void varcharColumnIgnoresSchema_returnsEmpty() {
+            var schema = MySqlSchema.ofBooleanColumns(Set.of("name"));
+
+            assertThat(
+                    provider.mapNaturalDatatype(JDBCType.VARCHAR, "VARSTRING", "name", schema)
+                            .isEmpty(),
+                    is(true));
+        }
+    }
+
+    @Nested
+    class IntrospectSchema {
+
+        @Test
+        void allTinyint1_columnsMarkedBoolean() {
+            var schema =
+                    mySqlSchemaFrom(mockConnection(rows(row("active", "tinyint(1)"), row("enabled", "tinyint(1)"))));
+
+            assertThat(schema.isBooleanColumn("active"), is(true));
+            assertThat(schema.isBooleanColumn("enabled"), is(true));
+        }
+
+        @Test
+        void mixedTinyint1AndWiderTinyint_sameName_notBoolean() {
+            var schema = mySqlSchemaFrom(mockConnection(rows(row("flag", "tinyint(1)"), row("flag", "tinyint(4)"))));
+
+            assertThat(schema.isBooleanColumn("flag"), is(false));
+        }
+
+        @Test
+        void onlyWiderTinyint_notBoolean() {
+            var schema = mySqlSchemaFrom(mockConnection(rows(row("count", "tinyint(4)"))));
+
+            assertThat(schema.isBooleanColumn("count"), is(false));
+        }
+
+        @Test
+        void emptyResultSet_returnsEmptySchema() {
+            var schema = mySqlSchemaFrom(mockConnection(rows()));
+
+            assertThat(schema.isBooleanColumn("anything"), is(false));
+        }
+
+        @Test
+        void rowWithNullColumnName_skipped() {
+            var schema = mySqlSchemaFrom(mockConnection(rows(row(null, "tinyint(1)"), row("active", "tinyint(1)"))));
+
+            assertThat(schema.isBooleanColumn("active"), is(true));
+        }
+
+        @Test
+        void rowWithNullColumnType_skipped() {
+            var schema = mySqlSchemaFrom(mockConnection(rows(row("active", null))));
+
+            // The column was seen but with no type info, so it cannot be classified as boolean.
+            assertThat(schema.isBooleanColumn("active"), is(false));
+        }
+
+        @Test
+        void mixedCaseColumnName_lookupCaseInsensitive() {
+            var schema = mySqlSchemaFrom(mockConnection(rows(row("IsActive", "tinyint(1)"))));
+
+            assertThat(schema.isBooleanColumn("isactive"), is(true));
+            assertThat(schema.isBooleanColumn("ISACTIVE"), is(true));
+        }
+
+        // --- mock helpers ---
+
+        private MySqlSchema mySqlSchemaFrom(SqlConnection connection) {
+            var schemaFuture = provider.introspectSchema(connection);
+            assertThat(schemaFuture.succeeded(), is(true));
+            assertThat(schemaFuture.result(), is(instanceOf(MySqlSchema.class)));
+            return (MySqlSchema) schemaFuture.result();
+        }
+
+        @SuppressWarnings("unchecked")
+        private static SqlConnection mockConnection(RowSet<Row> rowSet) {
+            var connection = mock(SqlConnection.class);
+            var query = (Query<RowSet<Row>>) mock(Query.class);
+            when(connection.query(anyString())).thenReturn(query);
+            when(query.execute()).thenReturn(Future.succeededFuture(rowSet));
+            return connection;
+        }
+
+        @SuppressWarnings("unchecked")
+        private static RowSet<Row> rows(Row... rows) {
+            var rowSet = (RowSet<Row>) mock(RowSet.class);
+            var rowIterator = (RowIterator<Row>) mock(RowIterator.class);
+            var delegate = List.of(rows).iterator();
+            when(rowIterator.hasNext()).thenAnswer(inv -> delegate.hasNext());
+            when(rowIterator.next()).thenAnswer(inv -> delegate.next());
+            when(rowSet.iterator()).thenReturn(rowIterator);
+            return rowSet;
+        }
+
+        private static Row row(String columnName, String columnType) {
+            var row = mock(Row.class);
+            when(row.getString("COLUMN_NAME")).thenReturn(columnName);
+            when(row.getString("COLUMN_TYPE")).thenReturn(columnType);
+            return row;
         }
     }
 }

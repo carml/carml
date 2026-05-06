@@ -1,8 +1,10 @@
 package io.carml.logicalview.sql;
 
 import io.carml.model.DatabaseSource;
+import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.sqlclient.Pool;
+import io.vertx.sqlclient.SqlConnection;
 import java.sql.JDBCType;
 import java.util.Optional;
 import org.eclipse.rdf4j.model.IRI;
@@ -73,6 +75,31 @@ public interface SqlClientProvider {
      * @return an optional XSD datatype IRI
      */
     Optional<IRI> mapNaturalDatatype(JDBCType jdbcType, String typeName);
+
+    /**
+     * Column-aware overload that lets providers apply schema-introspection promotions (e.g.
+     * MySQL {@code BOOLEAN}). Default delegates to {@link #mapNaturalDatatype(JDBCType, String)}.
+     */
+    default Optional<IRI> mapNaturalDatatype(
+            JDBCType jdbcType, String typeName, String columnName, DatabaseSchema schema) {
+        return mapNaturalDatatype(jdbcType, typeName);
+    }
+
+    /**
+     * Opt-in flag for {@link #introspectSchema(SqlConnection)}. Override paired — providers that
+     * override one must override the other, otherwise the introspection method is unreachable.
+     */
+    default boolean providesSchemaIntrospection() {
+        return false;
+    }
+
+    /**
+     * Returns schema-level metadata to disambiguate per-row type signals. Best-effort: failures
+     * are folded to {@link DatabaseSchemas#EMPTY} by the caller.
+     */
+    default Future<DatabaseSchema> introspectSchema(SqlConnection connection) {
+        return Future.succeededFuture(DatabaseSchemas.EMPTY);
+    }
 
     /**
      * Converts a JDBC URL to a Vert.x connection URI by stripping the {@code jdbc:} prefix. Vert.x
