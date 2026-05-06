@@ -128,16 +128,6 @@ class TestRmlIoRegistryTestCases extends RmlTestCaseSuite {
                 "RMLIOREGTC0006z",
 
                 // ====================================================================
-                // HTTP-fetching sources require Netty's
-                // `io.netty.channel.MultiThreadIoEventLoopGroup`, introduced in
-                // Netty 4.2; the project pins an older Netty on the classpath, so
-                // the HTTP source handler trips a NoClassDefFoundError before any
-                // bytes are fetched. Affects DCAT and CSVW HTTP source variants.
-                // ====================================================================
-                "RMLIOREGTC0007a", // DCAT (dcat:Distribution + dcat:downloadURL)
-                "RMLIOREGTC0012a", // CSVW (csvw:Table + csvw:url)
-
-                // ====================================================================
                 // Source vocabularies CARML's RDF mapper does not bind to a Java
                 // type. The annotation-driven mapper raises:
                 //   CarmlMapperException: could not find a java type corresponding
@@ -213,6 +203,16 @@ class TestRmlIoRegistryTestCases extends RmlTestCaseSuite {
                 // expected output writes a plain literal `"10"`.
                 // ====================================================================
                 "RMLIOREGTC0004k",
+
+                // ====================================================================
+                // Test-fixture bug — typed-vs-plain integer, JSON variant. JSON's
+                // numeric values map to `xsd:integer` per RML natural typing, and
+                // CARML correctly emits `"33"^^xsd:integer` for the `age` field of a
+                // `dcat:Distribution` JSON source fetched over HTTP. The fixture's
+                // expected output writes plain string literals (`"33"`). Same root
+                // cause as RMLIOREGTC0004k above.
+                // ====================================================================
+                "RMLIOREGTC0007a",
 
                 // ====================================================================
                 // xsd:double canonical-form mismatch. CARML's
