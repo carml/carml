@@ -229,19 +229,6 @@ class TestRmlIoRegistryTestCases extends RmlTestCaseSuite {
                 "RMLIOREGTC0005w",
 
                 // ====================================================================
-                // Binary-column encoding — MySQL VARBINARY / PostgreSQL BYTEA
-                // values arrive as Vert.x `Buffer` objects; CARML's term generator
-                // currently URL-encodes raw bytes into the data: IRI rather than
-                // hex-encoding them, producing
-                //   data:image/png;hex,%FFFD...
-                // when the fixture expects
-                //   data:image/png;hex,89504E47...
-                // (the 8-byte PNG signature). Needs a dedicated binary→hex path.
-                // ====================================================================
-                "RMLIOREGTC0004z",
-                "RMLIOREGTC0005z",
-
-                // ====================================================================
                 // CSV column reference case-sensitivity. The fixture's `Friends.csv`
                 // header is `id,name,age` but the mapping references `"ID"`. CARML's
                 // CSV resolver treats column names case-sensitively, so the lookup

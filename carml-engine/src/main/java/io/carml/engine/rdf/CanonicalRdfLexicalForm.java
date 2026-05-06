@@ -20,8 +20,14 @@ public final class CanonicalRdfLexicalForm implements BiFunction<Object, IRI, St
     public String apply(Object value, IRI datatype) {
         try {
             if (datatype != null) {
-                if (datatype.equals(XSD.HEXBINARY) && value instanceof ByteBuffer byteBuffer) {
-                    return DatatypeConverter.printHexBinary(byteBuffer.array());
+                if (datatype.equals(XSD.HEXBINARY) && value instanceof byte[] bytes) {
+                    return DatatypeConverter.printHexBinary(bytes);
+                } else if (datatype.equals(XSD.HEXBINARY) && value instanceof ByteBuffer byteBuffer) {
+                    // Honour position()/limit() — array() ignores them and exposes the entire
+                    // backing array (also throws on direct/read-only buffers).
+                    var slice = new byte[byteBuffer.remaining()];
+                    byteBuffer.duplicate().get(slice);
+                    return DatatypeConverter.printHexBinary(slice);
                 } else if (value instanceof TemporalAccessor temporalAccessor) {
                     // MySQL R2DBC wraps TIMESTAMP values in ZonedDateTime with the session
                     // timezone, but TIMESTAMP is semantically timezone-unaware. Strip the zone

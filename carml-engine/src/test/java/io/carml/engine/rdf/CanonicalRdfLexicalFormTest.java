@@ -3,6 +3,7 @@ package io.carml.engine.rdf;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.Is.is;
 
+import java.nio.ByteBuffer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -51,7 +52,11 @@ class CanonicalRdfLexicalFormTest {
                         XSD.DATETIME,
                         "2009-10-10T12:12:22"),
                 Arguments.of(LocalDateTime.of(2009, 10, 10, 12, 12, 22), XSD.DATETIME, "2009-10-10T12:12:22"),
-                Arguments.of(LocalDate.of(1981, 10, 10), XSD.DATE, "1981-10-10"));
+                Arguments.of(LocalDate.of(1981, 10, 10), XSD.DATE, "1981-10-10"),
+                Arguments.of(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47}, XSD.HEXBINARY, "89504E47"),
+                Arguments.of(new byte[] {}, XSD.HEXBINARY, ""),
+                Arguments.of(ByteBuffer.wrap(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47}), XSD.HEXBINARY, "89504E47"),
+                Arguments.of(ByteBuffer.wrap(new byte[] {0x00, (byte) 0x89, 0x50, 0x00}, 1, 2), XSD.HEXBINARY, "8950"));
     }
 
     @ParameterizedTest

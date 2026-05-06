@@ -10,6 +10,7 @@ import io.carml.logicalview.ViewIteration;
 import io.carml.model.LogicalView;
 import io.carml.model.Source;
 import io.vertx.core.Future;
+import io.vertx.core.buffer.Buffer;
 import io.vertx.sqlclient.Cursor;
 import io.vertx.sqlclient.Pool;
 import io.vertx.sqlclient.Row;
@@ -214,9 +215,15 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
         return new ReactiveSqlViewIteration(zeroBasedIndex, values, naturalDatatypes, referenceableKeys);
     }
 
-    private static Object coerceValue(Object value, String normalizedName, ColumnMetadata columnMeta) {
+    static Object coerceValue(Object value, String normalizedName, ColumnMetadata columnMeta) {
         if (value instanceof Number numValue && columnMeta.booleanColumns.contains(normalizedName)) {
             return numValue.intValue() != 0;
+        }
+        // Vert.x reactive SQL clients return BINARY/VARBINARY/BLOB/BYTEA columns as Buffer.
+        // Unwrap to byte[] so the engine's hex-encoding path (CanonicalRdfLexicalForm) applies
+        // when the column's natural datatype is xsd:hexBinary.
+        if (value instanceof Buffer buffer) {
+            return buffer.getBytes();
         }
         return value;
     }
@@ -273,7 +280,7 @@ public class ReactiveSqlLogicalViewEvaluator implements LogicalViewEvaluator {
                 .eventually(() -> conn != null ? conn.close() : Future.succeededFuture());
     }
 
-    private record ColumnMetadata(Map<String, IRI> typeMap, Set<String> booleanColumns) {}
+    record ColumnMetadata(Map<String, IRI> typeMap, Set<String> booleanColumns) {}
 
     private static int readZeroBasedIndex(Row row, String colName) {
         var rawIndex = row.getInteger(colName);

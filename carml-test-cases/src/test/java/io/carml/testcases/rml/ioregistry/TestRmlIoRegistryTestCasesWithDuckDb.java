@@ -206,19 +206,6 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 "RMLIOREGTC0005w",
 
                 // ====================================================================
-                // BLOB encoding — DuckDB returns BLOB columns as a Java `byte[]`.
-                // CARML's term generator stringifies the array via Java's default
-                // {@code Object.toString()}, producing
-                //   data:image/png;hex,%5BB%40<hashcode>
-                // (URL-encoded `[B@<hash>`) instead of the expected hex-encoded
-                // bytes:
-                //   data:image/png;hex,89504E47...
-                // Needs a binary-aware path that hex-encodes byte arrays.
-                // ====================================================================
-                "RMLIOREGTC0004z",
-                "RMLIOREGTC0005z",
-
-                // ====================================================================
                 // CSVW UTF-16 encoding — DuckDB's `read_csv` does not accept
                 // `encoding='utf-16'` (only utf-8, latin-1, and a few CJK codepages
                 // are supported in the bundled CSV reader). Surfaces as:
