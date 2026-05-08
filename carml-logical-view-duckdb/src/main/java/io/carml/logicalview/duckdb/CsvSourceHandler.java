@@ -86,7 +86,14 @@ final class CsvSourceHandler implements DuckDbSourceHandler {
     }
 
     private static boolean isUnsupportedSource(Source source) {
-        return !(source instanceof FilePath || source instanceof FileSource || source instanceof CsvwTable);
+        // CsvwTable carries CSVW-specific URL semantics that are handled here directly. All other
+        // file-source shapes — including URL-resolvable ones such as dcat:Distribution — are
+        // delegated to DuckDbFileSourceUtils, which knows about FilePath, FileSource, and the
+        // FileSourceAspects SPI.
+        if (source instanceof CsvwTable) {
+            return false;
+        }
+        return !DuckDbFileSourceUtils.canResolve(source);
     }
 
     /**

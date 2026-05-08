@@ -110,6 +110,8 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
 
     private final JsonNdjsonTranscodeCache ndjsonTranscodeCache;
 
+    private final DuckDbHttpSourceCache httpSourceCache;
+
     private final Semaphore concurrencyLimit;
 
     private final Scheduler scheduler;
@@ -119,9 +121,10 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
     private volatile boolean permitAcquired;
 
     public DuckDbLogicalViewEvaluator(Connection connection) {
-        this(connection, false, true, null, null, null, null, Schedulers.boundedElastic(), null);
+        this(connection, false, true, null, null, null, null, null, Schedulers.boundedElastic(), null);
     }
 
+    @SuppressWarnings("unused")
     DuckDbLogicalViewEvaluator(
             Connection connection,
             boolean ownsConnection,
@@ -134,11 +137,13 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
                 sourceTableCache,
                 null,
                 null,
+                null,
                 concurrencyLimit,
                 Schedulers.boundedElastic(),
                 null);
     }
 
+    @SuppressWarnings("unused")
     DuckDbLogicalViewEvaluator(
             Connection connection,
             boolean ownsConnection,
@@ -152,6 +157,7 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
                 true,
                 sourceTableCache,
                 databaseAttacher,
+                null,
                 null,
                 concurrencyLimit,
                 scheduler,
@@ -173,13 +179,15 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
                 sourceTableCache,
                 databaseAttacher,
                 ndjsonTranscodeCache,
+                null,
                 concurrencyLimit,
                 scheduler,
                 null);
     }
 
-    @SuppressWarnings(
-            "java:S107") // forwards to the canonical 9-arg ctor; reduced surfaces are exposed via the convenience
+    @SuppressWarnings({"java:S107", "unused"
+    }) // forwards to the canonical 10-arg ctor; reduced surfaces are exposed via the
+    // convenience
     // overloads above and DuckDbLogicalViewEvaluatorFactory
     DuckDbLogicalViewEvaluator(
             Connection connection,
@@ -197,6 +205,31 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
                 sourceTableCache,
                 databaseAttacher,
                 ndjsonTranscodeCache,
+                null,
+                concurrencyLimit,
+                scheduler,
+                mapping);
+    }
+
+    @SuppressWarnings("java:S107") // forwards to the canonical 10-arg ctor with the HTTP source cache plumbed through
+    DuckDbLogicalViewEvaluator(
+            Connection connection,
+            boolean ownsConnection,
+            DuckDbSourceTableCache sourceTableCache,
+            DuckDbDatabaseAttacher databaseAttacher,
+            JsonNdjsonTranscodeCache ndjsonTranscodeCache,
+            DuckDbHttpSourceCache httpSourceCache,
+            Semaphore concurrencyLimit,
+            Scheduler scheduler,
+            Mapping mapping) {
+        this(
+                connection,
+                ownsConnection,
+                true,
+                sourceTableCache,
+                databaseAttacher,
+                ndjsonTranscodeCache,
+                httpSourceCache,
                 concurrencyLimit,
                 scheduler,
                 mapping);
@@ -204,9 +237,10 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
 
     /** Package-private constructor for testing JDBC fallback path. */
     DuckDbLogicalViewEvaluator(Connection connection, boolean useArrow) {
-        this(connection, false, useArrow, null, null, null, null, Schedulers.boundedElastic(), null);
+        this(connection, false, useArrow, null, null, null, null, null, Schedulers.boundedElastic(), null);
     }
 
+    @SuppressWarnings("unused")
     DuckDbLogicalViewEvaluator(
             Connection connection,
             boolean ownsConnection,
@@ -220,13 +254,14 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
                 sourceTableCache,
                 null,
                 null,
+                null,
                 concurrencyLimit,
                 Schedulers.boundedElastic(),
                 null);
     }
 
     @SuppressWarnings(
-            "java:S107") // canonical constructor; nine-field state is irreducible without bundling unrelated concerns
+            "java:S107") // canonical constructor; ten-field state is irreducible without bundling unrelated concerns
     // into a parameter object
     DuckDbLogicalViewEvaluator(
             Connection connection,
@@ -235,6 +270,7 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
             DuckDbSourceTableCache sourceTableCache,
             DuckDbDatabaseAttacher databaseAttacher,
             JsonNdjsonTranscodeCache ndjsonTranscodeCache,
+            DuckDbHttpSourceCache httpSourceCache,
             Semaphore concurrencyLimit,
             Scheduler scheduler,
             Mapping mapping) {
@@ -244,6 +280,7 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
         this.sourceTableCache = sourceTableCache;
         this.databaseAttacher = databaseAttacher;
         this.ndjsonTranscodeCache = ndjsonTranscodeCache;
+        this.httpSourceCache = httpSourceCache;
         this.concurrencyLimit = concurrencyLimit;
         this.scheduler = scheduler;
         this.mapping = mapping;
@@ -273,16 +310,28 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
         ResultSet resultSet = null;
         java.sql.Statement statement = null;
         try {
-            validateSourceFiles(view);
+            // The HTTP source cache must be bound during validation as well as compile because
+            // file-existence validation goes through the same DuckDbFileSourceUtils path that the
+            // compile step uses; without it, URL-resolvable sources (e.g. dcat:Distribution) would
+            // surface as "unsupported source type" before the validator could see the local path.
+            DuckDbViewCompiler.withHttpSourceCache(httpSourceCache, () -> validateSourceFiles(view));
             // Source-handler validators (e.g. CsvSourceHandler.validate) consult the same
             // DuckDbViewCompiler.currentMapping() accessor as the SQL compile path does, so the
             // mapping must be bound on the validator thread too. Reusing the compile thread-local
             // would interleave with the compile step below; instead we forward the call through
             // DuckDbViewCompiler.withMapping so the binding lifecycle is confined to validation.
-            DuckDbViewCompiler.withMapping(mapping, () -> validateSourceHandler(view));
+            DuckDbViewCompiler.withMapping(
+                    mapping,
+                    () -> DuckDbViewCompiler.withHttpSourceCache(httpSourceCache, () -> validateSourceHandler(view)));
             UnaryOperator<String> sourceTableResolver = sourceTableCache != null ? this::resolveSourceTable : null;
             var compiledView = DuckDbViewCompiler.compile(
-                    view, context, sourceTableResolver, databaseAttacher, ndjsonTranscodeCache, mapping);
+                    view,
+                    context,
+                    sourceTableResolver,
+                    databaseAttacher,
+                    ndjsonTranscodeCache,
+                    mapping,
+                    httpSourceCache);
             LOG.debug("Executing DuckDB query for view {}", log(view));
 
             statement = connection.createStatement();

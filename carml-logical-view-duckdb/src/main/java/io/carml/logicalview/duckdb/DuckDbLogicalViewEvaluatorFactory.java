@@ -4,6 +4,7 @@ import static io.carml.util.LogUtil.log;
 
 import com.google.auto.service.AutoService;
 import io.carml.logicalsourceresolver.MatchedLogicalSourceResolverFactory.MatchScore;
+import io.carml.logicalsourceresolver.sourceresolver.SourceResolverException;
 import io.carml.logicalview.EvaluationContext;
 import io.carml.logicalview.FileBasePathConfigurable;
 import io.carml.logicalview.LogicalViewEvaluatorFactory;
@@ -120,6 +121,11 @@ public class DuckDbLogicalViewEvaluatorFactory
      */
     private final boolean ownsNdjsonCacheDir;
 
+    private final DuckDbHttpSourceCache httpSourceCache;
+
+    /** Per-factory directory so concurrent factories do not stomp on each other's downloads. */
+    private final Path httpCacheDir;
+
     private final Scheduler scheduler;
 
     private final boolean ownsScheduler;
@@ -183,6 +189,8 @@ public class DuckDbLogicalViewEvaluatorFactory
         this.ndjsonCacheDir = createInMemoryNdjsonCacheDir();
         this.ownsNdjsonCacheDir = true;
         this.ndjsonTranscodeCache = new JsonNdjsonTranscodeCache(ndjsonCacheDir);
+        this.httpCacheDir = createHttpSourceCacheDir();
+        this.httpSourceCache = new DuckDbHttpSourceCache(httpCacheDir);
 
         this.scheduler = Schedulers.boundedElastic();
         this.ownsScheduler = false;
@@ -208,6 +216,8 @@ public class DuckDbLogicalViewEvaluatorFactory
         this.ndjsonCacheDir = createInMemoryNdjsonCacheDir();
         this.ownsNdjsonCacheDir = true;
         this.ndjsonTranscodeCache = new JsonNdjsonTranscodeCache(ndjsonCacheDir);
+        this.httpCacheDir = createHttpSourceCacheDir();
+        this.httpSourceCache = new DuckDbHttpSourceCache(httpCacheDir);
 
         this.scheduler = scheduler;
         this.ownsScheduler = true;
@@ -259,6 +269,8 @@ public class DuckDbLogicalViewEvaluatorFactory
         // directory is persistent and must not be deleted on close.
         this.ownsNdjsonCacheDir = false;
         this.ndjsonTranscodeCache = new JsonNdjsonTranscodeCache(ndjsonCacheDir);
+        this.httpCacheDir = createHttpSourceCacheDir();
+        this.httpSourceCache = new DuckDbHttpSourceCache(httpCacheDir);
 
         this.scheduler = scheduler;
         this.ownsScheduler = ownsScheduler;
@@ -462,6 +474,21 @@ public class DuckDbLogicalViewEvaluatorFactory
     }
 
     /**
+     * Creates a fresh per-factory temporary directory under which fetched HTTP sources are stored.
+     * Each factory gets its own directory so concurrent factories cannot stomp on each other's
+     * downloads. Falls back to the JVM temp directory if the OS-specific temp directory cannot be
+     * created.
+     */
+    private static Path createHttpSourceCacheDir() {
+        try {
+            return Files.createTempDirectory("carml-duckdb-http-");
+        } catch (IOException e) {
+            LOG.warn("Failed to create temp directory for HTTP source cache, using java.io.tmpdir", e);
+            return Path.of(System.getProperty("java.io.tmpdir"));
+        }
+    }
+
+    /**
      * Resolves total memory available for DuckDB by querying system memory via
      * {@code OperatingSystemMXBean}. Falls back to JVM max heap if the platform-specific
      * MXBean is unavailable (e.g., on non-HotSpot JVMs).
@@ -547,12 +574,19 @@ public class DuckDbLogicalViewEvaluatorFactory
         // query execution, so the double-compile cost is negligible. Other exception types are real
         // bugs and propagate.
         //
+        // SourceResolverException is treated like UnsupportedOperationException because URL-resolving
+        // sources (e.g. dcat:Distribution) fetch lazily during compile via DuckDbHttpSourceCache; a
+        // transient network failure should decline the match (so the reactive evaluator can retry
+        // through its own pipeline) rather than fail the run before the user even sees a result.
+        //
         // The mapping is threaded through so source handlers can resolve rml:MappingDirectory
         // anchors during compile; without it the trial compile would NPE for any view whose source
-        // declares rml:RelativePathSource + rml:root rml:MappingDirectory.
+        // declares rml:RelativePathSource + rml:root rml:MappingDirectory. The HTTP source cache is
+        // threaded through so URL-resolving sources can be fetched during the trial compile —
+        // skipping that step would still NPE for any view that needs a URL fetch to resolve a path.
         try {
-            DuckDbViewCompiler.compile(view, EvaluationContext.defaults(), null, null, null, mapping);
-        } catch (UnsupportedOperationException e) {
+            DuckDbViewCompiler.compile(view, EvaluationContext.defaults(), null, null, null, mapping, httpSourceCache);
+        } catch (UnsupportedOperationException | SourceResolverException e) {
             LOG.debug(
                     "View {} declined by DuckDB evaluator (routing to next evaluator): {}", log(view), e.getMessage());
             return Optional.empty();
@@ -593,6 +627,7 @@ public class DuckDbLogicalViewEvaluatorFactory
                 sourceTableCache,
                 databaseAttacher,
                 ndjsonTranscodeCache,
+                httpSourceCache,
                 concurrencyLimit,
                 scheduler,
                 mapping);
@@ -614,6 +649,7 @@ public class DuckDbLogicalViewEvaluatorFactory
         detachQuietly();
         closeConnectionQuietly();
         closeNdjsonCacheQuietly();
+        closeHttpSourceCacheQuietly();
 
         if (ownsScheduler) {
             scheduler.dispose();
@@ -657,6 +693,29 @@ public class DuckDbLogicalViewEvaluatorFactory
             } catch (IOException e) {
                 LOG.warn("Failed to delete owned NDJSON cache directory [{}]", ndjsonCacheDir, e);
             }
+        }
+    }
+
+    private void closeHttpSourceCacheQuietly() {
+        try {
+            httpSourceCache.close();
+        } catch (Exception e) {
+            LOG.warn("Failed to close HTTP source cache", e);
+        }
+        if (httpCacheDir == null) {
+            return;
+        }
+        // Reverse-walk so a stray .part file does not block the dir delete.
+        try (var entries = Files.walk(httpCacheDir)) {
+            entries.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    LOG.warn("Failed to delete HTTP source cache entry [{}]", path, e);
+                }
+            });
+        } catch (IOException e) {
+            LOG.warn("Failed to clean up HTTP source cache directory [{}]", httpCacheDir, e);
         }
     }
 

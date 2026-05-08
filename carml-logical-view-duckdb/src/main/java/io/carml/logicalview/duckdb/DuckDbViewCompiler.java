@@ -130,6 +130,12 @@ public final class DuckDbViewCompiler {
     private static final ThreadLocal<JsonNdjsonTranscodeCache> NDJSON_CACHE = new ThreadLocal<>();
 
     /**
+     * Read by {@link DuckDbFileSourceUtils#resolveFilePath(io.carml.model.Source, Mapping)} to resolve
+     * URL-shaped sources via fetch.
+     */
+    private static final ThreadLocal<DuckDbHttpSourceCache> HTTP_SOURCE_CACHE = new ThreadLocal<>();
+
+    /**
      * The active {@link Mapping} for the current compilation. Source handlers read
      * it via {@link #currentMapping()} when they need to apply {@code rml:root} anchor semantics
      * (e.g. {@code rml:MappingDirectory}). Bound by the outermost {@link #compile} call so that
@@ -249,7 +255,6 @@ public final class DuckDbViewCompiler {
      *     anchor semantics; {@code null} when no mapping context is available
      * @return the compiled view containing the SQL query and validation metadata
      */
-    @SuppressWarnings("checkstyle:CyclomaticComplexity")
     static CompiledView compile(
             LogicalView view,
             EvaluationContext context,
@@ -257,10 +262,42 @@ public final class DuckDbViewCompiler {
             DuckDbDatabaseAttacher databaseAttacher,
             JsonNdjsonTranscodeCache ndjsonTranscodeCache,
             Mapping mapping) {
+        return compile(view, context, sourceTableResolver, databaseAttacher, ndjsonTranscodeCache, mapping, null);
+    }
+
+    /**
+     * Compiles a {@link LogicalView} with the full set of compile-time context: source table
+     * resolver, database attacher, NDJSON transcode cache, mapping, and HTTP source cache. All five
+     * are set as ThreadLocals so recursive parent-view compilations inherit them. Each ThreadLocal
+     * is cleared by the outermost caller in a {@code try/finally} block.
+     *
+     * @param view the logical view defining fields and the underlying data source
+     * @param context the evaluation context controlling projection, dedup, and limits
+     * @param sourceTableResolver resolves source SQL to a cached source table name, or {@code null}
+     *     to use source SQL directly
+     * @param databaseAttacher the attacher for SQL database sources, or {@code null} if not available
+     * @param ndjsonTranscodeCache the cache used by the JSON source handler to stream-transcode
+     *     large JSON-array files into NDJSON, or {@code null} when transcoding is not enabled
+     * @param mapping the active mapping, used by source handlers to apply {@code rml:root}
+     *     anchor semantics; {@code null} when no mapping context is available
+     * @param httpSourceCache the cache used to fetch URL-resolvable sources (e.g.
+     *     {@code dcat:Distribution}) to local files; {@code null} when URL fetching is not enabled
+     * @return the compiled view containing the SQL query and validation metadata
+     */
+    @SuppressWarnings({"checkstyle:CyclomaticComplexity", "java:S107"})
+    static CompiledView compile(
+            LogicalView view,
+            EvaluationContext context,
+            UnaryOperator<String> sourceTableResolver,
+            DuckDbDatabaseAttacher databaseAttacher,
+            JsonNdjsonTranscodeCache ndjsonTranscodeCache,
+            Mapping mapping,
+            DuckDbHttpSourceCache httpSourceCache) {
         var isOutermostResolverCall = sourceTableResolver != null && SOURCE_TABLE_RESOLVER.get() == null;
         var isOutermostAttacherCall = databaseAttacher != null && DATABASE_ATTACHER.get() == null;
         var isOutermostNdjsonCall = ndjsonTranscodeCache != null && NDJSON_CACHE.get() == null;
         var isOutermostMappingCall = mapping != null && MAPPING.get() == null;
+        var isOutermostHttpCacheCall = httpSourceCache != null && HTTP_SOURCE_CACHE.get() == null;
 
         if (isOutermostResolverCall) {
             SOURCE_TABLE_RESOLVER.set(sourceTableResolver);
@@ -273,6 +310,9 @@ public final class DuckDbViewCompiler {
         }
         if (isOutermostMappingCall) {
             MAPPING.set(mapping);
+        }
+        if (isOutermostHttpCacheCall) {
+            HTTP_SOURCE_CACHE.set(httpSourceCache);
         }
         try {
             return compile(view, context);
@@ -288,6 +328,9 @@ public final class DuckDbViewCompiler {
             }
             if (isOutermostMappingCall) {
                 MAPPING.remove();
+            }
+            if (isOutermostHttpCacheCall) {
+                HTTP_SOURCE_CACHE.remove();
             }
         }
     }
@@ -340,7 +383,7 @@ public final class DuckDbViewCompiler {
             // so it must be parenthesized to be used as a derived table in FROM.
             // ColumnSourceStrategy is used because the inner view exposes named columns.
             // The inner view's syntheticScalarTypeFields are passed to the outer strategy so the
-            // outer projection can synthesise CAST(NULL AS VARCHAR) for any reference whose
+            // outer projection can synthesize CAST(NULL AS VARCHAR) for any reference whose
             // ".__type" column the inner view did not actually project.
             var innerCompiledView = compile(innerView, EvaluationContext.defaults());
             sourceTable = "(%s)".formatted(innerCompiledView.sql());
@@ -767,9 +810,12 @@ public final class DuckDbViewCompiler {
      * does not need to leak through the {@link DuckDbSourceHandler} SPI. The returned reference is
      * borrowed from the owning factory; callers must not close it.
      */
-    @SuppressWarnings("resource")
     static JsonNdjsonTranscodeCache currentNdjsonTranscodeCache() {
         return NDJSON_CACHE.get();
+    }
+
+    static DuckDbHttpSourceCache currentHttpSourceCache() {
+        return HTTP_SOURCE_CACHE.get();
     }
 
     /**
@@ -796,7 +842,7 @@ public final class DuckDbViewCompiler {
      * restoring the previous binding (or removing the thread-local) on exit. Used by callers that
      * need source-handler context to honour {@code rml:root} anchors outside the compile path —
      * e.g. pre-compile validators that go through {@link DuckDbSourceHandler#validate} and read
-     * {@link #currentMapping()} via {@link DuckDbFileSourceUtils#resolveFilePath}.
+     * {@link #currentMapping()} via {@link DuckDbFileSourceUtils#resolveFilePath(io.carml.model.Source, Mapping)}.
      *
      * <p>Re-entrant calls preserve the outer binding: only the outermost call clears the
      * thread-local on exit, so nesting compile or validate steps inside {@code action} see the
@@ -812,6 +858,20 @@ public final class DuckDbViewCompiler {
             action.run();
         } finally {
             MAPPING.remove();
+        }
+    }
+
+    /** Binds {@code httpSourceCache} for {@code action}; re-entrant calls preserve the outer binding. */
+    static void withHttpSourceCache(DuckDbHttpSourceCache httpSourceCache, Runnable action) {
+        if (httpSourceCache == null || HTTP_SOURCE_CACHE.get() != null) {
+            action.run();
+            return;
+        }
+        HTTP_SOURCE_CACHE.set(httpSourceCache);
+        try {
+            action.run();
+        } finally {
+            HTTP_SOURCE_CACHE.remove();
         }
     }
 
@@ -1235,7 +1295,7 @@ public final class DuckDbViewCompiler {
 
         // Build SELECT fields from the join's projected fields (including ordinal and type
         // companions). When the parent compilation suppressed a companion column (because it would
-        // be a constant zero or constant null), we synthesise the equivalent value here instead of
+        // be a constant zero or constant null), we synthesize the equivalent value here instead of
         // selecting a non-existent column from the parent subquery.
         var parentSuppressedOrdinals = parentCompiledView.syntheticScalarOrdinalFields();
         var parentSuppressedTypes = parentCompiledView.syntheticScalarTypeFields();
@@ -1582,7 +1642,7 @@ public final class DuckDbViewCompiler {
             selects.add(compiled);
             // Reference-based expression fields:
             //   - The "<field>.#" ordinal is structurally always 0 for top-level scalar refs, so we
-            //     omit the constant projection and synthesise the value Java-side in the iteration.
+            //     omit the constant projection and synthesize the value Java-side in the iteration.
             //   - The "<field>.__type" type companion is omitted only when the strategy reports that
             //     it would carry no information (e.g. CSV's CAST(NULL AS VARCHAR)). Strategies that
             //     emit json_type/typeof/inner-view type columns still project those.

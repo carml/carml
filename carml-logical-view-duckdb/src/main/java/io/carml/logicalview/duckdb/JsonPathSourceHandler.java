@@ -5,8 +5,6 @@ import static org.jooq.impl.DSL.inline;
 import static org.jooq.impl.DSL.quotedName;
 
 import io.carml.model.Field;
-import io.carml.model.FilePath;
-import io.carml.model.FileSource;
 import io.carml.model.LogicalSource;
 import io.carml.model.Source;
 import io.carml.vocab.Rdf;
@@ -62,7 +60,10 @@ final class JsonPathSourceHandler implements DuckDbSourceHandler {
     }
 
     private static boolean isUnsupportedSource(Source source) {
-        return !(source instanceof FilePath || source instanceof FileSource);
+        // FilePath / FileSource are recognized directly. URL-resolvable shapes (e.g. dcat:Distribution)
+        // are accepted via the FileSourceAspects SPI without performing the actual fetch — the fetch
+        // happens lazily during compileSource through DuckDbHttpSourceCache.
+        return !DuckDbFileSourceUtils.canResolve(source);
     }
 
     @Override

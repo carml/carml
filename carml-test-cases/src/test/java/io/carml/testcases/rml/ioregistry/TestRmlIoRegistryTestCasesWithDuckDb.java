@@ -120,11 +120,15 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 "RMLIOREGTC0003e", // XML namespace + XPath functions
 
                 // ====================================================================
-                // DCAT-only HTTP source — the DuckDB evaluator factory does not
-                // recognise `dcat:Distribution` + `rml:JSONPath` as a source it can
-                // handle (no DCAT->scanner translation). Same RmlMapperException as
-                // the XML cases above. (For the CSVW HTTP variant 0012a, DuckDB's
-                // httpfs extension covers the fetch and the test passes.)
+                // Test-fixture bug — typed-vs-plain integer, JSON variant. JSON's
+                // numeric values map to xsd:integer per RML natural typing, and
+                // CARML correctly emits "33"^^xsd:integer for the `age` field of a
+                // dcat:Distribution JSON source (DuckDB now fetches the URL via
+                // DuckDbHttpSourceCache + FileSourceAspects and feeds the local
+                // copy through json_extract_string + json_type, producing the same
+                // xsd:integer the reactive evaluator does). The fixture's expected
+                // output writes plain string literals ("33"). Same root cause as
+                // RMLIOREGTC0004k / RMLIOREGTC0007a in the reactive suite.
                 // ====================================================================
                 "RMLIOREGTC0007a",
 
@@ -161,7 +165,7 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 // ====================================================================
                 // DuckDB SQL-dialect incompatibilities. DuckDB's scanner extensions
                 // pass the `rml:iterator` query through to the underlying engine,
-                // but the source-table cache materialisation step also runs the
+                // but the source-table cache materialization step also runs the
                 // query against DuckDB itself, where MySQL/PostgreSQL syntax or
                 // schema references that work on Vert.x fail. Surfaces as:
                 //   DuckDbQueryException: Failed to execute DuckDB query for view ...

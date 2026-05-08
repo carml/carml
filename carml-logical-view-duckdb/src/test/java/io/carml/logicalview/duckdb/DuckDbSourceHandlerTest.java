@@ -11,6 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.carml.model.DatabaseSource;
+import io.carml.model.DcatDistribution;
 import io.carml.model.ExpressionField;
 import io.carml.model.Field;
 import io.carml.model.FileSource;
@@ -133,6 +134,19 @@ class DuckDbSourceHandlerTest {
         }
 
         @Test
+        void dcatDistribution_returnsTrue() {
+            // URL-resolvable sources are accepted at compatibility-check time; the actual fetch
+            // happens later during compileSource via the active DuckDbHttpSourceCache.
+            var distribution = mock(DcatDistribution.class);
+            when(distribution.getDownloadUrl())
+                    .thenReturn(SimpleValueFactory.getInstance().createIRI("http://example.com/data.json"));
+            var logicalSource = newLogicalSourceMock();
+            when(logicalSource.getSource()).thenReturn(distribution);
+
+            assertThat(handler.isCompatible(logicalSource), is(true));
+        }
+
+        @Test
         void streamSource_returnsFalse() {
             var source = mock(Source.class);
             var logicalSource = newLogicalSourceMock();
@@ -170,6 +184,19 @@ class DuckDbSourceHandlerTest {
             when(csvwTable.getUrl()).thenReturn("data.csv");
             var logicalSource = newLogicalSourceMock();
             when(logicalSource.getSource()).thenReturn(csvwTable);
+
+            assertThat(handler.isCompatible(logicalSource), is(true));
+        }
+
+        @Test
+        void dcatDistribution_returnsTrue() {
+            // Symmetric with JsonPath: URL-resolvable sources pass compatibility for the CSV
+            // handler too, in case a DCAT distribution is mapped through rml:CSV.
+            var distribution = mock(DcatDistribution.class);
+            when(distribution.getDownloadUrl())
+                    .thenReturn(SimpleValueFactory.getInstance().createIRI("http://example.com/data.csv"));
+            var logicalSource = newLogicalSourceMock();
+            when(logicalSource.getSource()).thenReturn(distribution);
 
             assertThat(handler.isCompatible(logicalSource), is(true));
         }

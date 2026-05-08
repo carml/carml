@@ -2,11 +2,15 @@ package io.carml.logicalview.duckdb;
 
 import io.carml.logicalsourceresolver.sourceresolver.SourcePathResolver;
 import io.carml.logicalsourceresolver.sourceresolver.SourceResolverException;
+import io.carml.logicalsourceresolver.sourceresolver.aspects.FileSourceAspects;
 import io.carml.model.FilePath;
 import io.carml.model.FileSource;
 import io.carml.model.Mapping;
 import io.carml.model.Source;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
+import java.util.ServiceLoader;
 import java.util.Set;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -18,12 +22,27 @@ import lombok.extern.slf4j.Slf4j;
  * {@code csvw:Table}) are handled by the matching {@link DuckDbSourceHandler} via
  * {@link DuckDbSourceHandler#resolveFilePath(io.carml.model.LogicalSource, Mapping)} so this util
  * stays free of formulation-specific knowledge.
+ *
+ * <p>URL-resolvable sources (e.g. {@code dcat:Distribution}) are recognized via the
+ * {@link FileSourceAspects} SPI and resolved through the active {@link DuckDbHttpSourceCache} so
+ * the existing local-file pipeline (and its NDJSON streaming optimization) takes over for the
+ * fetched copy.
  */
 @Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class DuckDbFileSourceUtils {
 
     private static final Set<String> PARQUET_EXTENSIONS = Set.of(".parquet", ".parq");
+
+    // Sorted by ascending priority so multi-aspect dispatch is deterministic.
+    private static final List<FileSourceAspects> ASPECTS = ServiceLoader.load(FileSourceAspects.class).stream()
+            .map(ServiceLoader.Provider::get)
+            .sorted(Comparator.comparingInt(FileSourceAspects::getPriority))
+            .toList();
+
+    static List<FileSourceAspects> aspects() {
+        return ASPECTS;
+    }
 
     /**
      * Resolves the file path or URL string for {@code source}, delegating anchor-resolution
@@ -54,6 +73,7 @@ final class DuckDbFileSourceUtils {
         if (source == null) {
             throw new IllegalArgumentException("LogicalSource has no source defined");
         }
+
         if (source instanceof FileSource fileSource) {
             var url = fileSource.getUrl();
             if (url == null || url.isBlank()) {
@@ -61,13 +81,24 @@ final class DuckDbFileSourceUtils {
             }
             return url;
         }
-        if (!(source instanceof FilePath filePath)) {
-            throw new IllegalArgumentException("Unsupported source type for formulation-agnostic file resolution: %s"
-                    .formatted(source.getClass().getName()));
+
+        if (source instanceof FilePath filePath) {
+            return resolveFilePath(filePath, mapping);
         }
+
+        var fetchedPath = tryFetchUrlResolvableSource(source);
+        if (fetchedPath != null) {
+            return fetchedPath;
+        }
+
+        throw new IllegalArgumentException("Unsupported source type for formulation-agnostic file resolution: %s"
+                .formatted(source.getClass().getName()));
+    }
+
+    private static String resolveFilePath(FilePath filePath, Mapping mapping) {
         try {
             return SourcePathResolver.resolveAnchored(filePath, mapping);
-        } catch (SourceResolverException e) {
+        } catch (SourceResolverException sourceResolverException) {
             // Anchor resolution requires a Mapping context that is not available here. Fall back
             // to the raw declared path so DuckDB's file_search_path (or CWD) decides where to
             // look — the historical DuckDB behavior pre-dating anchored resolution. The DEBUG
@@ -81,8 +112,33 @@ final class DuckDbFileSourceUtils {
                         pathString);
                 return pathString;
             }
-            throw e;
+
+            throw sourceResolverException;
         }
+    }
+
+    @SuppressWarnings("resource") // Borrowed reference; cache lifetime owned by the factory.
+    private static String tryFetchUrlResolvableSource(Source source) {
+        var httpCache = DuckDbViewCompiler.currentHttpSourceCache();
+        if (httpCache == null) {
+            return null;
+        }
+        return httpCache
+                .getOrFetchPath(source)
+                .map(path -> path.toAbsolutePath().toString())
+                .orElse(null);
+    }
+
+    /** Whether {@link #resolveFilePath(Source, Mapping)} can produce a path for {@code source} without fetching. */
+    static boolean canResolve(Source source) {
+        if (source instanceof FilePath || source instanceof FileSource) {
+            return true;
+        }
+        return ASPECTS.stream()
+                .anyMatch(aspects -> aspects.supportsSource(source)
+                        && aspects.getUrl()
+                                .flatMap(urlFn -> urlFn.apply(source))
+                                .isPresent());
     }
 
     /**
