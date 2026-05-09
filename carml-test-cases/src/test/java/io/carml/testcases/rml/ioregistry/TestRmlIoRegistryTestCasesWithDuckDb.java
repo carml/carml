@@ -163,17 +163,20 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 "RMLIOREGTC0002b",
 
                 // ====================================================================
-                // DuckDB SQL-dialect incompatibilities. DuckDB's scanner extensions
-                // pass the `rml:iterator` query through to the underlying engine,
-                // but the source-table cache materialization step also runs the
-                // query against DuckDB itself, where MySQL/PostgreSQL syntax or
-                // schema references that work on Vert.x fail. Surfaces as:
-                //   DuckDbQueryException: Failed to execute DuckDB query for view ...
-                // with a fallback warning from {@code DuckDbSourceTableCache}.
+                // Test-fixture bugs — the iterator query is
+                //   SELECT NoColumnName, ID, Name FROM student
+                // but the schema only has `ID` and `Name`. The reactive suite skips
+                // both (`TestRmlIoRegistryTestCases` lines 186 / 197) for the same
+                // reason: MySQL / PostgreSQL reject with "Unknown column" /
+                // "column does not exist". Here DuckDB's binder rejects with:
+                //   Binder Error: Referenced column "NoColumnName" not found in FROM clause!
+                // (For 0005l the query also depends on PostgreSQL's case-folding —
+                // unquoted `ID, Name` fold to lower case but the schema declares
+                // double-quoted `"ID"`, `"Name"`.) Same root cause as the reactive
+                // skips; not a DuckDB / jOOQ translation issue.
                 // ====================================================================
-                "RMLIOREGTC0004l", // SELECT references a non-existent column
-                "RMLIOREGTC0004n", // multi-column concatenation query
-                "RMLIOREGTC0005l", // SELECT references a non-existent column
+                "RMLIOREGTC0004l",
+                "RMLIOREGTC0005l",
 
                 // ====================================================================
                 // DATE / TIMESTAMP literal generation. DuckDB returns these as Java
@@ -335,6 +338,27 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
     private void loadMySqlResourceSql(String sql, String testCaseIdentifier) {
         try (var conn = DriverManager.getConnection(MYSQL.getJdbcUrl(), "root", "test");
                 Statement stmt = conn.createStatement()) {
+            // Per-test isolation: drop every leftover user table in `test` before loading this
+            // case's resource.sql. Sibling tests in this suite use case-different table names
+            // (e.g. 0004h's `Student` vs 0004f-l/0004n's `student`); on Linux MySQL
+            // (lower_case_table_names=0, the default) those are separate tables. Each test's
+            // own DROP TABLE only targets its own variant, so the other case lingers — and
+            // mysql_scan then collapses both into one entry case-insensitively in DuckDB's
+            // catalog, exposing the wrong schema to later tests.
+            stmt.execute("SET FOREIGN_KEY_CHECKS=0");
+            try (var rs = stmt.executeQuery(
+                    "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='test' AND TABLE_TYPE='BASE TABLE'")) {
+                java.util.List<String> existing = new java.util.ArrayList<>();
+                while (rs.next()) {
+                    existing.add(rs.getString(1));
+                }
+                for (var t : existing) {
+                    try (var drop = conn.createStatement()) {
+                        drop.execute("DROP TABLE IF EXISTS test.`" + t.replace("`", "``") + "`");
+                    }
+                }
+            }
+            stmt.execute("SET FOREIGN_KEY_CHECKS=1");
             for (String statement : sql.split(";")) {
                 var trimmed = statement.trim();
                 if (!trimmed.isEmpty()) {
@@ -352,6 +376,21 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
     private void loadPostgreSqlResourceSql(String sql, String testCaseIdentifier) {
         try (var conn = DriverManager.getConnection(POSTGRESQL.getJdbcUrl(), "postgres", "test");
                 Statement stmt = conn.createStatement()) {
+            // Per-test isolation: PostgreSQL fixtures sometimes mix quoted and unquoted column
+            // names across siblings (e.g. 0005m's `"ID"` vs 0005n's `id`). Drop everything in
+            // `public` first to keep mysql_scan-style cross-test schema confusion out of the
+            // postgres_scanner path too.
+            try (var rs = stmt.executeQuery("SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = 'public'")) {
+                java.util.List<String> existing = new java.util.ArrayList<>();
+                while (rs.next()) {
+                    existing.add(rs.getString(1));
+                }
+                for (var t : existing) {
+                    try (var drop = conn.createStatement()) {
+                        drop.execute("DROP TABLE IF EXISTS public.\"" + t.replace("\"", "\"\"") + "\" CASCADE");
+                    }
+                }
+            }
             stmt.execute(sql);
         } catch (SQLException e) {
             throw new IllegalStateException(
