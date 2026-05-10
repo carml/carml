@@ -14,6 +14,7 @@ import org.apache.arrow.memory.RootAllocator;
 import org.apache.arrow.vector.FieldVector;
 import org.apache.arrow.vector.VectorSchemaRoot;
 import org.apache.arrow.vector.ipc.ArrowReader;
+import org.apache.arrow.vector.util.Text;
 import org.duckdb.DuckDBResultSet;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.vocabulary.XSD;
@@ -217,6 +218,16 @@ final class ArrowBatchEmitter {
 
         var rawValue = vector.getObject(row);
 
+        // Arrow's DateDayVector.getObject(int) returns the day count since the epoch as a plain
+        // java.lang.Integer (e.g. 4300 for 1981-10-10). The engine's CanonicalRdfLexicalForm has
+        // no type information to interpret a bare Integer as a date, so it would normalise via
+        // Object.toString() and surface "4300" as the lexical form — which the literal factory
+        // then rejects under xsd:date. Convert to LocalDate here so the term generator's
+        // TemporalAccessor branch produces a valid ISO-8601 lexical form.
+        if (rawValue instanceof Integer dayCount && vector instanceof org.apache.arrow.vector.DateDayVector) {
+            rawValue = java.time.LocalDate.ofEpochDay(dayCount.longValue());
+        }
+
         // Normalize Arrow types to match JDBC behavior
         rawValue = normalizeArrowValue(rawValue);
 
@@ -242,12 +253,11 @@ final class ArrowBatchEmitter {
         if (value == null) {
             return null;
         }
-        // Arrow VarCharVector returns org.apache.arrow.vector.util.Text; convert to String
-        if (value instanceof org.apache.arrow.vector.util.Text text) {
+        if (value instanceof Text text) {
             return text.toString();
         }
-        // Arrow JsonStringHashMap (for STRUCT) and other complex types are returned as-is
-        return value;
+
+        return DuckDbValueNormalizer.normalize(value);
     }
 
     /**

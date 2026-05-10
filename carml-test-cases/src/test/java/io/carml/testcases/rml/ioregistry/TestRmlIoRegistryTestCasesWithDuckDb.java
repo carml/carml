@@ -64,20 +64,6 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
         return "/rml/ioregistry/test-cases";
     }
 
-    /**
-     * Skip list for the rml-io-registry conformance suite running through the DuckDB evaluator,
-     * audited fresh against the upstream test cases as of the 2026-04-20 sync. The set differs from
-     * {@link TestRmlIoRegistryTestCases} (the reactive variant) primarily because:
-     *
-     * <ul>
-     *   <li>DuckDB has no XML / XPath support, so XML test cases that pass on the reactive
-     *       evaluator fail here with "No evaluator matched logical view".
-     *   <li>DuckDB's dialect differs from MySQL/PostgreSQL — some `rml:iterator` SQL strings that
-     *       run on the reactive Vert.x clients fail in DuckDB's scanner-extension dialect.
-     *   <li>DuckDB returns DATE/TIMESTAMP and BLOB Java values that don't slot directly into
-     *       RDF4J's literal factory the way the Vert.x clients' typed values do.
-     * </ul>
-     */
     @Override
     protected List<String> getSkipTests() {
         return List.of(
@@ -177,19 +163,6 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 // ====================================================================
                 "RMLIOREGTC0004l",
                 "RMLIOREGTC0005l",
-
-                // ====================================================================
-                // DATE / TIMESTAMP literal generation. DuckDB returns these as Java
-                // `java.time.LocalDate` / `Timestamp` values that CARML's term
-                // generator passes verbatim to {@code ValidatingValueFactory}, which
-                // rejects them:
-                //   IllegalArgumentException: Not a valid literal value
-                // (RdfTermGeneratorFactory.lambda$generateDatatypedLiterals$16)
-                // Needs an explicit DuckDB date/timestamp -> xsd:date/xsd:dateTime
-                // converter in the source handler.
-                // ====================================================================
-                "RMLIOREGTC0004x",
-                "RMLIOREGTC0005x",
 
                 // ====================================================================
                 // Test-fixture bug — typed-vs-plain integer in expected output.

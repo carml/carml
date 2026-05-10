@@ -691,7 +691,7 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
             for (var colName : columns.valueNames) {
                 values.put(colName, readColumnValue(colName));
             }
-            // Synthesise the ".#" ordinal companion for top-level scalar reference fields whose
+            // Synthesize the ".#" ordinal companion for top-level scalar reference fields whose
             // constant-zero projection was suppressed at compile time. Mirrors what the reactive
             // DefaultLogicalViewEvaluator emits for the same fields and keeps the downstream
             // contract (iteration.getValue("<f>.#") -> Optional.of(0L)) bit-for-bit identical.
@@ -715,7 +715,7 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
                     return java.util.Arrays.asList(objArray);
                 }
             }
-            return rawValue;
+            return DuckDbValueNormalizer.normalize(rawValue);
         }
 
         /**
