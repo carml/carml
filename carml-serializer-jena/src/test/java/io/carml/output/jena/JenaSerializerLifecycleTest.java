@@ -1,8 +1,6 @@
 package io.carml.output.jena;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -44,10 +42,9 @@ class JenaSerializerLifecycleTest {
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(
-                result,
-                containsString("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing>"));
+        assertThat(result)
+                .contains("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing>");
     }
 
     @Test
@@ -63,7 +60,7 @@ class JenaSerializerLifecycleTest {
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(result, containsString("ex:"));
+        assertThat(result).contains("ex:");
     }
 
     // ---- pretty: buffers until end, then emits complete document ----
@@ -78,12 +75,12 @@ class JenaSerializerLifecycleTest {
             serializer.start(output, Map.of("ex", "http://example.org/"));
             serializer.write(statement);
             // Before end() the output stream should still be empty - pretty mode buffers.
-            assertThat(output.size(), is(0));
+            assertThat(output.size()).isZero();
             serializer.end();
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(result, containsString("ex:s"));
+        assertThat(result).contains("ex:s");
     }
 
     @Test
@@ -101,9 +98,10 @@ class JenaSerializerLifecycleTest {
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(result, containsString("http://example.org/s1"));
-        assertThat(result, containsString("http://example.org/s2"));
-        assertThat(result, containsString("hello"));
+        assertThat(result)
+                .contains("http://example.org/s1")
+                .contains("http://example.org/s2")
+                .contains("hello");
     }
 
     // ---- write() guards: streaming ----
@@ -115,7 +113,7 @@ class JenaSerializerLifecycleTest {
 
         try (var serializer = new JenaStreamingSerializer(Lang.NTRIPLES)) {
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -131,7 +129,7 @@ class JenaSerializerLifecycleTest {
             serializer.end();
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -148,7 +146,7 @@ class JenaSerializerLifecycleTest {
         serializer.close();
 
         var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-        assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+        assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
     }
 
     @Test
@@ -161,7 +159,7 @@ class JenaSerializerLifecycleTest {
             serializer.start(output, Map.of());
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.start(secondOutput, emptyMap));
-            assertThat(thrown.getMessage(), is("start() called while a session is already active"));
+            assertThat(thrown.getMessage()).isEqualTo("start() called while a session is already active");
 
             serializer.end();
         }
@@ -176,7 +174,7 @@ class JenaSerializerLifecycleTest {
 
         try (var serializer = new JenaModelSerializer(Lang.TURTLE)) {
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -192,7 +190,7 @@ class JenaSerializerLifecycleTest {
             serializer.end();
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -209,7 +207,7 @@ class JenaSerializerLifecycleTest {
         serializer.close();
 
         var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-        assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+        assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
     }
 
     @Test
@@ -222,7 +220,7 @@ class JenaSerializerLifecycleTest {
             serializer.start(output, Map.of());
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.start(secondOutput, emptyMap));
-            assertThat(thrown.getMessage(), is("start() called while a session is already active"));
+            assertThat(thrown.getMessage()).isEqualTo("start() called while a session is already active");
 
             serializer.end();
         }
@@ -281,7 +279,7 @@ class JenaSerializerLifecycleTest {
             serializer.end();
         }
 
-        assertThat(closeSpy.wasClosed, is(false));
+        assertThat(closeSpy.wasClosed).isFalse();
     }
 
     @Test
@@ -295,7 +293,7 @@ class JenaSerializerLifecycleTest {
             serializer.end();
         }
 
-        assertThat(closeSpy.wasClosed, is(false));
+        assertThat(closeSpy.wasClosed).isFalse();
     }
 
     @Test
@@ -309,7 +307,7 @@ class JenaSerializerLifecycleTest {
 
         var sizeBeforeRedundantEnd = output.size();
         serializer.end();
-        assertThat(output.size(), is(sizeBeforeRedundantEnd));
+        assertThat(output.size()).isEqualTo(sizeBeforeRedundantEnd);
     }
 
     @Test
@@ -323,7 +321,7 @@ class JenaSerializerLifecycleTest {
 
         var sizeBeforeRedundantEnd = output.size();
         serializer.end();
-        assertThat(output.size(), is(sizeBeforeRedundantEnd));
+        assertThat(output.size()).isEqualTo(sizeBeforeRedundantEnd);
     }
 
     // ---- byte-level encoding is not supported ----
@@ -332,8 +330,8 @@ class JenaSerializerLifecycleTest {
     void supportsByteEncoding_returnsFalse() {
         try (var streaming = new JenaStreamingSerializer(Lang.NTRIPLES);
                 var pretty = new JenaModelSerializer(Lang.TURTLE)) {
-            assertThat(streaming.supportsByteEncoding(), is(false));
-            assertThat(pretty.supportsByteEncoding(), is(false));
+            assertThat(streaming.supportsByteEncoding()).isFalse();
+            assertThat(pretty.supportsByteEncoding()).isFalse();
         }
     }
 
@@ -355,7 +353,7 @@ class JenaSerializerLifecycleTest {
                 VF.createIRI("http://example.org/s"), RDF.TYPE, VF.createIRI("http://example.org/Thing"));
 
         var ex = assertThrows(RdfSerializationException.class, () -> runPrettyLifecycle(Lang.TURTLE, statement));
-        assertThat(ex.getMessage(), containsString("Turtle"));
+        assertThat(ex.getMessage()).contains("Turtle");
     }
 
     @Test
@@ -367,7 +365,7 @@ class JenaSerializerLifecycleTest {
                 VF.createIRI("http://example.org/s"), RDF.TYPE, VF.createIRI("http://example.org/Thing"));
 
         var ex = assertThrows(RdfSerializationException.class, () -> runStreamingLifecycle(Lang.NTRIPLES, statement));
-        assertThat(ex.getMessage(), containsString("N-Triples"));
+        assertThat(ex.getMessage()).contains("N-Triples");
     }
 
     @Test
@@ -383,7 +381,7 @@ class JenaSerializerLifecycleTest {
         var ex = assertThrows(
                 RdfSerializationException.class,
                 () -> runStreamingLifecycleFailingAfter(Lang.TURTLE, statement, namespaces));
-        assertThat(ex.getMessage(), containsString("Turtle"));
+        assertThat(ex.getMessage()).contains("Turtle");
     }
 
     private void runStreamingLifecycleFailingAfter(Lang lang, Statement statement, Map<String, String> namespaces) {

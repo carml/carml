@@ -1,9 +1,7 @@
 package io.carml.model.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.core.Is.is;
 
 import io.carml.vocab.Rdf;
 import org.eclipse.rdf4j.model.Model;
@@ -35,7 +33,7 @@ class CarmlTriplesMapTest {
                 Values.iri("http://override.example/"),
                 null);
 
-        assertThat(model, hasItem(expectedStatement));
+        assertThat(model).contains(expectedStatement);
     }
 
     @Test
@@ -51,6 +49,6 @@ class CarmlTriplesMapTest {
 
         // Then
         var baseIriStatements = model.filter(null, Rdf.Rml.baseIRI, null);
-        assertThat(baseIriStatements.isEmpty(), is(true));
+        assertThat(baseIriStatements).isEmpty();
     }
 }

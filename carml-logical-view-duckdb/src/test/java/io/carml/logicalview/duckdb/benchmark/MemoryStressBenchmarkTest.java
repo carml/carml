@@ -1,7 +1,6 @@
 package io.carml.logicalview.duckdb.benchmark;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.logicalview.duckdb.DuckDbLogicalViewEvaluatorFactory;
@@ -72,7 +71,7 @@ class MemoryStressBenchmarkTest {
         long peakMemAfter = peakHeapMb();
 
         // 10 TMs × 100K rows × 6 statements = 6,000,000 bytes
-        assertThat(count, is(6_000_000L));
+        assertThat(count).isEqualTo(6_000_000L);
         System.err.println("[MEM] heap before=" + peakMemBefore + "MB after=" + peakMemAfter + "MB delta="
                 + (peakMemAfter - peakMemBefore) + "MB");
     }

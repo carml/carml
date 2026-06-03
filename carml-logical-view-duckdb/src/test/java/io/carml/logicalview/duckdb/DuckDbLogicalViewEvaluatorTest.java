@@ -1,12 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.everyItem;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -83,18 +77,18 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var first = iterations.get(0);
-                        assertThat(first.getValue("name"), is(Optional.of("Alice")));
-                        assertThat(first.getValue("age"), is(Optional.of("30")));
-                        assertThat(first.getKeys(), containsInAnyOrder("#", "name", "name.#", "age", "age.#"));
-                        assertThat(first.getKeys(), not(containsInAnyOrder(DuckDbViewCompiler.INDEX_COLUMN)));
-                        assertThat(first.getValue("#"), is(Optional.of(0)));
+                        assertThat(first.getValue("name")).isEqualTo(Optional.of("Alice"));
+                        assertThat(first.getValue("age")).isEqualTo(Optional.of("30"));
+                        assertThat(first.getKeys()).containsExactlyInAnyOrder("#", "name", "name.#", "age", "age.#");
+                        assertThat(first.getKeys()).doesNotContain(DuckDbViewCompiler.INDEX_COLUMN);
+                        assertThat(first.getValue("#")).isEqualTo(Optional.of(0));
 
                         var second = iterations.get(1);
-                        assertThat(second.getValue("name"), is(Optional.of("Bob")));
-                        assertThat(second.getValue("age"), is(Optional.of("25")));
+                        assertThat(second.getValue("name")).isEqualTo(Optional.of("Bob"));
+                        assertThat(second.getValue("age")).isEqualTo(Optional.of("25"));
                     })
                     .verifyComplete();
         }
@@ -116,11 +110,11 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var second = iterations.get(1);
-                        assertThat(second.getValue("id"), is(Optional.of("2")));
-                        assertThat(second.getValue("name"), is(Optional.empty()));
+                        assertThat(second.getValue("id")).isEqualTo(Optional.of("2"));
+                        assertThat(second.getValue("name")).isEmpty();
                     })
                     .verifyComplete();
         }
@@ -147,17 +141,17 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var first = iterations.get(0);
-                        assertThat(first.getValue("id"), is(Optional.of("x1")));
-                        assertThat(first.getValue("value"), is(Optional.of("hello")));
-                        assertThat(first.getValue("count"), is(Optional.of("10")));
+                        assertThat(first.getValue("id")).isEqualTo(Optional.of("x1"));
+                        assertThat(first.getValue("value")).isEqualTo(Optional.of("hello"));
+                        assertThat(first.getValue("count")).isEqualTo(Optional.of("10"));
 
                         var second = iterations.get(1);
-                        assertThat(second.getValue("id"), is(Optional.of("x2")));
-                        assertThat(second.getValue("value"), is(Optional.of("world")));
-                        assertThat(second.getValue("count"), is(Optional.of("20")));
+                        assertThat(second.getValue("id")).isEqualTo(Optional.of("x2"));
+                        assertThat(second.getValue("value")).isEqualTo(Optional.of("world"));
+                        assertThat(second.getValue("count")).isEqualTo(Optional.of("20"));
                     })
                     .verifyComplete();
         }
@@ -181,18 +175,20 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var first = iterations.get(0);
-                        assertThat(first.getValue("name"), is(Optional.of("Alice")));
+                        assertThat(first.getValue("name")).isEqualTo(Optional.of("Alice"));
                         // Source evaluation is populated because __iter was projected
-                        assertThat(first.getSourceEvaluation().isPresent(), is(true));
+                        assertThat(first.getSourceEvaluation()).isPresent();
                         // Source evaluation can evaluate expressions not in view fields
-                        assertThat(first.getSourceEvaluation().get().apply("$.extra"), is(Optional.of("x1")));
+                        assertThat(first.getSourceEvaluation().get().apply("$.extra"))
+                                .isEqualTo(Optional.of("x1"));
 
                         var second = iterations.get(1);
-                        assertThat(second.getSourceEvaluation().isPresent(), is(true));
-                        assertThat(second.getSourceEvaluation().get().apply("$.extra"), is(Optional.of("x2")));
+                        assertThat(second.getSourceEvaluation()).isPresent();
+                        assertThat(second.getSourceEvaluation().get().apply("$.extra"))
+                                .isEqualTo(Optional.of("x2"));
                     })
                     .verifyComplete();
         }
@@ -213,19 +209,19 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(1));
+                        assertThat(iterations).hasSize(1);
 
                         var first = iterations.get(0);
                         var refKeys = first.getReferenceableKeys();
-                        assertThat(refKeys.isPresent(), is(true));
+                        assertThat(refKeys).isPresent();
                         var keys = refKeys.get();
-                        assertThat(keys.contains("name"), is(true));
-                        assertThat(keys.contains("age"), is(true));
-                        assertThat(keys.contains("#"), is(true));
-                        assertThat(keys.contains("name.#"), is(true));
-                        assertThat(keys.contains("age.#"), is(true));
+                        assertThat(keys).contains("name");
+                        assertThat(keys).contains("age");
+                        assertThat(keys).contains("#");
+                        assertThat(keys).contains("name.#");
+                        assertThat(keys).contains("age.#");
                         // <it> and internal keys should not be referenceable
-                        assertThat(keys.contains("<it>"), is(false));
+                        assertThat(keys).doesNotContain("<it>");
                     })
                     .verifyComplete();
         }
@@ -246,8 +242,8 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(1));
-                        assertThat(iterations.get(0).getSourceEvaluation().isPresent(), is(false));
+                        assertThat(iterations).hasSize(1);
+                        assertThat(iterations.get(0).getSourceEvaluation()).isNotPresent();
                     })
                     .verifyComplete();
         }
@@ -271,15 +267,15 @@ class DuckDbLogicalViewEvaluatorTest {
                             .evaluate(view, source -> null, context)
                             .collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var first = iterations.get(0);
-                        assertThat(first.getValue("name"), is(Optional.of("Alice")));
-                        assertThat(first.getValue("age"), is(Optional.of("30")));
+                        assertThat(first.getValue("name")).isEqualTo(Optional.of("Alice"));
+                        assertThat(first.getValue("age")).isEqualTo(Optional.of("30"));
 
                         var second = iterations.get(1);
-                        assertThat(second.getValue("name"), is(Optional.of("Bob")));
-                        assertThat(second.getValue("age"), is(Optional.of("25")));
+                        assertThat(second.getValue("name")).isEqualTo(Optional.of("Bob"));
+                        assertThat(second.getValue("age")).isEqualTo(Optional.of("25"));
                     })
                     .verifyComplete();
         }
@@ -311,15 +307,15 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var first = iterations.get(0);
-                        assertThat(first.getValue("code"), is(Optional.of("1")));
-                        assertThat(first.getValue("name"), is(Optional.of("Bolivia")));
+                        assertThat(first.getValue("code")).isEqualTo(Optional.of("1"));
+                        assertThat(first.getValue("name")).isEqualTo(Optional.of("Bolivia"));
 
                         var second = iterations.get(1);
-                        assertThat(second.getValue("code"), is(Optional.of("2")));
-                        assertThat(second.getValue("name"), is(Optional.of("Ireland")));
+                        assertThat(second.getValue("code")).isEqualTo(Optional.of("2"));
+                        assertThat(second.getValue("name")).isEqualTo(Optional.of("Ireland"));
                     })
                     .verifyComplete();
         }
@@ -351,12 +347,12 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // Only Alice (3 tags) and Charlie (2 tags) should pass length > 1
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var names = iterations.stream()
                                 .map(it -> it.getValue("name"))
                                 .toList();
-                        assertThat(names, containsInAnyOrder(Optional.of("Alice"), Optional.of("Charlie")));
+                        assertThat(names).containsExactlyInAnyOrder(Optional.of("Alice"), Optional.of("Charlie"));
                     })
                     .verifyComplete();
         }
@@ -385,15 +381,14 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // Only items whose name fully matches 'test-.*': test-abc, test-xyz, test-def
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var names = iterations.stream()
                                 .map(it -> it.getValue("name"))
                                 .toList();
-                        assertThat(
-                                names,
-                                containsInAnyOrder(
-                                        Optional.of("test-abc"), Optional.of("test-xyz"), Optional.of("test-def")));
+                        assertThat(names)
+                                .containsExactlyInAnyOrder(
+                                        Optional.of("test-abc"), Optional.of("test-xyz"), Optional.of("test-def"));
                     })
                     .verifyComplete();
         }
@@ -421,19 +416,19 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         // Per the RML I/O spec, CSV has no native typing — every CSV value is a
                         // string. The DuckDB CSV handler reads with all_varchar = true, so
                         // numeric-looking columns surface as String values rather than Long.
-                        assertThat(iterations.get(0).getValue("name"), is(Optional.of("Alice")));
-                        assertThat(iterations.get(0).getValue("score"), is(Optional.of("95")));
+                        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("Alice"));
+                        assertThat(iterations.get(0).getValue("score")).isEqualTo(Optional.of("95"));
 
-                        assertThat(iterations.get(1).getValue("name"), is(Optional.of("Bob")));
-                        assertThat(iterations.get(1).getValue("score"), is(Optional.of("88")));
+                        assertThat(iterations.get(1).getValue("name")).isEqualTo(Optional.of("Bob"));
+                        assertThat(iterations.get(1).getValue("score")).isEqualTo(Optional.of("88"));
 
-                        assertThat(iterations.get(2).getValue("name"), is(Optional.of("Charlie")));
-                        assertThat(iterations.get(2).getValue("score"), is(Optional.of("72")));
+                        assertThat(iterations.get(2).getValue("name")).isEqualTo(Optional.of("Charlie"));
+                        assertThat(iterations.get(2).getValue("score")).isEqualTo(Optional.of("72"));
                     })
                     .verifyComplete();
         }
@@ -463,13 +458,13 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
-                        assertThat(iterations.get(0).getValue("name"), is(Optional.of("Alice")));
-                        assertThat(iterations.get(0).getValue("score"), is(Optional.of("95")));
+                        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("Alice"));
+                        assertThat(iterations.get(0).getValue("score")).isEqualTo(Optional.of("95"));
 
-                        assertThat(iterations.get(1).getValue("name"), is(Optional.of("Bob")));
-                        assertThat(iterations.get(1).getValue("score"), is(Optional.of("88")));
+                        assertThat(iterations.get(1).getValue("name")).isEqualTo(Optional.of("Bob"));
+                        assertThat(iterations.get(1).getValue("score")).isEqualTo(Optional.of("88"));
                     })
                     .verifyComplete();
         }
@@ -494,11 +489,11 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
-                        assertThat(iterations.get(0).getValue("Name"), is(Optional.of("Venus")));
-                        assertThat(iterations.get(1).getValue("Name"), is(Optional.empty()));
-                        assertThat(iterations.get(2).getValue("Name"), is(Optional.of("Serena")));
+                        assertThat(iterations.get(0).getValue("Name")).isEqualTo(Optional.of("Venus"));
+                        assertThat(iterations.get(1).getValue("Name")).isEmpty();
+                        assertThat(iterations.get(2).getValue("Name")).isEqualTo(Optional.of("Serena"));
                     })
                     .verifyComplete();
         }
@@ -521,9 +516,9 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(1));
-                        assertThat(iterations.get(0).getValue("ID"), is(Optional.of("10")));
-                        assertThat(iterations.get(0).getValue("Name"), is(Optional.of("Venus")));
+                        assertThat(iterations).hasSize(1);
+                        assertThat(iterations.get(0).getValue("ID")).isEqualTo(Optional.of("10"));
+                        assertThat(iterations.get(0).getValue("Name")).isEqualTo(Optional.of("Venus"));
                     })
                     .verifyComplete();
         }
@@ -548,9 +543,9 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(1));
-                        assertThat(iterations.get(0).getValue("ID"), is(Optional.of("10")));
-                        assertThat(iterations.get(0).getValue("Name"), is(Optional.of("Venus")));
+                        assertThat(iterations).hasSize(1);
+                        assertThat(iterations.get(0).getValue("ID")).isEqualTo(Optional.of("10"));
+                        assertThat(iterations.get(0).getValue("Name")).isEqualTo(Optional.of("Venus"));
                     })
                     .verifyComplete();
         }
@@ -574,9 +569,9 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
-                        assertThat(iterations.get(0).getValue("id"), is(Optional.of("0")));
-                        assertThat(iterations.get(0).getValue("name"), is(Optional.of("Monica Geller")));
+                        assertThat(iterations).hasSize(2);
+                        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("0"));
+                        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("Monica Geller"));
                     })
                     .verifyComplete();
         }
@@ -597,9 +592,9 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(1));
-                        assertThat(iterations.get(0).getValue("ID"), is(Optional.of("10")));
-                        assertThat(iterations.get(0).getValue("Name"), is(Optional.of("Venus")));
+                        assertThat(iterations).hasSize(1);
+                        assertThat(iterations.get(0).getValue("ID")).isEqualTo(Optional.of("10"));
+                        assertThat(iterations.get(0).getValue("Name")).isEqualTo(Optional.of("Venus"));
                     })
                     .verifyComplete();
         }
@@ -619,8 +614,8 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(1));
-                        assertThat(iterations.get(0).getValue("name"), is(Optional.of("Alice")));
+                        assertThat(iterations).hasSize(1);
+                        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("Alice"));
                     })
                     .verifyComplete();
         }
@@ -653,14 +648,14 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var first = iterations.get(0);
-                        assertThat(first.getKeys(), containsInAnyOrder("#", "name", "name.#", "city", "city.#"));
-                        assertThat(first.getValue("name"), is(Optional.of("Alice")));
-                        assertThat(first.getValue("city"), is(Optional.of("Amsterdam")));
+                        assertThat(first.getKeys()).containsExactlyInAnyOrder("#", "name", "name.#", "city", "city.#");
+                        assertThat(first.getValue("name")).isEqualTo(Optional.of("Alice"));
+                        assertThat(first.getValue("city")).isEqualTo(Optional.of("Amsterdam"));
                         // "age" should not be present
-                        assertThat(first.getValue("age"), is(Optional.empty()));
+                        assertThat(first.getValue("age")).isEmpty();
                     })
                     .verifyComplete();
         }
@@ -689,7 +684,7 @@ class DuckDbLogicalViewEvaluatorTest {
 
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
-                    .assertNext(iterations -> assertThat(iterations, hasSize(3)))
+                    .assertNext(iterations -> assertThat(iterations).hasSize(3))
                     .verifyComplete();
         }
     }
@@ -720,9 +715,9 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
-                        assertThat(iterations.get(0).getIndex(), is(0));
-                        assertThat(iterations.get(1).getIndex(), is(1));
+                        assertThat(iterations).hasSize(2);
+                        assertThat(iterations.get(0).getIndex()).isZero();
+                        assertThat(iterations.get(1).getIndex()).isEqualTo(1);
                     })
                     .verifyComplete();
         }
@@ -750,26 +745,25 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         // __idx should NOT be in the keys
                         for (var iteration : iterations) {
-                            assertThat(
-                                    "keys should not contain " + DuckDbViewCompiler.INDEX_COLUMN,
-                                    iteration.getKeys().contains(DuckDbViewCompiler.INDEX_COLUMN),
-                                    is(false));
+                            assertThat(iteration.getKeys())
+                                    .isNotEmpty()
+                                    .doesNotContain(DuckDbViewCompiler.INDEX_COLUMN);
                         }
 
                         // getIndex() should return 0-based sequential values
                         // (ROW_NUMBER() is 1-based, converted to 0-based by evaluator)
-                        assertThat(iterations.get(0).getIndex(), is(0));
-                        assertThat(iterations.get(1).getIndex(), is(1));
-                        assertThat(iterations.get(2).getIndex(), is(2));
+                        assertThat(iterations.get(0).getIndex()).isZero();
+                        assertThat(iterations.get(1).getIndex()).isEqualTo(1);
+                        assertThat(iterations.get(2).getIndex()).isEqualTo(2);
 
                         // "#" key should be present in values with 0-based index
-                        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-                        assertThat(iterations.get(1).getValue("#"), is(Optional.of(1)));
-                        assertThat(iterations.get(2).getValue("#"), is(Optional.of(2)));
+                        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+                        assertThat(iterations.get(1).getValue("#")).isEqualTo(Optional.of(1));
+                        assertThat(iterations.get(2).getValue("#")).isEqualTo(Optional.of(2));
                     })
                     .verifyComplete();
         }
@@ -792,13 +786,14 @@ class DuckDbLogicalViewEvaluatorTest {
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
                     .assertNext(iteration -> {
-                        assertThat(iteration.getFieldReferenceFormulation("name"), is(Optional.empty()));
+                        assertThat(iteration.getFieldReferenceFormulation("name"))
+                                .isEmpty();
                         // JSON iterator path: string fields have no natural datatype
                         // (json_type returns 'VARCHAR' which has no XSD mapping)
-                        assertThat(iteration.getNaturalDatatype("name"), is(Optional.empty()));
+                        assertThat(iteration.getNaturalDatatype("name")).isEmpty();
                         // Index key always has xsd:integer
-                        assertThat(iteration.getNaturalDatatype("#"), is(Optional.of(XSD.INTEGER)));
-                        assertThat(iteration.getSourceEvaluation(), is(Optional.empty()));
+                        assertThat(iteration.getNaturalDatatype("#")).isEqualTo(Optional.of(XSD.INTEGER));
+                        assertThat(iteration.getSourceEvaluation()).isEmpty();
                     })
                     .verifyComplete();
         }
@@ -814,7 +809,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(iteration -> assertThat(iteration.getValue("nonexistent"), is(Optional.empty())))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getValue("nonexistent")).isEmpty())
                     .verifyComplete();
         }
     }
@@ -848,18 +844,18 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var first = iterations.get(0);
                         // String fields should have no natural datatype (VARCHAR maps to nothing)
-                        assertThat(first.getNaturalDatatype("name"), is(Optional.empty()));
+                        assertThat(first.getNaturalDatatype("name")).isEmpty();
                         // Integer fields should have xsd:integer
-                        assertThat(first.getNaturalDatatype("birthyear"), is(Optional.of(XSD.INTEGER)));
+                        assertThat(first.getNaturalDatatype("birthyear")).isEqualTo(Optional.of(XSD.INTEGER));
                         // Index key should always have xsd:integer
-                        assertThat(first.getNaturalDatatype("#"), is(Optional.of(XSD.INTEGER)));
+                        assertThat(first.getNaturalDatatype("#")).isEqualTo(Optional.of(XSD.INTEGER));
                         // Ordinal companions should have xsd:integer
-                        assertThat(first.getNaturalDatatype("name.#"), is(Optional.of(XSD.INTEGER)));
-                        assertThat(first.getNaturalDatatype("birthyear.#"), is(Optional.of(XSD.INTEGER)));
+                        assertThat(first.getNaturalDatatype("name.#")).isEqualTo(Optional.of(XSD.INTEGER));
+                        assertThat(first.getNaturalDatatype("birthyear.#")).isEqualTo(Optional.of(XSD.INTEGER));
                     })
                     .verifyComplete();
         }
@@ -888,10 +884,10 @@ class DuckDbLogicalViewEvaluatorTest {
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
                     .assertNext(iteration -> {
-                        assertThat(iteration.getNaturalDatatype("label"), is(Optional.empty()));
-                        assertThat(iteration.getNaturalDatatype("count"), is(Optional.of(XSD.INTEGER)));
-                        assertThat(iteration.getNaturalDatatype("ratio"), is(Optional.of(XSD.DOUBLE)));
-                        assertThat(iteration.getNaturalDatatype("active"), is(Optional.of(XSD.BOOLEAN)));
+                        assertThat(iteration.getNaturalDatatype("label")).isEmpty();
+                        assertThat(iteration.getNaturalDatatype("count")).isEqualTo(Optional.of(XSD.INTEGER));
+                        assertThat(iteration.getNaturalDatatype("ratio")).isEqualTo(Optional.of(XSD.DOUBLE));
+                        assertThat(iteration.getNaturalDatatype("active")).isEqualTo(Optional.of(XSD.BOOLEAN));
                     })
                     .verifyComplete();
         }
@@ -911,11 +907,11 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
                     .assertNext(iteration -> {
                         // CSV fields have no JSON type info — natural datatype is empty
-                        assertThat(iteration.getNaturalDatatype("name"), is(Optional.empty()));
-                        assertThat(iteration.getNaturalDatatype("score"), is(Optional.empty()));
+                        assertThat(iteration.getNaturalDatatype("name")).isEmpty();
+                        assertThat(iteration.getNaturalDatatype("score")).isEmpty();
                         // Index and ordinal keys always have xsd:integer
-                        assertThat(iteration.getNaturalDatatype("#"), is(Optional.of(XSD.INTEGER)));
-                        assertThat(iteration.getNaturalDatatype("name.#"), is(Optional.of(XSD.INTEGER)));
+                        assertThat(iteration.getNaturalDatatype("#")).isEqualTo(Optional.of(XSD.INTEGER));
+                        assertThat(iteration.getNaturalDatatype("name.#")).isEqualTo(Optional.of(XSD.INTEGER));
                     })
                     .verifyComplete();
         }
@@ -994,7 +990,8 @@ class DuckDbLogicalViewEvaluatorTest {
 
             // Verify the flux completes successfully when subscribed on bounded elastic
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(iteration -> assertThat(iteration.getValue("id"), is(Optional.of("1"))))
+                    .assertNext(
+                            iteration -> assertThat(iteration.getValue("id")).isEqualTo(Optional.of("1")))
                     .verifyComplete();
         }
 
@@ -1040,7 +1037,7 @@ class DuckDbLogicalViewEvaluatorTest {
 
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).count())
-                    .assertNext(count -> assertThat(count, is(100L)))
+                    .assertNext(count -> assertThat(count).isEqualTo(100L))
                     .verifyComplete();
         }
     }
@@ -1076,7 +1073,7 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // 2 + 2 = 4 rows total (Alice has 2 items, Bob has 2)
-                        assertThat(iterations, hasSize(4));
+                        assertThat(iterations).hasSize(4);
 
                         var aliceRows = iterations.stream()
                                 .filter(it -> Optional.of("Alice").equals(it.getValue("name")))
@@ -1085,32 +1082,32 @@ class DuckDbLogicalViewEvaluatorTest {
                                 .filter(it -> Optional.of("Bob").equals(it.getValue("name")))
                                 .toList();
 
-                        assertThat(aliceRows, hasSize(2));
-                        assertThat(bobRows, hasSize(2));
+                        assertThat(aliceRows).hasSize(2);
+                        assertThat(bobRows).hasSize(2);
 
                         // Verify item values
                         var aliceItems = aliceRows.stream()
                                 .map(it -> it.getValue("item"))
                                 .toList();
-                        assertThat(aliceItems, containsInAnyOrder(Optional.of("book"), Optional.of("pen")));
+                        assertThat(aliceItems).containsExactlyInAnyOrder(Optional.of("book"), Optional.of("pen"));
 
                         var bobItems =
                                 bobRows.stream().map(it -> it.getValue("item")).toList();
-                        assertThat(bobItems, containsInAnyOrder(Optional.of("cup"), Optional.of("mug")));
+                        assertThat(bobItems).containsExactlyInAnyOrder(Optional.of("cup"), Optional.of("mug"));
 
                         // Verify per-parent ordinal reset: both Alice and Bob should have ordinals {0, 1}
                         var aliceOrdinals = aliceRows.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(aliceOrdinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L)));
+                        assertThat(aliceOrdinals).containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L));
 
                         var bobOrdinals = bobRows.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(bobOrdinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L)));
+                        assertThat(bobOrdinals).containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L));
 
                         // Single-valued field name should have ordinal 0
-                        assertThat(aliceRows.get(0).getValue("name.#"), is(Optional.of(0L)));
+                        assertThat(aliceRows.get(0).getValue("name.#")).isEqualTo(Optional.of(0L));
                     })
                     .verifyComplete();
         }
@@ -1147,7 +1144,7 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // Alice has 2 active items (book, lamp), Bob has 1 (mug) => 3 rows total
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var aliceRows = iterations.stream()
                                 .filter(it -> Optional.of("Alice").equals(it.getValue("name")))
@@ -1156,27 +1153,29 @@ class DuckDbLogicalViewEvaluatorTest {
                                 .filter(it -> Optional.of("Bob").equals(it.getValue("name")))
                                 .toList();
 
-                        assertThat(aliceRows, hasSize(2));
-                        assertThat(bobRows, hasSize(1));
+                        assertThat(aliceRows).hasSize(2);
+                        assertThat(bobRows).hasSize(1);
 
                         // Verify filtered item values (only active items, no inactive ones)
                         var aliceItemStrings = aliceRows.stream()
                                 .map(it -> it.getValue("item").orElse("").toString())
                                 .toList();
-                        assertThat(aliceItemStrings, hasSize(2));
-                        assertThat(aliceItemStrings, everyItem(containsString("\"active\":true")));
-                        assertThat(aliceItemStrings, everyItem(not(containsString("\"active\":false"))));
+                        assertThat(aliceItemStrings).hasSize(2);
+                        assertThat(aliceItemStrings)
+                                .allSatisfy(arg -> assertThat(arg).contains("\"active\":true"));
+                        assertThat(aliceItemStrings)
+                                .allSatisfy(arg -> assertThat(arg).doesNotContain("\"active\":false"));
 
                         // Verify sequential ordinals after filtering (0-based, no gaps)
                         var aliceOrdinals = aliceRows.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(aliceOrdinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L)));
+                        assertThat(aliceOrdinals).containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L));
 
                         var bobOrdinals = bobRows.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(bobOrdinals, containsInAnyOrder(Optional.of(0L)));
+                        assertThat(bobOrdinals).containsExactlyInAnyOrder(Optional.of(0L));
                     })
                     .verifyComplete();
         }
@@ -1206,7 +1205,7 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // Row 1 has 2 departments, row 2 has 1 => 3 rows total
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var row1Rows = iterations.stream()
                                 .filter(it -> Optional.of("1").equals(it.getValue("id")))
@@ -1215,32 +1214,31 @@ class DuckDbLogicalViewEvaluatorTest {
                                 .filter(it -> Optional.of("2").equals(it.getValue("id")))
                                 .toList();
 
-                        assertThat(row1Rows, hasSize(2));
-                        assertThat(row2Rows, hasSize(1));
+                        assertThat(row1Rows).hasSize(2);
+                        assertThat(row2Rows).hasSize(1);
 
                         // Verify individual department name values are expanded, not returned as a JSON array
                         var row1DeptNames = row1Rows.stream()
                                 .map(it -> it.getValue("dept_name"))
                                 .toList();
-                        assertThat(
-                                row1DeptNames,
-                                containsInAnyOrder(Optional.of("Engineering"), Optional.of("Marketing")));
+                        assertThat(row1DeptNames)
+                                .containsExactlyInAnyOrder(Optional.of("Engineering"), Optional.of("Marketing"));
 
                         var row2DeptNames = row2Rows.stream()
                                 .map(it -> it.getValue("dept_name"))
                                 .toList();
-                        assertThat(row2DeptNames, containsInAnyOrder(Optional.of("Sales")));
+                        assertThat(row2DeptNames).containsExactlyInAnyOrder(Optional.of("Sales"));
 
                         // Verify per-parent ordinal reset
                         var row1Ordinals = row1Rows.stream()
                                 .map(it -> it.getValue("dept_name.#"))
                                 .toList();
-                        assertThat(row1Ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L)));
+                        assertThat(row1Ordinals).containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L));
 
                         var row2Ordinals = row2Rows.stream()
                                 .map(it -> it.getValue("dept_name.#"))
                                 .toList();
-                        assertThat(row2Ordinals, containsInAnyOrder(Optional.of(0L)));
+                        assertThat(row2Ordinals).containsExactlyInAnyOrder(Optional.of(0L));
                     })
                     .verifyComplete();
         }
@@ -1275,7 +1273,7 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // 2 + 3 = 5 rows total (cross join of parent rows with nested arrays)
-                        assertThat(iterations, hasSize(5));
+                        assertThat(iterations).hasSize(5);
 
                         // Group by parent name and verify per-parent ordinals
                         var aliceRows = iterations.stream()
@@ -1285,40 +1283,40 @@ class DuckDbLogicalViewEvaluatorTest {
                                 .filter(it -> Optional.of("Bob").equals(it.getValue("name")))
                                 .toList();
 
-                        assertThat(aliceRows, hasSize(2));
-                        assertThat(bobRows, hasSize(3));
+                        assertThat(aliceRows).hasSize(2);
+                        assertThat(bobRows).hasSize(3);
 
                         // Alice's ordinals should be 0 and 1 (reset per parent)
                         // DuckDB range() returns BIGINT, so ordinals are Long values
                         var aliceOrdinals = aliceRows.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(aliceOrdinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L)));
+                        assertThat(aliceOrdinals).containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L));
 
                         // Bob's ordinals should be 0, 1, and 2 (reset per parent)
                         var bobOrdinals = bobRows.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(bobOrdinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L)));
+                        assertThat(bobOrdinals)
+                                .containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L));
 
                         // Verify hobby values are present
                         var aliceHobbies = aliceRows.stream()
                                 .map(it -> it.getValue("item.hobby"))
                                 .toList();
-                        assertThat(aliceHobbies, containsInAnyOrder(Optional.of("reading"), Optional.of("coding")));
+                        assertThat(aliceHobbies)
+                                .containsExactlyInAnyOrder(Optional.of("reading"), Optional.of("coding"));
 
                         var bobHobbies = bobRows.stream()
                                 .map(it -> it.getValue("item.hobby"))
                                 .toList();
-                        assertThat(
-                                bobHobbies,
-                                containsInAnyOrder(
-                                        Optional.of("gaming"), Optional.of("cooking"), Optional.of("hiking")));
+                        assertThat(bobHobbies)
+                                .containsExactlyInAnyOrder(
+                                        Optional.of("gaming"), Optional.of("cooking"), Optional.of("hiking"));
 
                         // Verify keys include item.# and item.hobby (plus ordinal companions)
-                        assertThat(
-                                iterations.get(0).getKeys(),
-                                containsInAnyOrder("#", "name", "name.#", "item.hobby", "item.#"));
+                        assertThat(iterations.get(0).getKeys())
+                                .containsExactlyInAnyOrder("#", "name", "name.#", "item.hobby", "item.#");
                     })
                     .verifyComplete();
         }
@@ -1352,18 +1350,20 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // [1:4] selects indices 1,2,3 -> scores 20,30,40
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var scores = iterations.stream()
                                 .map(it -> it.getValue("item.score"))
                                 .toList();
-                        assertThat(scores, containsInAnyOrder(Optional.of("20"), Optional.of("30"), Optional.of("40")));
+                        assertThat(scores)
+                                .containsExactlyInAnyOrder(Optional.of("20"), Optional.of("30"), Optional.of("40"));
 
                         // Ordinals should be 0-based within the sliced result
                         var ordinals = iterations.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L)));
+                        assertThat(ordinals)
+                                .containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L));
                     })
                     .verifyComplete();
         }
@@ -1391,9 +1391,9 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // [2:] selects from index 2 to end -> "z"
-                        assertThat(iterations, hasSize(1));
-                        assertThat(iterations.get(0).getValue("item.val"), is(Optional.of("z")));
-                        assertThat(iterations.get(0).getValue("item.#"), is(Optional.of(0L)));
+                        assertThat(iterations).hasSize(1);
+                        assertThat(iterations.get(0).getValue("item.val")).isEqualTo(Optional.of("z"));
+                        assertThat(iterations.get(0).getValue("item.#")).isEqualTo(Optional.of(0L));
                     })
                     .verifyComplete();
         }
@@ -1421,12 +1421,12 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // [:2] selects indices 0,1 -> "a","b"
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var vals = iterations.stream()
                                 .map(it -> it.getValue("item.val"))
                                 .toList();
-                        assertThat(vals, containsInAnyOrder(Optional.of("a"), Optional.of("b")));
+                        assertThat(vals).containsExactlyInAnyOrder(Optional.of("a"), Optional.of("b"));
                     })
                     .verifyComplete();
         }
@@ -1454,18 +1454,20 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // [::2] selects indices 0,2,4 -> "a","c","e"
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var vals = iterations.stream()
                                 .map(it -> it.getValue("item.val"))
                                 .toList();
-                        assertThat(vals, containsInAnyOrder(Optional.of("a"), Optional.of("c"), Optional.of("e")));
+                        assertThat(vals)
+                                .containsExactlyInAnyOrder(Optional.of("a"), Optional.of("c"), Optional.of("e"));
 
                         // Ordinals should be 0-based within the step result
                         var ordinals = iterations.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L)));
+                        assertThat(ordinals)
+                                .containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L));
                     })
                     .verifyComplete();
         }
@@ -1493,12 +1495,13 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // [1:8:3] selects indices 1,4,7 -> 20,50,80
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var vals = iterations.stream()
                                 .map(it -> it.getValue("item.val"))
                                 .toList();
-                        assertThat(vals, containsInAnyOrder(Optional.of("20"), Optional.of("50"), Optional.of("80")));
+                        assertThat(vals)
+                                .containsExactlyInAnyOrder(Optional.of("20"), Optional.of("50"), Optional.of("80"));
                     })
                     .verifyComplete();
         }
@@ -1526,17 +1529,17 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // [-2:] selects last 2 elements -> "c","d"
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var vals = iterations.stream()
                                 .map(it -> it.getValue("item.val"))
                                 .toList();
-                        assertThat(vals, containsInAnyOrder(Optional.of("c"), Optional.of("d")));
+                        assertThat(vals).containsExactlyInAnyOrder(Optional.of("c"), Optional.of("d"));
 
                         var ordinals = iterations.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L)));
+                        assertThat(ordinals).containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L));
                     })
                     .verifyComplete();
         }
@@ -1564,17 +1567,19 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // [:-1] selects all but last -> "a","b","c"
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var vals = iterations.stream()
                                 .map(it -> it.getValue("item.val"))
                                 .toList();
-                        assertThat(vals, containsInAnyOrder(Optional.of("a"), Optional.of("b"), Optional.of("c")));
+                        assertThat(vals)
+                                .containsExactlyInAnyOrder(Optional.of("a"), Optional.of("b"), Optional.of("c"));
 
                         var ordinals = iterations.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L)));
+                        assertThat(ordinals)
+                                .containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L));
                     })
                     .verifyComplete();
         }
@@ -1608,18 +1613,20 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // [0,2,4] selects indices 0, 2, 4 -> scores 10, 30, 50
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var scores = iterations.stream()
                                 .map(it -> it.getValue("item.score"))
                                 .toList();
-                        assertThat(scores, containsInAnyOrder(Optional.of("10"), Optional.of("30"), Optional.of("50")));
+                        assertThat(scores)
+                                .containsExactlyInAnyOrder(Optional.of("10"), Optional.of("30"), Optional.of("50"));
 
                         // Ordinals should be 0-based within the selected result
                         var ordinals = iterations.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L)));
+                        assertThat(ordinals)
+                                .containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L));
                     })
                     .verifyComplete();
         }
@@ -1647,18 +1654,18 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // ['age','city'] selects 2 keys -> values 30, "Amsterdam"
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var vals = iterations.stream()
                                 .map(it -> it.getValue("item.val"))
                                 .toList();
-                        assertThat(vals, containsInAnyOrder(Optional.of("30"), Optional.of("Amsterdam")));
+                        assertThat(vals).containsExactlyInAnyOrder(Optional.of("30"), Optional.of("Amsterdam"));
 
                         // Ordinals should be 0-based
                         var ordinals = iterations.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L)));
+                        assertThat(ordinals).containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L));
                     })
                     .verifyComplete();
         }
@@ -1692,18 +1699,19 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // $.details.* selects all 3 object values
-                        assertThat(iterations, hasSize(3));
+                        assertThat(iterations).hasSize(3);
 
                         var vals = iterations.stream()
                                 .map(it -> it.getValue("item.val"))
                                 .toList();
-                        assertThat(
-                                vals, containsInAnyOrder(Optional.of("30"), Optional.of("NYC"), Optional.of("true")));
+                        assertThat(vals)
+                                .containsExactlyInAnyOrder(Optional.of("30"), Optional.of("NYC"), Optional.of("true"));
 
                         var ordinals = iterations.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L)));
+                        assertThat(ordinals)
+                                .containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L), Optional.of(2L));
                     })
                     .verifyComplete();
         }
@@ -1737,17 +1745,17 @@ class DuckDbLogicalViewEvaluatorTest {
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
                         // $..city selects "NYC" (at $.address.city) and "Boston" (at $.address.office.city)
-                        assertThat(iterations, hasSize(2));
+                        assertThat(iterations).hasSize(2);
 
                         var vals = iterations.stream()
                                 .map(it -> it.getValue("item.val"))
                                 .toList();
-                        assertThat(vals, containsInAnyOrder(Optional.of("NYC"), Optional.of("Boston")));
+                        assertThat(vals).containsExactlyInAnyOrder(Optional.of("NYC"), Optional.of("Boston"));
 
                         var ordinals = iterations.stream()
                                 .map(it -> it.getValue("item.#"))
                                 .toList();
-                        assertThat(ordinals, containsInAnyOrder(Optional.of(0L), Optional.of(1L)));
+                        assertThat(ordinals).containsExactlyInAnyOrder(Optional.of(0L), Optional.of(1L));
                     })
                     .verifyComplete();
         }
@@ -1770,8 +1778,8 @@ class DuckDbLogicalViewEvaluatorTest {
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
                     .assertNext(iteration -> {
-                        assertThat(iteration.getValue("value"), is(Optional.of(42)));
-                        assertThat(iteration.getNaturalDatatype("value"), is(Optional.of(XSD.INTEGER)));
+                        assertThat(iteration.getValue("value")).isEqualTo(Optional.of(42));
+                        assertThat(iteration.getNaturalDatatype("value")).isEqualTo(Optional.of(XSD.INTEGER));
                     })
                     .verifyComplete();
         }
@@ -1787,8 +1795,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(
-                            iteration -> assertThat(iteration.getNaturalDatatype("flag"), is(Optional.of(XSD.BOOLEAN))))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getNaturalDatatype("flag")).isEqualTo(Optional.of(XSD.BOOLEAN)))
                     .verifyComplete();
         }
 
@@ -1803,7 +1811,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(iteration -> assertThat(iteration.getNaturalDatatype("d"), is(Optional.of(XSD.DATE))))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getNaturalDatatype("d")).isEqualTo(Optional.of(XSD.DATE)))
                     .verifyComplete();
         }
 
@@ -1818,8 +1827,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(
-                            iteration -> assertThat(iteration.getNaturalDatatype("ts"), is(Optional.of(XSD.DATETIME))))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getNaturalDatatype("ts")).isEqualTo(Optional.of(XSD.DATETIME)))
                     .verifyComplete();
         }
 
@@ -1835,7 +1844,7 @@ class DuckDbLogicalViewEvaluatorTest {
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
                     .assertNext(iteration ->
-                            assertThat(iteration.getNaturalDatatype("amount"), is(Optional.of(XSD.DECIMAL))))
+                            assertThat(iteration.getNaturalDatatype("amount")).isEqualTo(Optional.of(XSD.DECIMAL)))
                     .verifyComplete();
         }
 
@@ -1850,8 +1859,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(
-                            iteration -> assertThat(iteration.getNaturalDatatype("ratio"), is(Optional.of(XSD.DOUBLE))))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getNaturalDatatype("ratio")).isEqualTo(Optional.of(XSD.DOUBLE)))
                     .verifyComplete();
         }
 
@@ -1866,7 +1875,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(iteration -> assertThat(iteration.getNaturalDatatype("name"), is(Optional.empty())))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getNaturalDatatype("name")).isEmpty())
                     .verifyComplete();
         }
 
@@ -1881,7 +1891,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(iteration -> assertThat(iteration.getNaturalDatatype("t"), is(Optional.of(XSD.TIME))))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getNaturalDatatype("t")).isEqualTo(Optional.of(XSD.TIME)))
                     .verifyComplete();
         }
 
@@ -1896,8 +1907,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(
-                            iteration -> assertThat(iteration.getNaturalDatatype("val"), is(Optional.of(XSD.DOUBLE))))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getNaturalDatatype("val")).isEqualTo(Optional.of(XSD.DOUBLE)))
                     .verifyComplete();
         }
 
@@ -1912,8 +1923,8 @@ class DuckDbLogicalViewEvaluatorTest {
             var context = EvaluationContext.defaults();
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
-                    .assertNext(
-                            iteration -> assertThat(iteration.getNaturalDatatype("ts"), is(Optional.of(XSD.DATETIME))))
+                    .assertNext(iteration ->
+                            assertThat(iteration.getNaturalDatatype("ts")).isEqualTo(Optional.of(XSD.DATETIME)))
                     .verifyComplete();
         }
 
@@ -1938,13 +1949,13 @@ class DuckDbLogicalViewEvaluatorTest {
 
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
                     .assertNext(iteration -> {
-                        assertThat(iteration.getNaturalDatatype("id"), is(Optional.of(XSD.INTEGER)));
-                        assertThat(iteration.getNaturalDatatype("name"), is(Optional.empty()));
-                        assertThat(iteration.getNaturalDatatype("active"), is(Optional.of(XSD.BOOLEAN)));
-                        assertThat(iteration.getNaturalDatatype("score"), is(Optional.of(XSD.DOUBLE)));
-                        assertThat(iteration.getNaturalDatatype("created"), is(Optional.of(XSD.DATE)));
+                        assertThat(iteration.getNaturalDatatype("id")).isEqualTo(Optional.of(XSD.INTEGER));
+                        assertThat(iteration.getNaturalDatatype("name")).isEmpty();
+                        assertThat(iteration.getNaturalDatatype("active")).isEqualTo(Optional.of(XSD.BOOLEAN));
+                        assertThat(iteration.getNaturalDatatype("score")).isEqualTo(Optional.of(XSD.DOUBLE));
+                        assertThat(iteration.getNaturalDatatype("created")).isEqualTo(Optional.of(XSD.DATE));
                         // Index always has xsd:integer
-                        assertThat(iteration.getNaturalDatatype("#"), is(Optional.of(XSD.INTEGER)));
+                        assertThat(iteration.getNaturalDatatype("#")).isEqualTo(Optional.of(XSD.INTEGER));
                     })
                     .verifyComplete();
         }
@@ -1974,12 +1985,12 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(evaluator.evaluate(view, source -> null, context))
                     .assertNext(iteration -> {
                         // Verify value types, not just natural datatypes
-                        assertThat(iteration.getValue("int_val").orElseThrow().toString(), is("42"));
-                        assertThat(iteration.getValue("bool_val").orElseThrow().toString(), is("true"));
-                        assertThat(iteration.getValue("str_val").orElseThrow(), is("hello"));
+                        assertThat(iteration.getValue("int_val").orElseThrow()).hasToString("42");
+                        assertThat(iteration.getValue("bool_val").orElseThrow()).hasToString("true");
+                        assertThat(iteration.getValue("str_val").orElseThrow()).isEqualTo("hello");
                         // date and double are present and non-null
-                        assertThat(iteration.getValue("date_val").isPresent(), is(true));
-                        assertThat(iteration.getValue("double_val").isPresent(), is(true));
+                        assertThat(iteration.getValue("date_val")).isPresent();
+                        assertThat(iteration.getValue("double_val")).isPresent();
                     })
                     .verifyComplete();
         }
@@ -1999,8 +2010,8 @@ class DuckDbLogicalViewEvaluatorTest {
                     .assertNext(iteration -> {
                         var val = iteration.getValue("val").orElseThrow();
                         // Arrow VarCharVector returns Text; must be normalized to String
-                        assertThat(val, org.hamcrest.Matchers.instanceOf(String.class));
-                        assertThat(val, is("hello"));
+                        assertThat(val).isInstanceOf(String.class);
+                        assertThat(val).isEqualTo("hello");
                     })
                     .verifyComplete();
         }
@@ -2028,12 +2039,12 @@ class DuckDbLogicalViewEvaluatorTest {
             StepVerifier.create(
                             evaluator.evaluate(view, source -> null, context).collectList())
                     .assertNext(iterations -> {
-                        assertThat(iterations, hasSize(2));
-                        assertThat(iterations.get(0).getValue("name"), is(Optional.of("Alice")));
+                        assertThat(iterations).hasSize(2);
+                        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("Alice"));
                     })
                     .verifyComplete();
 
-            assertThat(cache.size(), is(1));
+            assertThat(cache.size()).isEqualTo(1);
             cache.clear(connection);
         }
 
@@ -2053,17 +2064,17 @@ class DuckDbLogicalViewEvaluatorTest {
                     .evaluate(view, source -> null, context)
                     .collectList()
                     .block();
-            assertThat(cache.size(), is(1));
+            assertThat(cache.size()).isEqualTo(1);
 
             // Second evaluation reuses the same temp table
             var second = evaluator
                     .evaluate(view, source -> null, context)
                     .collectList()
                     .block();
-            assertThat(cache.size(), is(1));
+            assertThat(cache.size()).isEqualTo(1);
 
-            assertThat(first, hasSize(2));
-            assertThat(second, hasSize(2));
+            assertThat(first).hasSize(2);
+            assertThat(second).hasSize(2);
             cache.clear(connection);
         }
     }

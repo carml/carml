@@ -1,12 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -69,14 +63,15 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_text('people.json')"));
-            assertThat(sql, containsString("json_extract(content, '$')"));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\""));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'age') \"age\""));
-            assertThat(sql, containsString("row_number() over () \"" + DuckDbViewCompiler.INDEX_COLUMN + "\""));
-            assertThat(sql, containsString("with \"view_source\" as ("));
-            assertThat(sql, containsString("from \"view_source\""));
-            assertThat(sql, not(containsString("read_json_auto")));
+            assertThat(sql)
+                    .contains("read_text('people.json')")
+                    .contains("json_extract(content, '$')")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\"")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'age') \"age\"")
+                    .contains("row_number() over () \"" + DuckDbViewCompiler.INDEX_COLUMN + "\"")
+                    .contains("with \"view_source\" as (")
+                    .contains("from \"view_source\"")
+                    .doesNotContain("read_json_auto");
         }
 
         @Test
@@ -86,10 +81,11 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_text('data.json')"));
-            assertThat(sql, containsString("json_extract(content, '$.items[*]')"));
-            assertThat(sql, containsString("unnest("));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'id') \"id\""));
+            assertThat(sql)
+                    .contains("read_text('data.json')")
+                    .contains("json_extract(content, '$.items[*]')")
+                    .contains("unnest(")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'id') \"id\"");
         }
 
         @Test
@@ -100,7 +96,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Type companion column should use json_type from the iterator column
-            assertThat(sql, containsString("json_type(\"view_source\".\"__iter\", 'id') \"id.__type\""));
+            assertThat(sql).contains("json_type(\"view_source\".\"__iter\", 'id') \"id.__type\"");
         }
 
         @Test
@@ -113,8 +109,9 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_type(\"view_source\".\"__iter\", 'name') \"name.__type\""));
-            assertThat(sql, not(containsString("cast(null as varchar)")));
+            assertThat(sql)
+                    .contains("json_type(\"view_source\".\"__iter\", 'name') \"name.__type\"")
+                    .doesNotContain("cast(null as varchar)");
         }
 
         @Test
@@ -125,8 +122,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_extract(content, '$')"));
-            assertThat(sql, not(containsString("read_json_auto")));
+            assertThat(sql).contains("json_extract(content, '$')").doesNotContain("read_json_auto");
         }
 
         @Test
@@ -137,8 +133,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_extract(content, '$')"));
-            assertThat(sql, not(containsString("read_json_auto")));
+            assertThat(sql).contains("json_extract(content, '$')").doesNotContain("read_json_auto");
         }
 
         @Test
@@ -159,11 +154,12 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.first')"));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.last')"));
-            // DuckDB uses || for string concatenation
-            assertThat(sql, containsString("||"));
-            assertThat(sql, containsString("\"full_name\""));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.first')")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.last')")
+                    // DuckDB uses || for string concatenation
+                    .contains("||")
+                    .contains("\"full_name\"");
         }
     }
 
@@ -180,9 +176,10 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_text('data.json')"));
-            assertThat(sql, containsString("where"));
-            assertThat(sql, containsString("json_extract_string(\"__iter\", '$.name') = 'alice'"));
+            assertThat(sql)
+                    .contains("read_text('data.json')")
+                    .contains("where")
+                    .contains("json_extract_string(\"__iter\", '$.name') = 'alice'");
         }
 
         @Test
@@ -193,8 +190,9 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("where"));
-            assertThat(sql, containsString("cast(json_extract_string(\"__iter\", '$.price') as double) > 1E1"));
+            assertThat(sql)
+                    .contains("where")
+                    .contains("cast(json_extract_string(\"__iter\", '$.price') as double) > 1E1");
         }
 
         @Test
@@ -204,8 +202,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("where"));
-            assertThat(sql, containsString("json_extract(\"__iter\", '$.type') is not null"));
+            assertThat(sql).contains("where").contains("json_extract(\"__iter\", '$.type') is not null");
         }
 
         @Test
@@ -216,8 +213,9 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("where"));
-            assertThat(sql, containsString("regexp_matches(json_extract_string(\"__iter\", '$.name'), '^test')"));
+            assertThat(sql)
+                    .contains("where")
+                    .contains("regexp_matches(json_extract_string(\"__iter\", '$.name'), '^test')");
         }
 
         @Test
@@ -228,8 +226,9 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("where"));
-            assertThat(sql, containsString("cast(json_extract_string(\"__iter\", '$.count') as double) = 5E0"));
+            assertThat(sql)
+                    .contains("where")
+                    .contains("cast(json_extract_string(\"__iter\", '$.count') as double) = 5E0");
         }
 
         @Test
@@ -240,8 +239,9 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("where"));
-            assertThat(sql, containsString("cast(json_extract_string(\"__iter\", '$.active') as boolean) = true"));
+            assertThat(sql)
+                    .contains("where")
+                    .contains("cast(json_extract_string(\"__iter\", '$.active') as boolean) = true");
         }
 
         @Test
@@ -252,8 +252,9 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("where"));
-            assertThat(sql, containsString("cast(json_extract_string(\"__iter\", '$.price') as double) < 2E1"));
+            assertThat(sql)
+                    .contains("where")
+                    .contains("cast(json_extract_string(\"__iter\", '$.price') as double) < 2E1");
         }
     }
 
@@ -269,9 +270,10 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_csv('data.csv'"));
-            assertThat(sql, containsString("all_varchar = true"));
-            assertThat(sql, containsString("\"column1\" \"col1\""));
+            assertThat(sql)
+                    .contains("read_csv('data.csv'")
+                    .contains("all_varchar = true")
+                    .contains("\"column1\" \"col1\"");
         }
     }
 
@@ -287,8 +289,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_parquet('data.parquet')"));
-            assertThat(sql, not(containsString("read_json_auto")));
+            assertThat(sql).contains("read_parquet('data.parquet')").doesNotContain("read_json_auto");
         }
 
         @Test
@@ -298,8 +299,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_parquet('data.parq')"));
-            assertThat(sql, not(containsString("read_csv(")));
+            assertThat(sql).contains("read_parquet('data.parq')").doesNotContain("read_csv(");
         }
     }
 
@@ -316,7 +316,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("(SELECT id, name FROM users)"));
+            assertThat(sql).contains("(SELECT id, name FROM users)");
         }
 
         @Test
@@ -326,7 +326,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("from \"users\""));
+            assertThat(sql).contains("from \"users\"");
         }
 
         @Test
@@ -339,7 +339,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("(SELECT * FROM orders)"));
+            assertThat(sql).contains("(SELECT * FROM orders)");
         }
 
         @Test
@@ -351,9 +351,10 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // SQL sources should use typeof() for type companions, not CAST(NULL AS VARCHAR)
-            assertThat(sql, containsString("typeof(\"view_source\".\"id\") \"id.__type\""));
-            assertThat(sql, containsString("typeof(\"view_source\".\"name\") \"name.__type\""));
-            assertThat(sql, not(containsString("cast(null as varchar)")));
+            assertThat(sql)
+                    .contains("typeof(\"view_source\".\"id\") \"id.__type\"")
+                    .contains("typeof(\"view_source\".\"name\") \"name.__type\"")
+                    .doesNotContain("cast(null as varchar)");
         }
     }
 
@@ -375,9 +376,10 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\""));
-            assertThat(sql, not(containsString("json_extract_string(\"view_source\".\"__iter\", 'age') \"age\"")));
-            assertThat(sql, not(containsString("json_extract_string(\"view_source\".\"__iter\", 'email') \"email\"")));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\"")
+                    .doesNotContain("json_extract_string(\"view_source\".\"__iter\", 'age') \"age\"")
+                    .doesNotContain("json_extract_string(\"view_source\".\"__iter\", 'email') \"email\"");
         }
 
         @Test
@@ -388,8 +390,9 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\""));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'age') \"age\""));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\"")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'age') \"age\"");
         }
     }
 
@@ -405,8 +408,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, not(containsString("select distinct")));
-            assertThat(sql, not(containsString("\"deduped\"")));
+            assertThat(sql).doesNotContain("select distinct").doesNotContain("\"deduped\"");
         }
 
         @Test
@@ -416,11 +418,12 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("\"deduped\" as ("));
-            assertThat(sql, containsString("select distinct"));
-            assertThat(sql, containsString("from \"deduped\""));
-            // ROW_NUMBER assigned after dedup in the outer SELECT
-            assertThat(sql, containsString("select *, row_number() over () \"__idx\""));
+            assertThat(sql)
+                    .contains("\"deduped\" as (")
+                    .contains("select distinct")
+                    .contains("from \"deduped\"")
+                    // ROW_NUMBER assigned after dedup in the outer SELECT
+                    .contains("select *, row_number() over () \"__idx\"");
         }
 
         @Test
@@ -430,8 +433,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("\"deduped\" as ("));
-            assertThat(sql, containsString("select distinct"));
+            assertThat(sql).contains("\"deduped\" as (").contains("select distinct");
         }
     }
 
@@ -447,7 +449,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("limit 100"));
+            assertThat(sql).contains("limit 100");
         }
 
         @Test
@@ -457,7 +459,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, not(containsString("limit")));
+            assertThat(sql).doesNotContain("limit");
         }
     }
 
@@ -473,7 +475,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("row_number() over () \"__idx\""));
+            assertThat(sql).contains("row_number() over () \"__idx\"");
         }
     }
 
@@ -496,9 +498,10 @@ class DuckDbViewCompilerTest {
                     .sql();
 
             // Default-iterator JSONPath: template segment is extracted via json_extract_string.
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'id')"));
-            assertThat(sql, containsString("\"identifier\""));
-            assertThat(sql, not(containsString("||")));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'id')")
+                    .contains("\"identifier\"")
+                    .doesNotContain("||");
         }
 
         @Test
@@ -517,10 +520,11 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("'http://example.org/'"));
-            assertThat(sql, containsString("||"));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'id')"));
-            assertThat(sql, containsString("\"uri\""));
+            assertThat(sql)
+                    .contains("'http://example.org/'")
+                    .contains("||")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'id')")
+                    .contains("\"uri\"");
         }
     }
 
@@ -544,7 +548,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("'fixed_value' \"status\""));
+            assertThat(sql).contains("'fixed_value' \"status\"");
         }
     }
 
@@ -663,7 +667,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Field is omitted from the projection — no "computed" alias appears.
-            assertThat(sql, not(containsString("\"computed\"")));
+            assertThat(sql).doesNotContain("\"computed\"");
         }
 
         @Test
@@ -682,7 +686,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, not(containsString("\"computed\"")));
+            assertThat(sql).doesNotContain("\"computed\"");
         }
 
         @Test
@@ -783,8 +787,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_text('data/people.json')"));
-            assertThat(sql, containsString("json_extract(content, '$')"));
+            assertThat(sql).contains("read_text('data/people.json')").contains("json_extract(content, '$')");
         }
     }
 
@@ -810,7 +813,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_text('data''s.json')"));
+            assertThat(sql).contains("read_text('data''s.json')");
         }
 
         @Test
@@ -820,7 +823,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("'ref') \"my-field\""));
+            assertThat(sql).contains("'ref') \"my-field\"");
         }
 
         @Test
@@ -831,8 +834,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // The reference is now extracted via json_extract_string with the bare key name.
-            assertThat(sql, containsString("'ref'"));
-            assertThat(sql, containsString("myField_1"));
+            assertThat(sql).contains("'ref'").contains("myField_1");
         }
     }
 
@@ -849,10 +851,11 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("\"deduped\" as ("));
-            assertThat(sql, containsString("select distinct"));
-            assertThat(sql, containsString("limit 100"));
-            assertThat(sql, containsString("select *, row_number() over () \"__idx\""));
+            assertThat(sql)
+                    .contains("\"deduped\" as (")
+                    .contains("select distinct")
+                    .contains("limit 100")
+                    .contains("select *, row_number() over () \"__idx\"");
         }
 
         @Test
@@ -868,10 +871,11 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\""));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'email') \"email\""));
-            assertThat(sql, not(containsString("'age') \"age\"")));
-            assertThat(sql, containsString("limit 50"));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\"")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'email') \"email\"")
+                    .doesNotContain("'age') \"age\"")
+                    .contains("limit 50");
         }
     }
 
@@ -889,9 +893,10 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_extract(content, '$')"));
-            assertThat(sql, containsString("read_text('data.json')"));
-            assertThat(sql, not(containsString("read_json_auto")));
+            assertThat(sql)
+                    .contains("json_extract(content, '$')")
+                    .contains("read_text('data.json')")
+                    .doesNotContain("read_json_auto");
         }
 
         @Test
@@ -902,7 +907,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("from \"users\""));
+            assertThat(sql).contains("from \"users\"");
         }
 
         @Test
@@ -913,7 +918,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("(SELECT * FROM people)"));
+            assertThat(sql).contains("(SELECT * FROM people)");
         }
 
         @Test
@@ -938,8 +943,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("read_csv('data.csv'"));
-            assertThat(sql, containsString("all_varchar = true"));
+            assertThat(sql).contains("read_csv('data.csv'").contains("all_varchar = true");
         }
     }
 
@@ -954,7 +958,7 @@ class DuckDbViewCompilerTest {
             // handles both array-rooted documents (expand into one row per element) and
             // object-rooted documents (single row), matching the reactive resolver's behavior.
             // The "name.#" ordinal companion is suppressed from SQL because for top-level scalar
-            // references it is structurally always 0 — the evaluator synthesises it Java-side.
+            // references it is structurally always 0 — the evaluator synthesizes it Java-side.
             var view = createJsonView("people.json", null, Set.of(expressionField("name", "name")));
             var context = EvaluationContext.defaults();
 
@@ -976,12 +980,12 @@ class DuckDbViewCompilerTest {
                     from "view_source"\
                     """.formatted(rootIteratorSource);
 
-            assertThat(sql, is(expected));
+            assertThat(sql).isEqualTo(expected);
         }
 
         @Test
         void compile_withDistinctAndLimit_producesCorrectStructure() {
-            // The "name.#" ordinal companion is suppressed from SQL (synthesised Java-side); the
+            // The "name.#" ordinal companion is suppressed from SQL (synthesized Java-side); the
             // type companion is retained because JSON's json_type() carries information.
             var view = createJsonView("people.json", null, Set.of(expressionField("name", "name")));
             var context = EvaluationContext.of(Set.of(), DedupStrategy.exact(), 10L);
@@ -1003,7 +1007,7 @@ class DuckDbViewCompilerTest {
                     + "from \"deduped\" "
                     + "limit 10";
 
-            assertThat(sql, is(expected));
+            assertThat(sql).isEqualTo(expected);
         }
     }
 
@@ -1020,12 +1024,13 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Multi-valued field should use LATERAL UNNEST
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            // Value extraction from unnested element
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$') \"item\""));
-            // Ordinal column
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    // Value extraction from unnested element
+                    .contains("json_extract_string(\"item\".\"unnest\", '$') \"item\"")
+                    // Ordinal column
+                    .contains("\"item\".\"__ord\" \"item.#\"");
         }
 
         @Test
@@ -1036,14 +1041,13 @@ class DuckDbViewCompilerTest {
             var compiled = DuckDbViewCompiler.compile(view, context);
 
             // The single-valued reference field's value column is in SQL as usual.
-            assertThat(
-                    compiled.sql(),
-                    containsString("json_extract_string(\"view_source\".\"__iter\", '$.name') \"name\""));
-            // The ".#" ordinal companion is not projected — it is structurally always 0 and the
-            // evaluator synthesises it Java-side. The compiled view exposes the field name so the
-            // evaluator knows to populate values.put("name.#", 0L).
-            assertThat(compiled.sql(), not(containsString("cast(0 as bigint) \"name.#\"")));
-            assertThat(compiled.syntheticScalarOrdinalFields(), is(Set.of("name")));
+            assertThat(compiled.sql())
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.name') \"name\"")
+                    // The ".#" ordinal companion is not projected — it is structurally always 0 and the
+                    // evaluator synthesizes it Java-side. The compiled view exposes the field name so the
+                    // evaluator knows to populate values.put("name.#", 0L).
+                    .doesNotContain("cast(0 as bigint) \"name.#\"");
+            assertThat(compiled.syntheticScalarOrdinalFields()).isEqualTo(Set.of("name"));
         }
 
         @Test
@@ -1061,16 +1065,14 @@ class DuckDbViewCompilerTest {
             var compiled = DuckDbViewCompiler.compile(view, context);
 
             // Single-valued field's value column is projected; its ".#" ordinal is suppressed
-            // (synthesised Java-side via syntheticScalarOrdinalFields).
-            assertThat(
-                    compiled.sql(),
-                    containsString("json_extract_string(\"view_source\".\"__iter\", '$.name') \"name\""));
-            assertThat(compiled.sql(), not(containsString("cast(0 as bigint) \"name.#\"")));
-            assertThat(compiled.syntheticScalarOrdinalFields(), is(Set.of("name")));
-            // Multi-valued field still uses real UNNEST ordinals; those are NOT synthesised.
-            assertThat(compiled.sql(), containsString("LATERAL"));
-            assertThat(compiled.sql(), containsString("json_extract_string(\"item\".\"unnest\", '$') \"item\""));
-            assertThat(compiled.sql(), containsString("\"item\".\"__ord\" \"item.#\""));
+            // (synthesized Java-side via syntheticScalarOrdinalFields).
+            assertThat(compiled.sql()).contains("json_extract_string(\"view_source\".\"__iter\", '$.name') \"name\"");
+            assertThat(compiled.sql()).doesNotContain("cast(0 as bigint) \"name.#\"");
+            assertThat(compiled.syntheticScalarOrdinalFields()).isEqualTo(Set.of("name"));
+            // Multi-valued field still uses real UNNEST ordinals; those are NOT synthesized.
+            assertThat(compiled.sql()).contains("LATERAL");
+            assertThat(compiled.sql()).contains("json_extract_string(\"item\".\"unnest\", '$') \"item\"");
+            assertThat(compiled.sql()).contains("\"item\".\"__ord\" \"item.#\"");
         }
 
         @Test
@@ -1089,15 +1091,16 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Join projected field's value column is selected from the parent subquery as usual.
-            assertThat(sql, containsString("\"parent_0\".\"value\" \"parent_value\""));
-            // The parent's "value.#" ordinal column was suppressed at parent-compile time, so the
-            // join synthesises the equivalent constant zero inline rather than selecting a missing
-            // column. The ".#" ordinal alias on the child side stays the same.
-            assertThat(sql, containsString("cast(0 as bigint) \"parent_value.#\""));
-            assertThat(sql, not(containsString("\"parent_0\".\"value.#\"")));
-            // The parent's JSON strategy DOES project a meaningful "value.__type" column, so the
-            // join still selects it as before.
-            assertThat(sql, containsString("\"parent_0\".\"value.__type\" \"parent_value.__type\""));
+            assertThat(sql)
+                    .contains("\"parent_0\".\"value\" \"parent_value\"")
+                    // The parent's "value.#" ordinal column was suppressed at parent-compile time, so the
+                    // join synthesizes the equivalent constant zero inline rather than selecting a missing
+                    // column. The ".#" ordinal alias on the child side stays the same.
+                    .contains("cast(0 as bigint) \"parent_value.#\"")
+                    .doesNotContain("\"parent_0\".\"value.#\"")
+                    // The parent's JSON strategy DOES project a meaningful "value.__type" column, so the
+                    // join still selects it as before.
+                    .contains("\"parent_0\".\"value.__type\" \"parent_value.__type\"");
         }
 
         @Test
@@ -1109,15 +1112,16 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // The UNNEST should use the normalized basePath ($.items[*]), not the raw filter path
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            // A WHERE clause should apply the filter condition on the "unnest" column
-            assertThat(sql, containsString("WHERE"));
-            assertThat(sql, containsString("cast(json_extract_string(\"unnest\", '$.active') as boolean) = true"));
-            // Ordinals should be recomputed after filtering
-            assertThat(sql, containsString("row_number() over()"));
-            // Value extraction and ordinal projection should still work
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$') \"item\""));
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
+            assertThat(sql)
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    // A WHERE clause should apply the filter condition on the "unnest" column
+                    .contains("WHERE")
+                    .contains("cast(json_extract_string(\"unnest\", '$.active') as boolean) = true")
+                    // Ordinals should be recomputed after filtering
+                    .contains("row_number() over()")
+                    // Value extraction and ordinal projection should still work
+                    .contains("json_extract_string(\"item\".\"unnest\", '$') \"item\"")
+                    .contains("\"item\".\"__ord\" \"item.#\"");
         }
 
         @Test
@@ -1133,13 +1137,14 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Standard array unnest body is still emitted (unchanged correlation to view_source).
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            // Empty-preservation fallback: UNION ALL emits a NULL sentinel row, gated by NOT
-            // EXISTS so it only fires when the inner unnest produces zero rows.
-            assertThat(sql, containsString("UNION ALL"));
-            assertThat(sql, containsString("SELECT NULL AS \"unnest\", 0 AS \"__ord\""));
-            assertThat(sql, containsString("WHERE NOT EXISTS"));
-            assertThat(sql, containsString("\"_empty_check\""));
+            assertThat(sql)
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    // Empty-preservation fallback: UNION ALL emits a NULL sentinel row, gated by NOT
+                    // EXISTS so it only fires when the inner unnest produces zero rows.
+                    .contains("UNION ALL")
+                    .contains("SELECT NULL AS \"unnest\", 0 AS \"__ord\"")
+                    .contains("WHERE NOT EXISTS")
+                    .contains("\"_empty_check\"");
         }
 
         @Test
@@ -1152,15 +1157,16 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("UNION ALL"));
-            assertThat(sql, containsString("SELECT NULL AS \"unnest\", 0 AS \"__ord\""));
-            assertThat(sql, containsString("WHERE NOT EXISTS"));
-            assertThat(sql, containsString("\"_empty_check\""));
+            assertThat(sql)
+                    .contains("UNION ALL")
+                    .contains("SELECT NULL AS \"unnest\", 0 AS \"__ord\"")
+                    .contains("WHERE NOT EXISTS")
+                    .contains("\"_empty_check\"");
         }
 
         @Test
         void compile_multiValuedExpressionFieldWithBracketKey_skipsEmptyPreservingFallback() {
-            // JSON bracket-quoted single-key references (e.g., $['Country Code']) are analysed
+            // JSON bracket-quoted single-key references (e.g., $['Country Code']) are analyzed
             // as a name-union with one name. Because name unions emit a fixed positive number
             // of rows per parent, the inner LATERAL never produces zero rows and the
             // empty-preservation fallback would only introduce optimizer-driven row reordering
@@ -1173,8 +1179,7 @@ class DuckDbViewCompilerTest {
 
             // The plain LATERAL with list_value(...) emission is preserved unchanged — no
             // UNION ALL fallback is added for this always-non-empty path.
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, not(containsString("\"_empty_check\"")));
+            assertThat(sql).contains("LATERAL").doesNotContain("\"_empty_check\"");
         }
     }
 
@@ -1193,9 +1198,10 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("\"name\" \"name\""));
-            assertThat(sql, not(containsString("cast(0 as bigint) \"name.#\"")));
-            assertThat(sql, not(containsString("cast(null as varchar) \"name.__type\"")));
+            assertThat(sql)
+                    .contains("\"name\" \"name\"")
+                    .doesNotContain("cast(0 as bigint) \"name.#\"")
+                    .doesNotContain("cast(null as varchar) \"name.__type\"");
         }
 
         @Test
@@ -1205,8 +1211,8 @@ class DuckDbViewCompilerTest {
 
             var compiled = DuckDbViewCompiler.compile(view, context);
 
-            // The evaluator uses this set to synthesise values.put("name.#", 0L) per iteration.
-            assertThat(compiled.syntheticScalarOrdinalFields(), is(Set.of("name")));
+            // The evaluator uses this set to synthesize values.put("name.#", 0L) per iteration.
+            assertThat(compiled.syntheticScalarOrdinalFields()).isEqualTo(Set.of("name"));
         }
 
         @Test
@@ -1218,16 +1224,16 @@ class DuckDbViewCompilerTest {
 
             var compiled = DuckDbViewCompiler.compile(view, context);
 
-            assertThat(compiled.sql(), containsString("json_type(\"view_source\".\"__iter\", 'id') \"id.__type\""));
-            assertThat(compiled.sql(), not(containsString("cast(0 as bigint) \"id.#\"")));
-            assertThat(compiled.syntheticScalarOrdinalFields(), is(Set.of("id")));
+            assertThat(compiled.sql()).doesNotContain("cast(0 as bigint) \"id.#\"");
+            assertThat(compiled.sql()).contains("json_type(\"view_source\".\"__iter\", 'id') \"id.__type\"");
+            assertThat(compiled.syntheticScalarOrdinalFields()).isEqualTo(Set.of("id"));
         }
 
         @Test
         void compile_iterableField_emitsRealOrdinal() {
             // IterableField ordinals come from UNNEST and are NOT structurally constant, so the
             // suppression must not apply to them. The "item.#" projection from the LATERAL
-            // subquery's __ord column is preserved, and the field is NOT added to the synthesised
+            // subquery's __ord column is preserved, and the field is NOT added to the synthesized
             // set.
             var nestedField = expressionField("name", "$.name");
             var iterableField = iterableField("item", "$.items[*]", Set.of(nestedField));
@@ -1236,8 +1242,8 @@ class DuckDbViewCompilerTest {
 
             var compiled = DuckDbViewCompiler.compile(view, context);
 
-            assertThat(compiled.sql(), containsString("\"item\".\"__ord\" \"item.#\""));
-            assertThat(compiled.syntheticScalarOrdinalFields(), not(hasItem("item")));
+            assertThat(compiled.sql()).contains("\"item\".\"__ord\" \"item.#\"");
+            assertThat(compiled.syntheticScalarOrdinalFields()).doesNotContain("item");
         }
     }
 
@@ -1257,11 +1263,12 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // The raw JSONPath with filter should be passed through to DuckDB
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("json_extract(\"view_source\".\"__iter\", '$.items[?(@.active==true)]')"));
-            // Nested field extraction and ordinal
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$.name') \"item.item_name\""));
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("json_extract(\"view_source\".\"__iter\", '$.items[?(@.active==true)]')")
+                    // Nested field extraction and ordinal
+                    .contains("json_extract_string(\"item\".\"unnest\", '$.name') \"item.item_name\"")
+                    .contains("\"item\".\"__ord\" \"item.#\"");
         }
 
         @Test
@@ -1274,10 +1281,11 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\""));
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    .contains("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\"")
+                    .contains("\"item\".\"__ord\" \"item.#\"");
         }
 
         @Test
@@ -1291,11 +1299,12 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\""));
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$.name') \"item.item_name\""));
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    .contains("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\"")
+                    .contains("json_extract_string(\"item\".\"unnest\", '$.name') \"item.item_name\"")
+                    .contains("\"item\".\"__ord\" \"item.#\"");
         }
 
         @Test
@@ -1315,17 +1324,17 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Top-level expression field on the default-iterator path
-            assertThat(
-                    sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.name') \"person_name\""));
-            // UNNEST for iterable field via LATERAL subquery
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            // Nested field qualified by unnest alias
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\""));
-            // Ordinal column
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
-            // FROM clause has both view_source and LATERAL
-            assertThat(sql, containsString("from \"view_source\", LATERAL"));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.name') \"person_name\"")
+                    // UNNEST for iterable field via LATERAL subquery
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    // Nested field qualified by unnest alias
+                    .contains("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\"")
+                    // Ordinal column
+                    .contains("\"item\".\"__ord\" \"item.#\"")
+                    // FROM clause has both view_source and LATERAL
+                    .contains("from \"view_source\", LATERAL");
         }
 
         @Test
@@ -1339,9 +1348,10 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\""));
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
-            assertThat(sql, not(containsString("'$.name') \"item.item_name\"")));
+            assertThat(sql)
+                    .contains("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\"")
+                    .contains("\"item\".\"__ord\" \"item.#\"")
+                    .doesNotContain("'$.name') \"item.item_name\"");
         }
 
         @Test
@@ -1354,12 +1364,13 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("\"deduped\" as ("));
-            assertThat(sql, containsString("select distinct"));
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\""));
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
+            assertThat(sql)
+                    .contains("\"deduped\" as (")
+                    .contains("select distinct")
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    .contains("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\"")
+                    .contains("\"item\".\"__ord\" \"item.#\"");
         }
 
         @Test
@@ -1377,11 +1388,10 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Top-level field type companion uses json_type from __iter
-            assertThat(sql, containsString("json_type(\"view_source\".\"__iter\", '$.name') \"name.__type\""));
-            // Nested iterable field type companion uses json_type from unnest
-            assertThat(
-                    sql,
-                    containsString("json_type(\"contacts\".\"unnest\", '$.phone') \"contacts.contact_phone.__type\""));
+            assertThat(sql)
+                    .contains("json_type(\"view_source\".\"__iter\", '$.name') \"name.__type\"")
+                    // Nested iterable field type companion uses json_type from unnest
+                    .contains("json_type(\"contacts\".\"unnest\", '$.phone') \"contacts.contact_phone.__type\"");
         }
 
         @Test
@@ -1399,20 +1409,18 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Source uses read_text + json_extract + unnest for iterator
-            assertThat(sql, containsString("read_text('data.json')"));
-            assertThat(sql, containsString("json_extract(content, '$.people[*]')"));
-            // Top-level field uses json_extract_string from __iter
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.name') \"name\""));
-            // Iterable field uses LATERAL subquery with json_extract and ordinals
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.contacts[*]'))"));
-            // Nested field uses json_extract_string from unnest field
-            assertThat(
-                    sql,
-                    containsString(
-                            "json_extract_string(\"contacts\".\"unnest\", '$.phone') \"contacts.contact_phone\""));
-            // Ordinal column for iterable field index
-            assertThat(sql, containsString("\"contacts\".\"__ord\" \"contacts.#\""));
+            assertThat(sql)
+                    .contains("read_text('data.json')")
+                    .contains("json_extract(content, '$.people[*]')")
+                    // Top-level field uses json_extract_string from __iter
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.name') \"name\"")
+                    // Iterable field uses LATERAL subquery with json_extract and ordinals
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.contacts[*]'))")
+                    // Nested field uses json_extract_string from unnest field
+                    .contains("json_extract_string(\"contacts\".\"unnest\", '$.phone') \"contacts.contact_phone\"")
+                    // Ordinal column for iterable field index
+                    .contains("\"contacts\".\"__ord\" \"contacts.#\"");
         }
     }
 
@@ -1438,10 +1446,11 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("\"parent_0\""));
-            assertThat(sql, containsString("\"view_source\".\"dept_id\" = \"parent_0\".\"dept_id\""));
-            assertThat(sql, containsString("\"parent_0\".\"dept_name\" \"department_name\""));
+            assertThat(sql)
+                    .contains("left outer join")
+                    .contains("\"parent_0\"")
+                    .contains("\"view_source\".\"dept_id\" = \"parent_0\".\"dept_id\"")
+                    .contains("\"parent_0\".\"dept_name\" \"department_name\"");
         }
 
         @Test
@@ -1461,10 +1470,11 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("join ("));
-            assertThat(sql, not(containsString("left outer join")));
-            assertThat(sql, containsString("\"parent_0\""));
-            assertThat(sql, containsString("\"view_source\".\"dept_id\" = \"parent_0\".\"dept_id\""));
+            assertThat(sql)
+                    .contains("join (")
+                    .doesNotContain("left outer join")
+                    .contains("\"parent_0\"")
+                    .contains("\"view_source\".\"dept_id\" = \"parent_0\".\"dept_id\"");
         }
 
         @Test
@@ -1484,10 +1494,11 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Both conditions should appear in the ON clause
-            assertThat(sql, containsString("\"view_source\".\"id\" = \"parent_0\".\"id\""));
-            assertThat(sql, containsString("\"view_source\".\"region\" = \"parent_0\".\"region\""));
-            // They should be ANDed together
-            assertThat(sql, containsString("and"));
+            assertThat(sql)
+                    .contains("\"view_source\".\"id\" = \"parent_0\".\"id\"")
+                    .contains("\"view_source\".\"region\" = \"parent_0\".\"region\"")
+                    // They should be ANDed together
+                    .contains("and");
         }
 
         @Test
@@ -1508,8 +1519,9 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("\"parent_0\".\"code\" \"country_code\""));
-            assertThat(sql, containsString("\"parent_0\".\"country_name\" \"country_name\""));
+            assertThat(sql)
+                    .contains("\"parent_0\".\"code\" \"country_code\"")
+                    .contains("\"parent_0\".\"country_name\" \"country_name\"");
         }
 
         @Test
@@ -1543,10 +1555,11 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Two left joins with sequential parent aliases
-            assertThat(sql, containsString("\"parent_0\""));
-            assertThat(sql, containsString("\"parent_1\""));
-            assertThat(sql, containsString("\"parent_0\".\"dept_name\" \"department_name\""));
-            assertThat(sql, containsString("\"parent_1\".\"office_city\" \"office_city\""));
+            assertThat(sql)
+                    .contains("\"parent_0\"")
+                    .contains("\"parent_1\"")
+                    .contains("\"parent_0\".\"dept_name\" \"department_name\"")
+                    .contains("\"parent_1\".\"office_city\" \"office_city\"");
         }
 
         @Test
@@ -1572,16 +1585,14 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Source uses json_extract for iterator
-            assertThat(sql, containsString("read_text('employees.json')"));
-            assertThat(sql, containsString("json_extract(content, '$.employees[*]')"));
-            // Top-level field uses json_extract_string from __iter
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.name') \"emp_name\""));
-            // Join child side uses json_extract_string (resolved via fieldNameToRefMap)
-            assertThat(
-                    sql,
-                    containsString(
-                            "json_extract_string(\"view_source\".\"__iter\", '$.dept_id') = \"parent_0\".\"dept_id\""));
-            assertThat(sql, containsString("left outer join"));
+            assertThat(sql)
+                    .contains("read_text('employees.json')")
+                    .contains("json_extract(content, '$.employees[*]')")
+                    // Top-level field uses json_extract_string from __iter
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.name') \"emp_name\"")
+                    // Join child side uses json_extract_string (resolved via fieldNameToRefMap)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.dept_id') = \"parent_0\".\"dept_id\"")
+                    .contains("left outer join");
         }
 
         @Test
@@ -1607,12 +1618,13 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\""));
-            assertThat(sql, containsString("\"item\".\"__ord\" \"item.#\""));
-            assertThat(sql, containsString("\"parent_0\".\"dept_name\" \"department_name\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    .contains("left outer join")
+                    .contains("json_extract_string(\"item\".\"unnest\", '$.type') \"item.item_type\"")
+                    .contains("\"item\".\"__ord\" \"item.#\"")
+                    .contains("\"parent_0\".\"dept_name\" \"department_name\"");
         }
 
         @Test
@@ -1641,10 +1653,11 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
                     .sql();
 
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.dept_id')"));
-            assertThat(sql, containsString("'dept-'"));
-            assertThat(sql, containsString("\"parent_0\".\"dept_id\""));
-            assertThat(sql, containsString("||"));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.dept_id')")
+                    .contains("'dept-'")
+                    .contains("\"parent_0\".\"dept_id\"")
+                    .contains("||");
         }
 
         @Test
@@ -1673,10 +1686,11 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
                     .sql();
 
-            assertThat(sql, containsString("'dept-'"));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.dept_id')"));
-            assertThat(sql, containsString("\"parent_0\".\"dept_id\""));
-            assertThat(sql, containsString("||"));
+            assertThat(sql)
+                    .contains("'dept-'")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.dept_id')")
+                    .contains("\"parent_0\".\"dept_id\"")
+                    .contains("||");
         }
 
         @Test
@@ -1701,8 +1715,9 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
                     .sql();
 
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.kind')"));
-            assertThat(sql, containsString("'human'"));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.kind')")
+                    .contains("'human'");
         }
 
         @Test
@@ -1727,8 +1742,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
                     .sql();
 
-            assertThat(sql, containsString("'human'"));
-            assertThat(sql, containsString("\"parent_0\".\"kind\""));
+            assertThat(sql).contains("'human'").contains("\"parent_0\".\"kind\"");
         }
 
         @Test
@@ -1757,9 +1771,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
                     .sql();
 
-            assertThat(sql, containsString("'fixed'"));
-            assertThat(sql, containsString("'X-'"));
-            assertThat(sql, containsString("\"parent_0\".\"dept_id\""));
+            assertThat(sql).contains("'fixed'").contains("'X-'").contains("\"parent_0\".\"dept_id\"");
         }
 
         @Test
@@ -1788,9 +1800,10 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
                     .sql();
 
-            assertThat(sql, containsString("'X-'"));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.dept_id')"));
-            assertThat(sql, containsString("'fixed'"));
+            assertThat(sql)
+                    .contains("'X-'")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.dept_id')")
+                    .contains("'fixed'");
         }
 
         @Test
@@ -1812,8 +1825,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
                     .sql();
 
-            assertThat(sql, containsString("\"view_source\".\"kind\""));
-            assertThat(sql, containsString("'human'"));
+            assertThat(sql).contains("\"view_source\".\"kind\"").contains("'human'");
         }
 
         @Test
@@ -1845,10 +1857,11 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
                     .sql();
 
-            assertThat(sql, containsString("'dept-'"));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.dept_id')"));
-            assertThat(sql, containsString("\"parent_0\".\"dept_id\""));
-            assertThat(sql, containsString("||"));
+            assertThat(sql)
+                    .contains("'dept-'")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.dept_id')")
+                    .contains("\"parent_0\".\"dept_id\"")
+                    .contains("||");
         }
 
         @Test
@@ -1879,17 +1892,18 @@ class DuckDbViewCompilerTest {
 
             // Template variables resolve to parent-alias-qualified columns of the compiled parent
             // subquery. The parent view exposes each fieldName as a column.
-            assertThat(sql, containsString("\"parent_0\".\"json_first_name\""));
-            assertThat(sql, containsString("\"parent_0\".\"json_last_name\""));
-            // Literal segment between the two variables.
-            assertThat(sql, containsString("' '"));
-            // DuckDB uses || for string concatenation.
-            assertThat(sql, containsString("||"));
-            // The whole concatenation is aliased to the projection field name.
-            assertThat(sql, containsString("\"json_full_name\""));
-            // No reference-style ordinal/type companion columns are emitted for template projections.
-            assertThat(sql, not(containsString("\"json_full_name.#\"")));
-            assertThat(sql, not(containsString("\"json_full_name.__type\"")));
+            assertThat(sql)
+                    .contains("\"parent_0\".\"json_first_name\"")
+                    .contains("\"parent_0\".\"json_last_name\"")
+                    // Literal segment between the two variables.
+                    .contains("' '")
+                    // DuckDB uses || for string concatenation.
+                    .contains("||")
+                    // The whole concatenation is aliased to the projection field name.
+                    .contains("\"json_full_name\"")
+                    // No reference-style ordinal/type companion columns are emitted for template projections.
+                    .doesNotContain("\"json_full_name.#\"")
+                    .doesNotContain("\"json_full_name.__type\"");
         }
 
         @Test
@@ -1909,13 +1923,14 @@ class DuckDbViewCompilerTest {
                     .sql();
 
             // The constant becomes a SQL string literal aliased to the projection field name.
-            assertThat(sql, containsString("'student'"));
-            assertThat(sql, containsString("\"status\""));
-            // INNER JOIN, not LEFT.
-            assertThat(sql, not(containsString("left outer join")));
-            // No reference-style ordinal/type companion columns are emitted for constant projections.
-            assertThat(sql, not(containsString("\"status.#\"")));
-            assertThat(sql, not(containsString("\"status.__type\"")));
+            assertThat(sql)
+                    .contains("'student'")
+                    .contains("\"status\"")
+                    // INNER JOIN, not LEFT.
+                    .doesNotContain("left outer join")
+                    // No reference-style ordinal/type companion columns are emitted for constant projections.
+                    .doesNotContain("\"status.#\"")
+                    .doesNotContain("\"status.__type\"");
         }
     }
 
@@ -1946,27 +1961,28 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // CSV source read
-            assertThat(sql, containsString("read_csv('data.csv'"));
-            assertThat(sql, containsString("all_varchar = true"));
-            // Parent CSV column projected
-            assertThat(sql, containsString("\"items\" \"items\""));
-            // JSON array extraction and unnest from parent column
-            assertThat(sql, containsString("json_extract(\"view_source\".\"items\""));
-            assertThat(sql, containsString("$[*]"));
-            // Ordinal generation via range(len(...))
-            assertThat(sql, containsString("unnest(range(len("));
-            // Nested field extraction using json_extract_string from unnested JSON
-            assertThat(sql, containsString("json_extract_string("));
-            assertThat(sql, containsString("'$.type'"));
-            assertThat(sql, containsString("\"items.item.type\""));
-            assertThat(sql, containsString("'$.weight'"));
-            assertThat(sql, containsString("\"items.item.weight\""));
-            // Type companion columns via json_type
-            assertThat(sql, containsString("json_type("));
-            assertThat(sql, containsString("\"items.item.type.__type\""));
-            assertThat(sql, containsString("\"items.item.weight.__type\""));
-            // Ordinal column
-            assertThat(sql, containsString("\"items.item.#\""));
+            assertThat(sql)
+                    .contains("read_csv('data.csv'")
+                    .contains("all_varchar = true")
+                    // Parent CSV column projected
+                    .contains("\"items\" \"items\"")
+                    // JSON array extraction and unnest from parent column
+                    .contains("json_extract(\"view_source\".\"items\"")
+                    .contains("$[*]")
+                    // Ordinal generation via range(len(...))
+                    .contains("unnest(range(len(")
+                    // Nested field extraction using json_extract_string from unnested JSON
+                    .contains("json_extract_string(")
+                    .contains("'$.type'")
+                    .contains("\"items.item.type\"")
+                    .contains("'$.weight'")
+                    .contains("\"items.item.weight\"")
+                    // Type companion columns via json_type
+                    .contains("json_type(")
+                    .contains("\"items.item.type.__type\"")
+                    .contains("\"items.item.weight.__type\"")
+                    // Ordinal column
+                    .contains("\"items.item.#\"");
         }
 
         @Test
@@ -1987,12 +2003,13 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Single-value iterator wraps in list_value for a single-row unnest
-            assertThat(sql, containsString("list_value(json_extract("));
-            assertThat(sql, containsString("\"view_source\".\"metadata\""));
-            // Nested field extraction
-            assertThat(sql, containsString("json_extract_string("));
-            assertThat(sql, containsString("'$.name'"));
-            assertThat(sql, containsString("\"metadata.entry.name\""));
+            assertThat(sql)
+                    .contains("list_value(json_extract(")
+                    .contains("\"view_source\".\"metadata\"")
+                    // Nested field extraction
+                    .contains("json_extract_string(")
+                    .contains("'$.name'")
+                    .contains("\"metadata.entry.name\"");
         }
 
         @Test
@@ -2016,25 +2033,26 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // JSON source with iterator
-            assertThat(sql, containsString("read_text('data.json')"));
-            assertThat(sql, containsString("json_extract(content, '$.records[*]')"));
-            // Top-level JSON field
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.name') \"name\""));
-            // CSV row splitting: string_split by newline, skip header with [2:]
-            assertThat(sql, containsString("string_split("));
-            assertThat(sql, containsString("chr(10)"));
-            assertThat(sql, containsString("[2:]"));
-            // Column position lookup via list_position
-            assertThat(sql, containsString("list_position("));
-            // Field extraction via list_extract
-            assertThat(sql, containsString("list_extract("));
-            assertThat(sql, containsString("\"csv_data.row.city\""));
-            assertThat(sql, containsString("\"csv_data.row.population\""));
-            // Ordinal column
-            assertThat(sql, containsString("\"csv_data.row.#\""));
-            // CSV type companions are null (all strings)
-            assertThat(sql, containsString("\"csv_data.row.city.__type\""));
-            assertThat(sql, containsString("\"csv_data.row.population.__type\""));
+            assertThat(sql)
+                    .contains("read_text('data.json')")
+                    .contains("json_extract(content, '$.records[*]')")
+                    // Top-level JSON field
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.name') \"name\"")
+                    // CSV row splitting: string_split by newline, skip header with [2:]
+                    .contains("string_split(")
+                    .contains("chr(10)")
+                    .contains("[2:]")
+                    // Column position lookup via list_position
+                    .contains("list_position(")
+                    // Field extraction via list_extract
+                    .contains("list_extract(")
+                    .contains("\"csv_data.row.city\"")
+                    .contains("\"csv_data.row.population\"")
+                    // Ordinal column
+                    .contains("\"csv_data.row.#\"")
+                    // CSV type companions are null (all strings)
+                    .contains("\"csv_data.row.city.__type\"")
+                    .contains("\"csv_data.row.population.__type\"");
         }
 
         @Test
@@ -2057,13 +2075,14 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Projected field IS present
-            assertThat(sql, containsString("\"items.item.type\""));
-            // Non-projected field is NOT present
-            assertThat(sql, not(containsString("\"items.item.weight\"")));
-            // Parent expression field is still included (needed for mixed-formulation child)
-            assertThat(sql, containsString("\"items\""));
-            // Ordinal column is present
-            assertThat(sql, containsString("\"items.item.#\""));
+            assertThat(sql)
+                    .contains("\"items.item.type\"")
+                    // Non-projected field is NOT present
+                    .doesNotContain("\"items.item.weight\"")
+                    // Parent expression field is still included (needed for mixed-formulation child)
+                    .contains("\"items\"")
+                    // Ordinal column is present
+                    .contains("\"items.item.#\"");
         }
     }
 
@@ -2082,8 +2101,8 @@ class DuckDbViewCompilerTest {
             var compiledView =
                     DuckDbViewCompiler.compile(view, context, sourceSql -> "\"memory\".\"main\".\"__carml_src_0\"");
 
-            assertThat(compiledView.sql(), containsString("\"__carml_src_0\""));
-            assertThat(compiledView.sql(), not(containsString("read_")));
+            assertThat(compiledView.sql()).contains("\"__carml_src_0\"");
+            assertThat(compiledView.sql()).doesNotContain("read_");
         }
 
         @Test
@@ -2093,8 +2112,8 @@ class DuckDbViewCompilerTest {
 
             var compiledView = DuckDbViewCompiler.compile(view, context, sourceSql -> null);
 
-            assertThat(compiledView.sql(), not(containsString("__carml_src")));
-            assertThat(compiledView.sql(), not(containsString("\"null\"")));
+            assertThat(compiledView.sql()).doesNotContain("__carml_src");
+            assertThat(compiledView.sql()).doesNotContain("\"null\"");
         }
 
         @Test
@@ -2105,7 +2124,7 @@ class DuckDbViewCompilerTest {
             var withNull = DuckDbViewCompiler.compile(view, context, null);
             var without = DuckDbViewCompiler.compile(view, context);
 
-            assertThat(withNull.sql(), is(without.sql()));
+            assertThat(withNull.sql()).isEqualTo(without.sql());
         }
 
         @Test
@@ -2127,7 +2146,7 @@ class DuckDbViewCompilerTest {
             var goodView = createJsonView("good.json", null, Set.of(expressionField("id", "id")));
             var sql = DuckDbViewCompiler.compile(goodView, EvaluationContext.defaults())
                     .sql();
-            assertThat(sql, not(containsString("__carml_src")));
+            assertThat(sql).doesNotContain("__carml_src");
         }
     }
 
@@ -2549,12 +2568,13 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(outerView, context).sql();
 
             // The inner view's CTE query must be parenthesized as a derived table
-            assertThat(sql, containsString("(with "));
-            // The inner view's SQL should appear as a subquery within the outer query
-            assertThat(sql, containsString("read_text('people.json')"));
-            assertThat(sql, containsString("json_extract(content, '$.people[*]')"));
-            // The outer view should reference "name" as a column (via ColumnSourceStrategy)
-            assertThat(sql, containsString("\"view_source\".\"name\" \"newName\""));
+            assertThat(sql)
+                    .contains("(with ")
+                    // The inner view's SQL should appear as a subquery within the outer query
+                    .contains("read_text('people.json')")
+                    .contains("json_extract(content, '$.people[*]')")
+                    // The outer view should reference "name" as a column (via ColumnSourceStrategy)
+                    .contains("\"view_source\".\"name\" \"newName\"");
         }
 
         @Test
@@ -2571,9 +2591,10 @@ class DuckDbViewCompilerTest {
             // The outer view uses ColumnSourceStrategy: direct column reference, no
             // json_extract_string at the outer level. The inner CTE still uses the iterator
             // path's json_extract_string to extract the "age" column from JSON.
-            assertThat(sql, containsString("\"view_source\".\"age\" \"person_age\""));
-            // Inner json_extract_string is for the inner view's CTE, not the outer projection
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'age') \"age\""));
+            assertThat(sql)
+                    .contains("\"view_source\".\"age\" \"person_age\"")
+                    // Inner json_extract_string is for the inner view's CTE, not the outer projection
+                    .contains("json_extract_string(\"view_source\".\"__iter\", 'age') \"age\"");
         }
 
         @Test
@@ -2601,7 +2622,7 @@ class DuckDbViewCompilerTest {
             var context = EvaluationContext.defaults();
 
             var ex = assertThrows(IllegalArgumentException.class, () -> DuckDbViewCompiler.compile(view1, context));
-            assertThat(ex.getMessage(), containsString("Cycle detected"));
+            assertThat(ex.getMessage()).contains("Cycle detected");
         }
 
         @Test
@@ -2613,7 +2634,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(outerView, context).sql();
 
             // Outer ColumnSourceStrategy with hasTypeCompanions=true projects the inner type column
-            assertThat(sql, containsString("\"view_source\".\"name.__type\" \"person_name.__type\""));
+            assertThat(sql).contains("\"view_source\".\"name.__type\" \"person_name.__type\"");
         }
 
         @Test
@@ -2626,9 +2647,10 @@ class DuckDbViewCompilerTest {
                     .sql();
 
             // Two levels of subquery nesting on top of the default-iterator JSON path.
-            assertThat(sql, containsString("read_text('data.json')"));
-            assertThat(sql, containsString("json_extract(content, '$')"));
-            assertThat(sql, containsString("\"view_source\".\"mid_id\" \"out_id\""));
+            assertThat(sql)
+                    .contains("read_text('data.json')")
+                    .contains("json_extract(content, '$')")
+                    .contains("\"view_source\".\"mid_id\" \"out_id\"");
         }
     }
 
@@ -2650,8 +2672,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // PK covers all selected fields, so DISTINCT should be omitted
-            assertThat(sql, not(containsString("select distinct")));
-            assertThat(sql, not(containsString("\"deduped\"")));
+            assertThat(sql).doesNotContain("select distinct").doesNotContain("\"deduped\"");
         }
 
         @Test
@@ -2669,8 +2690,7 @@ class DuckDbViewCompilerTest {
 
             // Unique + NotNull covers all selected fields (unique field "id" is in selected fields
             // and is NotNull), so DISTINCT should be omitted
-            assertThat(sql, not(containsString("select distinct")));
-            assertThat(sql, not(containsString("\"deduped\"")));
+            assertThat(sql).doesNotContain("select distinct").doesNotContain("\"deduped\"");
         }
 
         @Test
@@ -2687,8 +2707,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Without NotNull, Unique alone is insufficient — DISTINCT must remain
-            assertThat(sql, containsString("select distinct"));
-            assertThat(sql, containsString("\"deduped\""));
+            assertThat(sql).contains("select distinct").contains("\"deduped\"");
         }
 
         @Test
@@ -2720,9 +2739,10 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // FK guarantees referential integrity and parent fields are not needed
-            assertThat(sql, not(containsString("left outer join")));
-            assertThat(sql, not(containsString("join (")));
-            assertThat(sql, not(containsString("\"parent_0\"")));
+            assertThat(sql)
+                    .doesNotContain("left outer join")
+                    .doesNotContain("join (")
+                    .doesNotContain("\"parent_0\"");
         }
 
         @Test
@@ -2753,8 +2773,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Parent fields are projected — join must be retained
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("\"parent_0\""));
+            assertThat(sql).contains("left outer join").contains("\"parent_0\"");
         }
 
         @Test
@@ -2784,9 +2803,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // NotNull on child join keys means LEFT JOIN can be upgraded to INNER JOIN
-            assertThat(sql, not(containsString("left outer join")));
-            assertThat(sql, containsString("join ("));
-            assertThat(sql, containsString("\"parent_0\""));
+            assertThat(sql).doesNotContain("left outer join").contains("join (").contains("\"parent_0\"");
         }
 
         @Test
@@ -2813,7 +2830,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Without NotNull, LEFT JOIN stays as LEFT JOIN
-            assertThat(sql, containsString("left outer join"));
+            assertThat(sql).contains("left outer join");
         }
 
         @Test
@@ -2829,7 +2846,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("select distinct"));
+            assertThat(sql).contains("select distinct");
         }
 
         @Test
@@ -2859,8 +2876,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("\"parent_0\""));
+            assertThat(sql).contains("left outer join").contains("\"parent_0\"");
         }
 
         @Test
@@ -2892,8 +2908,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // FK does not match this join's parent — join must be retained
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("\"parent_0\""));
+            assertThat(sql).contains("left outer join").contains("\"parent_0\"");
         }
 
         @Test
@@ -2922,7 +2937,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // "region" is not NotNull — LEFT JOIN must be retained
-            assertThat(sql, containsString("left outer join"));
+            assertThat(sql).contains("left outer join");
         }
     }
 
@@ -2937,7 +2952,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // __iter projected as an output field for source-level expression evaluation
-            assertThat(sql, containsString("\"__iter\" \"__iter\""));
+            assertThat(sql).contains("\"__iter\" \"__iter\"");
         }
 
         @Test
@@ -2951,7 +2966,7 @@ class DuckDbViewCompilerTest {
 
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("\"__iter\""));
+            assertThat(sql).contains("\"__iter\"");
         }
 
         @Test
@@ -2963,7 +2978,7 @@ class DuckDbViewCompilerTest {
 
             // __iter is always projected for JSON iterator sources so that expressions not compiled
             // to SQL can be evaluated per-row via the source evaluation fallback
-            assertThat(sql, containsString("\"__iter\" \"__iter\""));
+            assertThat(sql).contains("\"__iter\" \"__iter\"");
         }
 
         @Test
@@ -2974,7 +2989,7 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // CSV sources do not have a source evaluation column
-            assertThat(sql, not(containsString("\"__iter\"")));
+            assertThat(sql).doesNotContain("\"__iter\"");
         }
     }
 
@@ -3008,13 +3023,14 @@ class DuckDbViewCompilerTest {
             var context = EvaluationContext.forImplicitView(null, Set.of(viewJoin));
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("list(\"view_source\".\"ID\""));
-            assertThat(sql, containsString("over (partition by \"view_source\".\"Sport\")"));
-            assertThat(sql, containsString("\"_ref0.ID\""));
-            // No JOIN clause emitted; no aggregating GROUP BY subquery.
-            assertThat(sql, not(containsString("left outer join")));
-            assertThat(sql, not(containsString("group by")));
-            assertThat(sql, not(containsString("\"parent_0\"")));
+            assertThat(sql)
+                    .contains("list(\"view_source\".\"ID\"")
+                    .contains("over (partition by \"view_source\".\"Sport\")")
+                    .contains("\"_ref0.ID\"")
+                    // No JOIN clause emitted; no aggregating GROUP BY subquery.
+                    .doesNotContain("left outer join")
+                    .doesNotContain("group by")
+                    .doesNotContain("\"parent_0\"");
         }
 
         @Test
@@ -3043,8 +3059,9 @@ class DuckDbViewCompilerTest {
             var context = EvaluationContext.forImplicitView(null, Set.of(viewJoin));
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("partition by \"view_source\".\"Region\", \"view_source\".\"Sport\""));
-            assertThat(sql, not(containsString("left outer join")));
+            assertThat(sql)
+                    .contains("partition by \"view_source\".\"Region\", \"view_source\".\"Sport\"")
+                    .doesNotContain("left outer join");
         }
 
         @Test
@@ -3073,9 +3090,7 @@ class DuckDbViewCompilerTest {
             var context = EvaluationContext.forImplicitView(null, Set.of(viewJoin));
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("group by"));
-            assertThat(sql, not(containsString("over (partition by")));
+            assertThat(sql).contains("left outer join").contains("group by").doesNotContain("over (partition by");
         }
 
         @Test
@@ -3102,9 +3117,7 @@ class DuckDbViewCompilerTest {
             var context = EvaluationContext.forImplicitView(null, Set.of(viewJoin));
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("group by"));
-            assertThat(sql, not(containsString("over (partition by")));
+            assertThat(sql).contains("left outer join").contains("group by").doesNotContain("over (partition by");
         }
 
         @Test
@@ -3126,9 +3139,7 @@ class DuckDbViewCompilerTest {
             var context = EvaluationContext.forImplicitView(null, Set.of(viewJoin));
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("group by"));
-            assertThat(sql, not(containsString("over (partition by")));
+            assertThat(sql).contains("left outer join").contains("group by").doesNotContain("over (partition by");
         }
     }
 
@@ -3156,11 +3167,12 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // Regular field is compiled to SQL
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.id') \"id\""));
-            // Function-based field is NOT in the SQL (skipped for source evaluation fallback)
-            assertThat(sql, not(containsString("\"computed\"")));
-            // __iter is included for fallback evaluation
-            assertThat(sql, containsString("\"__iter\" \"__iter\""));
+            assertThat(sql)
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.id') \"id\"")
+                    // Function-based field is NOT in the SQL (skipped for source evaluation fallback)
+                    .doesNotContain("\"computed\"")
+                    // __iter is included for fallback evaluation
+                    .contains("\"__iter\" \"__iter\"");
         }
 
         @Test
@@ -3195,11 +3207,12 @@ class DuckDbViewCompilerTest {
             var sql = DuckDbViewCompiler.compile(view, context).sql();
 
             // No value fields in the SQL (all skipped)
-            assertThat(sql, not(containsString("\"computed\"")));
-            // __iter is still included for fallback evaluation
-            assertThat(sql, containsString("\"__iter\" \"__iter\""));
-            // Index column is still present
-            assertThat(sql, containsString("\"" + DuckDbViewCompiler.INDEX_COLUMN + "\""));
+            assertThat(sql)
+                    .doesNotContain("\"computed\"")
+                    // __iter is still included for fallback evaluation
+                    .contains("\"__iter\" \"__iter\"")
+                    // Index column is still present
+                    .contains("\"" + DuckDbViewCompiler.INDEX_COLUMN + "\"");
         }
     }
 
@@ -3209,21 +3222,23 @@ class DuckDbViewCompilerTest {
         @Test
         void withMapping_setsAndRemovesThreadLocal() {
             var mapping = mock(io.carml.model.Mapping.class);
-            assertThat(DuckDbViewCompiler.currentMapping(), is(nullValue()));
+            assertThat(DuckDbViewCompiler.currentMapping()).isNull();
 
-            DuckDbViewCompiler.withMapping(mapping, () -> assertThat(DuckDbViewCompiler.currentMapping(), is(mapping)));
+            DuckDbViewCompiler.withMapping(
+                    mapping,
+                    () -> assertThat(DuckDbViewCompiler.currentMapping()).isEqualTo(mapping));
 
-            assertThat(DuckDbViewCompiler.currentMapping(), is(nullValue()));
+            assertThat(DuckDbViewCompiler.currentMapping()).isNull();
         }
 
         @Test
         void withMapping_nullMapping_runsActionWithoutBinding() {
-            assertThat(DuckDbViewCompiler.currentMapping(), is(nullValue()));
+            assertThat(DuckDbViewCompiler.currentMapping()).isNull();
 
             DuckDbViewCompiler.withMapping(
-                    null, () -> assertThat(DuckDbViewCompiler.currentMapping(), is(nullValue())));
+                    null, () -> assertThat(DuckDbViewCompiler.currentMapping()).isNull());
 
-            assertThat(DuckDbViewCompiler.currentMapping(), is(nullValue()));
+            assertThat(DuckDbViewCompiler.currentMapping()).isNull();
         }
 
         @Test
@@ -3232,17 +3247,17 @@ class DuckDbViewCompilerTest {
             var inner = mock(io.carml.model.Mapping.class);
 
             DuckDbViewCompiler.withMapping(outer, () -> {
-                assertThat(DuckDbViewCompiler.currentMapping(), is(sameInstance(outer)));
+                assertThat(DuckDbViewCompiler.currentMapping()).isSameAs(outer);
                 DuckDbViewCompiler.withMapping(inner, () -> {
                     // Re-entrant call must preserve the outer binding so nesting compile / validate
                     // steps inside the action see a stable mapping.
-                    assertThat(DuckDbViewCompiler.currentMapping(), is(sameInstance(outer)));
+                    assertThat(DuckDbViewCompiler.currentMapping()).isSameAs(outer);
                 });
                 // Inner call must not have leaked or restored a different binding.
-                assertThat(DuckDbViewCompiler.currentMapping(), is(sameInstance(outer)));
+                assertThat(DuckDbViewCompiler.currentMapping()).isSameAs(outer);
             });
 
-            assertThat(DuckDbViewCompiler.currentMapping(), is(nullValue()));
+            assertThat(DuckDbViewCompiler.currentMapping()).isNull();
         }
     }
 }

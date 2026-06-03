@@ -1,11 +1,7 @@
 package io.carml.util;
 
 import static io.carml.util.CartesianProduct.cartesianProductStream;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
@@ -35,8 +31,8 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of());
 
-        assertThat(result, hasSize(1));
-        assertThat(result.get(0), is(empty()));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0)).isEmpty();
     }
 
     @ParameterizedTest
@@ -45,7 +41,7 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of(List.of()));
 
-        assertThat(result, is(empty()));
+        assertThat(result).isEmpty();
     }
 
     @ParameterizedTest
@@ -54,7 +50,7 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of(List.of("a"), List.of()));
 
-        assertThat(result, is(empty()));
+        assertThat(result).isEmpty();
     }
 
     @ParameterizedTest
@@ -63,7 +59,7 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of(List.of("a", "b")));
 
-        assertThat(result, contains(List.of("a"), List.of("b")));
+        assertThat(result).containsExactly(List.of("a"), List.of("b"));
     }
 
     @ParameterizedTest
@@ -72,7 +68,7 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of(List.of("a", "b"), List.of("1", "2")));
 
-        assertThat(result, contains(List.of("a", "1"), List.of("a", "2"), List.of("b", "1"), List.of("b", "2")));
+        assertThat(result).containsExactly(List.of("a", "1"), List.of("a", "2"), List.of("b", "1"), List.of("b", "2"));
     }
 
     @ParameterizedTest
@@ -81,13 +77,9 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of(List.of("a", "b"), List.of("1"), List.of("x", "y")));
 
-        assertThat(
-                result,
-                contains(
-                        List.of("a", "1", "x"),
-                        List.of("a", "1", "y"),
-                        List.of("b", "1", "x"),
-                        List.of("b", "1", "y")));
+        assertThat(result)
+                .containsExactly(
+                        List.of("a", "1", "x"), List.of("a", "1", "y"), List.of("b", "1", "x"), List.of("b", "1", "y"));
     }
 
     @ParameterizedTest
@@ -96,7 +88,7 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of(List.of("a", "a")));
 
-        assertThat(result, contains(List.of("a"), List.of("a")));
+        assertThat(result).containsExactly(List.of("a"), List.of("a"));
     }
 
     @ParameterizedTest
@@ -105,7 +97,7 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of(List.of("a", "a"), List.of("x")));
 
-        assertThat(result, contains(List.of("a", "x"), List.of("a", "x")));
+        assertThat(result).containsExactly(List.of("a", "x"), List.of("a", "x"));
     }
 
     @ParameterizedTest
@@ -114,7 +106,7 @@ class CartesianProductTest {
             Function<List<List<String>>, List<List<String>>> impl) {
         var result = impl.apply(List.of(List.of("a"), List.of("1")));
 
-        assertThat(result, contains(List.of("a", "1")));
+        assertThat(result).containsExactly(List.of("a", "1"));
     }
 
     @Test
@@ -129,10 +121,10 @@ class CartesianProductTest {
         long count = cartesianProductStream(inputs).limit(100).count();
         long elapsedMillis = (System.nanoTime() - start) / 1_000_000L;
 
-        assertThat(count, is(100L));
+        assertThat(count).isEqualTo(100L);
         // Generous bound: materializing 10^8 tuples on any modern hardware would take well over 100 ms,
         // and the laziness contract guarantees we only build 100 tuples here.
-        assertThat(elapsedMillis < 1000L, is(true));
+        assertThat(elapsedMillis).isLessThan(1000L);
     }
 
     @Test

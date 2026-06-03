@@ -1,7 +1,6 @@
 package io.carml.jsonpath;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -17,31 +16,31 @@ class JsonPathSelectorsTest {
         @ParameterizedTest
         @ValueSource(strings = {"$.items[*]", "$.items[*].name", "$.departments[*].employees[*].name"})
         void isMultiValuedSelector_withArrayWildcard_returnsTrue(String expression) {
-            assertThat(JsonPathSelectors.isMultiValuedSelector(expression), is(true));
+            assertThat(JsonPathSelectors.isMultiValuedSelector(expression)).isTrue();
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"$.*", "$.obj.*", "$.obj.*.label"})
         void isMultiValuedSelector_withChildWildcard_returnsTrue(String expression) {
-            assertThat(JsonPathSelectors.isMultiValuedSelector(expression), is(true));
+            assertThat(JsonPathSelectors.isMultiValuedSelector(expression)).isTrue();
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"$..name", "$.items..value"})
         void isMultiValuedSelector_withDeepScan_returnsTrue(String expression) {
-            assertThat(JsonPathSelectors.isMultiValuedSelector(expression), is(true));
+            assertThat(JsonPathSelectors.isMultiValuedSelector(expression)).isTrue();
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"$.name", "name", "$.items[0]", "$.a.b.c"})
         void isMultiValuedSelector_withDefinitePath_returnsFalse(String expression) {
-            assertThat(JsonPathSelectors.isMultiValuedSelector(expression), is(false));
+            assertThat(JsonPathSelectors.isMultiValuedSelector(expression)).isFalse();
         }
 
         @ParameterizedTest
         @NullAndEmptySource
         void isMultiValuedSelector_withNullOrEmpty_returnsFalse(String expression) {
-            assertThat(JsonPathSelectors.isMultiValuedSelector(expression), is(false));
+            assertThat(JsonPathSelectors.isMultiValuedSelector(expression)).isFalse();
         }
     }
 
@@ -50,27 +49,28 @@ class JsonPathSelectorsTest {
 
         @Test
         void isDefinitePath_withDefinitePath_returnsTrue() {
-            assertThat(JsonPathSelectors.isDefinitePath("$.name"), is(true));
+            assertThat(JsonPathSelectors.isDefinitePath("$.name")).isTrue();
         }
 
         @Test
         void isDefinitePath_withArrayIndex_returnsTrue() {
-            assertThat(JsonPathSelectors.isDefinitePath("$.items[0]"), is(true));
+            assertThat(JsonPathSelectors.isDefinitePath("$.items[0]")).isTrue();
         }
 
         @Test
         void isDefinitePath_withWildcard_returnsFalse() {
-            assertThat(JsonPathSelectors.isDefinitePath("$.items[*]"), is(false));
+            assertThat(JsonPathSelectors.isDefinitePath("$.items[*]")).isFalse();
         }
 
         @Test
         void isDefinitePath_withDeepScan_returnsFalse() {
-            assertThat(JsonPathSelectors.isDefinitePath("$..name"), is(false));
+            assertThat(JsonPathSelectors.isDefinitePath("$..name")).isFalse();
         }
 
         @Test
         void isDefinitePath_withFilter_returnsFalse() {
-            assertThat(JsonPathSelectors.isDefinitePath("$.items[?(@.active==true)]"), is(false));
+            assertThat(JsonPathSelectors.isDefinitePath("$.items[?(@.active==true)]"))
+                    .isFalse();
         }
     }
 }

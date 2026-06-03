@@ -1,7 +1,6 @@
 package io.carml.util;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +39,6 @@ class EncodingsTest {
         var actual = Encodings.resolveCharset(encoding);
 
         // Then
-        assertThat(actual, is(Optional.ofNullable(expected)));
+        assertThat(actual).isEqualTo(Optional.ofNullable(expected));
     }
 }

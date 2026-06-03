@@ -1,13 +1,6 @@
 package io.carml.engine;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
@@ -82,7 +75,7 @@ class MappingResolverTest {
     void resolve_givenEmptySet_returnsEmptyList() {
         var result = MappingResolver.resolve(Set.of());
 
-        assertThat(result, is(empty()));
+        assertThat(result).isEmpty();
     }
 
     // --- Explicit view detection ---
@@ -93,8 +86,8 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result, hasSize(1));
-        assertThat(result.get(0).isImplicitView(), is(false));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).isImplicitView()).isFalse();
     }
 
     @Test
@@ -103,7 +96,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEffectiveView(), is(sameInstance(logicalView)));
+        assertThat(result.get(0).getEffectiveView()).isSameAs(logicalView);
     }
 
     @Test
@@ -112,7 +105,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getOriginalTriplesMap(), is(sameInstance(triplesMap)));
+        assertThat(result.get(0).getOriginalTriplesMap()).isSameAs(triplesMap);
     }
 
     // --- Implicit view (bare LogicalSource) ---
@@ -124,8 +117,8 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result, hasSize(1));
-        assertThat(result.get(0).isImplicitView(), is(true));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).isImplicitView()).isTrue();
     }
 
     @Test
@@ -135,7 +128,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEffectiveView() != null, is(true));
+        assertThat(result.get(0).getEffectiveView()).isNotNull();
     }
 
     @Test
@@ -145,7 +138,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getOriginalTriplesMap(), is(sameInstance(triplesMap)));
+        assertThat(result.get(0).getOriginalTriplesMap()).isSameAs(triplesMap);
     }
 
     // --- FieldOrigin: ExpressionField with reference ---
@@ -161,8 +154,8 @@ class MappingResolverTest {
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
         var origin = result.get(0).getFieldOrigin("name");
-        assertThat(origin.isPresent(), is(true));
-        assertThat(origin.get().getOriginalExpression(), is("$.name"));
+        assertThat(origin).isPresent();
+        assertThat(origin.get().getOriginalExpression()).isEqualTo("$.name");
     }
 
     @Test
@@ -175,8 +168,8 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getFieldOrigin("age").isPresent(), is(true));
-        assertThat(result.get(0).getFieldOrigin("$.age").isPresent(), is(false));
+        assertThat(result.get(0).getFieldOrigin("age")).isPresent();
+        assertThat(result.get(0).getFieldOrigin("$.age")).isEmpty();
     }
 
     // --- FieldOrigin: ExpressionField with null reference ---
@@ -192,8 +185,8 @@ class MappingResolverTest {
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
         var origin = result.get(0).getFieldOrigin("city");
-        assertThat(origin.isPresent(), is(true));
-        assertThat(origin.get().getOriginalExpression(), is("city"));
+        assertThat(origin).isPresent();
+        assertThat(origin.get().getOriginalExpression()).isEqualTo("city");
     }
 
     // --- FieldOrigin: non-ExpressionField (IterableField) ---
@@ -208,8 +201,8 @@ class MappingResolverTest {
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
         var origin = result.get(0).getFieldOrigin("items");
-        assertThat(origin.isPresent(), is(true));
-        assertThat(origin.get().getOriginalExpression(), is("items"));
+        assertThat(origin).isPresent();
+        assertThat(origin.get().getOriginalExpression()).isEqualTo("items");
     }
 
     // --- FieldOrigin: field is associated with the correct TriplesMap ---
@@ -224,8 +217,9 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        var origin = result.get(0).getFieldOrigin("name");
-        assertThat(origin.get().getOriginatingTriplesMap(), is(sameInstance(triplesMap)));
+        assertThat(result.get(0).getFieldOrigin("name"))
+                .map(FieldOrigin::getOriginatingTriplesMap)
+                .containsSame(triplesMap);
     }
 
     // --- FieldOrigin: field object is recorded correctly ---
@@ -240,8 +234,9 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        var origin = result.get(0).getFieldOrigin("id");
-        assertThat(origin.get().getField(), is(sameInstance(expressionField)));
+        assertThat(result.get(0).getFieldOrigin("id"))
+                .map(FieldOrigin::getField)
+                .containsSame(expressionField);
     }
 
     // --- FieldOrigin: unknown field name ---
@@ -253,7 +248,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getFieldOrigin("nonexistent").isPresent(), is(false));
+        assertThat(result.get(0).getFieldOrigin("nonexistent")).isNotPresent();
     }
 
     // --- Null fields in view ---
@@ -265,7 +260,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result, hasSize(1));
+        assertThat(result).hasSize(1);
     }
 
     // --- Nested fields: dot-separated path ---
@@ -284,9 +279,9 @@ class MappingResolverTest {
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
         // Parent field recorded at "address"
-        assertThat(result.get(0).getFieldOrigin("address").isPresent(), is(true));
+        assertThat(result.get(0).getFieldOrigin("address")).isPresent();
         // Nested field recorded at "address.street"
-        assertThat(result.get(0).getFieldOrigin("address.street").isPresent(), is(true));
+        assertThat(result.get(0).getFieldOrigin("address.street")).isPresent();
     }
 
     @Test
@@ -303,8 +298,8 @@ class MappingResolverTest {
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
         var nestedOrigin = result.get(0).getFieldOrigin("location.zip");
-        assertThat(nestedOrigin.isPresent(), is(true));
-        assertThat(nestedOrigin.get().getOriginalExpression(), is("$.zip"));
+        assertThat(nestedOrigin).isPresent();
+        assertThat(nestedOrigin.get().getOriginalExpression()).isEqualTo("$.zip");
     }
 
     @Test
@@ -322,8 +317,8 @@ class MappingResolverTest {
 
         // IterableField is not an ExpressionField, so it falls back to absoluteName
         var parentOrigin = result.get(0).getFieldOrigin("location");
-        assertThat(parentOrigin.isPresent(), is(true));
-        assertThat(parentOrigin.get().getOriginalExpression(), is("location"));
+        assertThat(parentOrigin).isPresent();
+        assertThat(parentOrigin.get().getOriginalExpression()).isEqualTo("location");
     }
 
     // --- EvaluationContext: explicit view ---
@@ -335,7 +330,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext(), is(notNullValue()));
+        assertThat(result.get(0).getEvaluationContext()).isNotNull();
     }
 
     @Test
@@ -345,7 +340,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getProjectedFields(), is(Set.of("name", "age")));
+        assertThat(result.get(0).getEvaluationContext().getProjectedFields()).isEqualTo(Set.of("name", "age"));
     }
 
     @Test
@@ -355,7 +350,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getProjectedFields(), is(empty()));
+        assertThat(result.get(0).getEvaluationContext().getProjectedFields()).isEmpty();
     }
 
     @Test
@@ -365,9 +360,8 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(
-                result.get(0).getEvaluationContext().getDedupStrategy(),
-                is(instanceOf(DedupStrategy.none().getClass())));
+        assertThat(result.get(0).getEvaluationContext().getDedupStrategy())
+                .isInstanceOf(DedupStrategy.none().getClass());
     }
 
     @Test
@@ -377,7 +371,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getLimit().isPresent(), is(false));
+        assertThat(result.get(0).getEvaluationContext().getLimit()).isNotPresent();
     }
 
     @Test
@@ -387,7 +381,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getJoinWindowDuration().isPresent(), is(false));
+        assertThat(result.get(0).getEvaluationContext().getJoinWindowDuration()).isEmpty();
     }
 
     @Test
@@ -397,7 +391,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getJoinWindowCount().isPresent(), is(false));
+        assertThat(result.get(0).getEvaluationContext().getJoinWindowCount()).isEmpty();
     }
 
     // --- EvaluationContext: implicit view ---
@@ -409,7 +403,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext(), is(notNullValue()));
+        assertThat(result.get(0).getEvaluationContext()).isNotNull();
     }
 
     @Test
@@ -419,7 +413,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getProjectedFields(), is(empty()));
+        assertThat(result.get(0).getEvaluationContext().getProjectedFields()).isEmpty();
     }
 
     @Test
@@ -429,9 +423,8 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(
-                result.get(0).getEvaluationContext().getDedupStrategy(),
-                is(instanceOf(DedupStrategy.none().getClass())));
+        assertThat(result.get(0).getEvaluationContext().getDedupStrategy())
+                .isInstanceOf(DedupStrategy.none().getClass());
     }
 
     @Test
@@ -441,7 +434,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getLimit().isPresent(), is(false));
+        assertThat(result.get(0).getEvaluationContext().getLimit()).isNotPresent();
     }
 
     @Test
@@ -451,7 +444,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getJoinWindowDuration().isPresent(), is(false));
+        assertThat(result.get(0).getEvaluationContext().getJoinWindowDuration()).isEmpty();
     }
 
     @Test
@@ -461,7 +454,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
-        assertThat(result.get(0).getEvaluationContext().getJoinWindowCount().isPresent(), is(false));
+        assertThat(result.get(0).getEvaluationContext().getJoinWindowCount()).isEmpty();
     }
 
     // --- FieldOrigin: TermMap association for implicit views ---
@@ -480,9 +473,9 @@ class MappingResolverTest {
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
         var origin = result.get(0).getFieldOrigin("$.name");
-        assertThat(origin.isPresent(), is(true));
-        assertThat(origin.get().getOriginatingTermMap().isPresent(), is(true));
-        assertThat(origin.get().getOriginatingTermMap().get(), is(sameInstance(subjectMap)));
+        assertThat(origin).isPresent();
+        assertThat(origin.get().getOriginatingTermMap()).isPresent();
+        assertThat(origin.get().getOriginatingTermMap()).containsSame(subjectMap);
     }
 
     @Test
@@ -507,9 +500,9 @@ class MappingResolverTest {
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
         var origin = result.get(0).getFieldOrigin("$.age");
-        assertThat(origin.isPresent(), is(true));
-        assertThat(origin.get().getOriginatingTermMap().isPresent(), is(true));
-        assertThat(origin.get().getOriginatingTermMap().get(), is(sameInstance(objectMap)));
+        assertThat(origin).isPresent();
+        assertThat(origin.get().getOriginatingTermMap()).isPresent();
+        assertThat(origin.get().getOriginatingTermMap()).containsSame(objectMap);
     }
 
     @Test
@@ -524,8 +517,8 @@ class MappingResolverTest {
         var result = MappingResolver.resolve(Set.of(triplesMap));
 
         var origin = result.get(0).getFieldOrigin("name");
-        assertThat(origin.isPresent(), is(true));
-        assertThat(origin.get().getOriginatingTermMap().isPresent(), is(false));
+        assertThat(origin).isPresent();
+        assertThat(origin.get().getOriginatingTermMap()).isNotPresent();
     }
 
     // --- Limit parameter flow ---
@@ -537,7 +530,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap), 100L);
 
-        assertThat(result.get(0).getEvaluationContext().getLimit(), is(Optional.of(100L)));
+        assertThat(result.get(0).getEvaluationContext().getLimit()).isEqualTo(Optional.of(100L));
     }
 
     @Test
@@ -547,7 +540,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap), null);
 
-        assertThat(result.get(0).getEvaluationContext().getLimit().isPresent(), is(false));
+        assertThat(result.get(0).getEvaluationContext().getLimit()).isNotPresent();
     }
 
     @Test
@@ -557,7 +550,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap), 50L);
 
-        assertThat(result.get(0).getEvaluationContext().getLimit(), is(Optional.of(50L)));
+        assertThat(result.get(0).getEvaluationContext().getLimit()).isEqualTo(Optional.of(50L));
     }
 
     @Test
@@ -567,7 +560,7 @@ class MappingResolverTest {
 
         var result = MappingResolver.resolve(Set.of(triplesMap), null);
 
-        assertThat(result.get(0).getEvaluationContext().getLimit().isPresent(), is(false));
+        assertThat(result.get(0).getEvaluationContext().getLimit()).isNotPresent();
     }
 
     @Test
@@ -579,10 +572,9 @@ class MappingResolverTest {
         var noArgResult = MappingResolver.resolve(triplesMaps);
         var nullLimitResult = MappingResolver.resolve(triplesMaps, null);
 
-        assertThat(noArgResult.size(), is(nullLimitResult.size()));
-        assertThat(
-                noArgResult.get(0).getEvaluationContext().getLimit(),
-                is(nullLimitResult.get(0).getEvaluationContext().getLimit()));
+        assertThat(noArgResult).hasSameSizeAs(nullLimitResult);
+        assertThat(noArgResult.get(0).getEvaluationContext().getLimit())
+                .isEqualTo(nullLimitResult.get(0).getEvaluationContext().getLimit());
     }
 
     // --- View decomposition ---
@@ -629,35 +621,27 @@ class MappingResolverTest {
             var result = MappingResolver.resolve(Set.of(tm));
 
             // Should produce 2 resolved mappings due to different determinants
-            assertThat(result, hasSize(2));
+            assertThat(result).hasSize(2);
 
             // Exactly one emits class triples
             var classTripleCount =
                     result.stream().filter(ResolvedMapping::emitsClassTriples).count();
-            assertThat(classTripleCount, is(1L));
+            assertThat(classTripleCount).isEqualTo(1L);
 
             // Each has different non-empty activePredicateObjectMaps
             for (var mapping : result) {
-                assertThat(
-                        "activePredicateObjectMaps must not be empty",
-                        mapping.getActivePredicateObjectMaps().isEmpty(),
-                        is(false));
+                assertThat(mapping.getActivePredicateObjectMaps())
+                        .as("activePredicateObjectMaps must not be empty")
+                        .isNotEmpty();
             }
-            assertThat(
-                    "activePredicateObjectMaps must differ across sub-groups",
-                    result.get(0)
-                            .getActivePredicateObjectMaps()
-                            .equals(result.get(1).getActivePredicateObjectMaps()),
-                    is(false));
+            assertThat(result.get(0).getActivePredicateObjectMaps())
+                    .as("activePredicateObjectMaps must differ across sub-groups")
+                    .isNotEqualTo(result.get(1).getActivePredicateObjectMaps());
 
             // Each has different projectedFields in its EvaluationContext
-            assertThat(
-                    "projectedFields must differ across sub-groups",
-                    result.get(0)
-                            .getEvaluationContext()
-                            .getProjectedFields()
-                            .equals(result.get(1).getEvaluationContext().getProjectedFields()),
-                    is(false));
+            assertThat(result.get(0).getEvaluationContext().getProjectedFields())
+                    .as("projectedFields must differ across sub-groups")
+                    .isNotEqualTo(result.get(1).getEvaluationContext().getProjectedFields());
         }
 
         private ExpressionField mockExpressionField(String fieldName) {
@@ -754,9 +738,9 @@ class MappingResolverTest {
         var exception =
                 assertThrows(RmlMapperException.class, () -> MappingResolver.validateViewAndFieldNoCycles(viewA));
 
-        assertThat(exception.getMessage(), containsString("Cycle detected in logical view structure"));
-        assertThat(exception.getMessage(), containsString("viewA"));
-        assertThat(exception.getMessage(), containsString("viewB"));
+        assertThat(exception.getMessage()).contains("Cycle detected in logical view structure");
+        assertThat(exception.getMessage()).contains("viewA");
+        assertThat(exception.getMessage()).contains("viewB");
     }
 
     // --- Cycle detection: join cycles ---
@@ -786,9 +770,9 @@ class MappingResolverTest {
         var exception =
                 assertThrows(RmlMapperException.class, () -> MappingResolver.validateViewAndFieldNoCycles(viewA));
 
-        assertThat(exception.getMessage(), containsString("Cycle detected in logical view structure"));
-        assertThat(exception.getMessage(), containsString("viewA"));
-        assertThat(exception.getMessage(), containsString("viewB"));
+        assertThat(exception.getMessage()).contains("Cycle detected in logical view structure");
+        assertThat(exception.getMessage()).contains("viewA");
+        assertThat(exception.getMessage()).contains("viewB");
     }
 
     // --- Cycle detection: self-join cycles ---
@@ -809,8 +793,8 @@ class MappingResolverTest {
         var exception =
                 assertThrows(RmlMapperException.class, () -> MappingResolver.validateViewAndFieldNoCycles(view));
 
-        assertThat(exception.getMessage(), containsString("Cycle detected in logical view structure"));
-        assertThat(exception.getMessage(), containsString("selfView"));
+        assertThat(exception.getMessage()).contains("Cycle detected in logical view structure");
+        assertThat(exception.getMessage()).contains("selfView");
     }
 
     // --- Cycle detection: field cycles ---
@@ -835,9 +819,9 @@ class MappingResolverTest {
         var exception =
                 assertThrows(RmlMapperException.class, () -> MappingResolver.validateViewAndFieldNoCycles(view));
 
-        assertThat(exception.getMessage(), containsString("Cycle detected in field tree"));
-        assertThat(exception.getMessage(), containsString("field1"));
-        assertThat(exception.getMessage(), containsString("field2"));
+        assertThat(exception.getMessage()).contains("Cycle detected in field tree");
+        assertThat(exception.getMessage()).contains("field1");
+        assertThat(exception.getMessage()).contains("field2");
     }
 
     // --- Cycle detection: valid view (no cycle) ---
@@ -928,8 +912,8 @@ class MappingResolverTest {
 
         var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.validateNoNameCollisions(view));
 
-        assertThat(exception.getMessage(), containsString("collision"));
-        assertThat(exception.getMessage(), containsString("name"));
+        assertThat(exception.getMessage()).contains("collision");
+        assertThat(exception.getMessage()).contains("name");
     }
 
     @Test
@@ -950,8 +934,8 @@ class MappingResolverTest {
 
         var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.validateNoNameCollisions(view));
 
-        assertThat(exception.getMessage(), containsString("collision"));
-        assertThat(exception.getMessage(), containsString("name"));
+        assertThat(exception.getMessage()).contains("collision");
+        assertThat(exception.getMessage()).contains("name");
     }
 
     @Test
@@ -976,8 +960,8 @@ class MappingResolverTest {
 
         var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.validateNoNameCollisions(view));
 
-        assertThat(exception.getMessage(), containsString("collision"));
-        assertThat(exception.getMessage(), containsString("item"));
+        assertThat(exception.getMessage()).contains("collision");
+        assertThat(exception.getMessage()).contains("item");
     }
 
     @Test
@@ -1005,9 +989,9 @@ class MappingResolverTest {
 
         var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.validateNoNameCollisions(view));
 
-        assertThat(exception.getMessage(), containsString("collision"));
+        assertThat(exception.getMessage()).contains("collision");
         // Should detect duplicate at "parent" level already
-        assertThat(exception.getMessage(), containsString("parent"));
+        assertThat(exception.getMessage()).contains("parent");
     }
 
     @Test
@@ -1030,8 +1014,8 @@ class MappingResolverTest {
 
         var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.validateNoNameCollisions(view));
 
-        assertThat(exception.getMessage(), containsString("collision"));
-        assertThat(exception.getMessage(), containsString("address.street"));
+        assertThat(exception.getMessage()).contains("collision");
+        assertThat(exception.getMessage()).contains("address.street");
     }
 
     @Test
@@ -1052,8 +1036,8 @@ class MappingResolverTest {
 
         var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.validateNoNameCollisions(view));
 
-        assertThat(exception.getMessage(), containsString("collision"));
-        assertThat(exception.getMessage(), containsString("name"));
+        assertThat(exception.getMessage()).contains("collision");
+        assertThat(exception.getMessage()).contains("name");
     }
 
     @Test
@@ -1115,7 +1099,7 @@ class MappingResolverTest {
         var exception =
                 assertThrows(RmlMapperException.class, () -> MappingResolver.validateViewAndFieldNoCycles(viewA));
 
-        assertThat(exception.getMessage(), containsString("Cycle detected in logical view structure"));
+        assertThat(exception.getMessage()).contains("Cycle detected in logical view structure");
     }
 
     // --- Dedup strategy selection ---
@@ -1130,7 +1114,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("name"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.none().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.none().getClass());
         }
 
         @Test
@@ -1140,7 +1124,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("name"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.none().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.none().getClass());
         }
 
         @Test
@@ -1154,7 +1138,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("id", "name"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.none().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.none().getClass());
         }
 
         @Test
@@ -1168,7 +1152,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("name"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1182,7 +1166,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of());
 
-            assertThat(result, is(instanceOf(DedupStrategy.none().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.none().getClass());
         }
 
         @Test
@@ -1198,7 +1182,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("email", "name"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.none().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.none().getClass());
         }
 
         @Test
@@ -1212,7 +1196,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("email", "name"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1223,7 +1207,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("name"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1239,9 +1223,8 @@ class MappingResolverTest {
 
             var result = MappingResolver.resolve(Set.of(triplesMap));
 
-            assertThat(
-                    result.get(0).getEvaluationContext().getDedupStrategy(),
-                    is(instanceOf(DedupStrategy.none().getClass())));
+            assertThat(result.get(0).getEvaluationContext().getDedupStrategy())
+                    .isInstanceOf(DedupStrategy.none().getClass());
         }
 
         @Test
@@ -1257,9 +1240,8 @@ class MappingResolverTest {
 
             var result = MappingResolver.resolve(Set.of(triplesMap));
 
-            assertThat(
-                    result.get(0).getEvaluationContext().getDedupStrategy(),
-                    is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result.get(0).getEvaluationContext().getDedupStrategy())
+                    .isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1271,7 +1253,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("id"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1285,7 +1267,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("email"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1297,7 +1279,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("id"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1315,7 +1297,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("email", "username", "name"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1331,7 +1313,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("name", "age"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1348,7 +1330,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("name", "age"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.simpleEquality().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.simpleEquality().getClass());
         }
 
         @Test
@@ -1363,7 +1345,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.selectDedupStrategy(view, Set.of("name", "age"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
 
         @Test
@@ -1397,7 +1379,7 @@ class MappingResolverTest {
             // FK strips "parentName" → effective is empty → none()
             var result = MappingResolver.selectDedupStrategy(view, Set.of("parentName"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.none().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.none().getClass());
         }
 
         @Test
@@ -1423,7 +1405,7 @@ class MappingResolverTest {
             // FK strips "parentName" → effective is {"ownField"}, but no PK/Unique covers it
             var result = MappingResolver.selectDedupStrategy(view, Set.of("ownField", "parentName"));
 
-            assertThat(result, is(instanceOf(DedupStrategy.exact().getClass())));
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
         }
     }
 
@@ -1496,14 +1478,14 @@ class MappingResolverTest {
 
             var result = MappingResolver.eliminateSelfJoins(childView);
 
-            assertThat(nullSafe(result.getLeftJoins()), is(empty()));
-            assertThat(result.getFields(), hasSize(3));
+            assertThat(nullSafe(result.getLeftJoins())).isEmpty();
+            assertThat(result.getFields()).hasSize(3);
 
             var inlinedField = result.getFields().stream()
                     .filter(f -> f.getFieldName().equals("parentAge"))
                     .findFirst();
-            assertThat(inlinedField.isPresent(), is(true));
-            assertThat(((ExpressionField) inlinedField.get()).getReference(), is("$.age"));
+            assertThat(inlinedField).isPresent();
+            assertThat(((ExpressionField) inlinedField.get()).getReference()).isEqualTo("$.age");
         }
 
         @Test
@@ -1545,7 +1527,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.eliminateSelfJoins(childView);
 
-            assertThat(result, is(sameInstance(childView)));
+            assertThat(result).isSameAs(childView);
         }
 
         @Test
@@ -1587,7 +1569,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.eliminateSelfJoins(childView);
 
-            assertThat(result, is(sameInstance(childView)));
+            assertThat(result).isSameAs(childView);
         }
 
         @Test
@@ -1635,7 +1617,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.eliminateSelfJoins(childView);
 
-            assertThat(result, is(sameInstance(childView)));
+            assertThat(result).isSameAs(childView);
         }
 
         @Test
@@ -1696,14 +1678,14 @@ class MappingResolverTest {
 
             var result = MappingResolver.eliminateSelfJoins(childView);
 
-            assertThat(nullSafe(result.getLeftJoins()), is(empty()));
-            assertThat(result.getFields(), hasSize(2));
+            assertThat(nullSafe(result.getLeftJoins())).isEmpty();
+            assertThat(result.getFields()).hasSize(2);
 
             var inlinedField = result.getFields().stream()
                     .filter(f -> f.getFieldName().equals("parentAge"))
                     .findFirst();
-            assertThat(inlinedField.isPresent(), is(true));
-            assertThat(((ExpressionField) inlinedField.get()).getReference(), is("$.age"));
+            assertThat(inlinedField).isPresent();
+            assertThat(((ExpressionField) inlinedField.get()).getReference()).isEqualTo("$.age");
         }
 
         @Test
@@ -1759,14 +1741,14 @@ class MappingResolverTest {
 
             var result = MappingResolver.eliminateSelfJoins(childView);
 
-            assertThat(nullSafe(result.getInnerJoins()), is(empty()));
-            assertThat(result.getFields(), hasSize(2));
+            assertThat(nullSafe(result.getInnerJoins())).isEmpty();
+            assertThat(result.getFields()).hasSize(2);
 
             var inlinedField = result.getFields().stream()
                     .filter(f -> f.getFieldName().equals("parentAge"))
                     .findFirst();
-            assertThat(inlinedField.isPresent(), is(true));
-            assertThat(((ExpressionField) inlinedField.get()).getReference(), is("$.age"));
+            assertThat(inlinedField).isPresent();
+            assertThat(((ExpressionField) inlinedField.get()).getReference()).isEqualTo("$.age");
         }
 
         @Test
@@ -1779,7 +1761,7 @@ class MappingResolverTest {
 
             var result = MappingResolver.eliminateSelfJoins(childView);
 
-            assertThat(result, is(sameInstance(childView)));
+            assertThat(result).isSameAs(childView);
         }
 
         private static <T> Set<T> nullSafe(Set<T> set) {
@@ -1826,9 +1808,9 @@ class MappingResolverTest {
 
             var result = MappingResolver.resolve(Set.of(tmA, tmB));
 
-            assertThat(result, hasSize(2));
+            assertThat(result).hasSize(2);
             for (var mapping : result) {
-                assertThat(mapping.getDependencies(), is(empty()));
+                assertThat(mapping.getDependencies()).isEmpty();
             }
         }
 
@@ -1841,13 +1823,13 @@ class MappingResolverTest {
 
             var result = MappingResolver.resolve(Set.of(tmA, tmB, tmC));
 
-            assertThat(result, hasSize(3));
+            assertThat(result).hasSize(3);
 
             // C must come before B, B must come before A
             var order =
                     result.stream().map(ResolvedMapping::getOriginalTriplesMap).toList();
-            assertThat(order.indexOf(tmC) < order.indexOf(tmB), is(true));
-            assertThat(order.indexOf(tmB) < order.indexOf(tmA), is(true));
+            assertThat(order.indexOf(tmC)).isLessThan(order.indexOf(tmB));
+            assertThat(order.indexOf(tmB)).isLessThan(order.indexOf(tmA));
         }
 
         @Test
@@ -1860,16 +1842,16 @@ class MappingResolverTest {
 
             var result = MappingResolver.resolve(Set.of(tmA, tmB, tmC, tmD));
 
-            assertThat(result, hasSize(4));
+            assertThat(result).hasSize(4);
 
             var order =
                     result.stream().map(ResolvedMapping::getOriginalTriplesMap).toList();
             // D must come before B and C
-            assertThat(order.indexOf(tmD) < order.indexOf(tmB), is(true));
-            assertThat(order.indexOf(tmD) < order.indexOf(tmC), is(true));
+            assertThat(order.indexOf(tmD)).isLessThan(order.indexOf(tmB));
+            assertThat(order.indexOf(tmD)).isLessThan(order.indexOf(tmC));
             // B and C must come before A
-            assertThat(order.indexOf(tmB) < order.indexOf(tmA), is(true));
-            assertThat(order.indexOf(tmC) < order.indexOf(tmA), is(true));
+            assertThat(order.indexOf(tmB)).isLessThan(order.indexOf(tmA));
+            assertThat(order.indexOf(tmC)).isLessThan(order.indexOf(tmA));
         }
 
         @Test
@@ -1895,9 +1877,9 @@ class MappingResolverTest {
 
             var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.resolve(tmaps));
 
-            assertThat(exception.getMessage(), containsString("Cycle detected in TriplesMap dependencies"));
-            assertThat(exception.getMessage(), containsString("A"));
-            assertThat(exception.getMessage(), containsString("B"));
+            assertThat(exception.getMessage()).contains("Cycle detected in TriplesMap dependencies");
+            assertThat(exception.getMessage()).contains("A");
+            assertThat(exception.getMessage()).contains("B");
         }
 
         @Test
@@ -1931,7 +1913,7 @@ class MappingResolverTest {
 
             var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.resolve(tmaps));
 
-            assertThat(exception.getMessage(), containsString("Cycle detected in TriplesMap dependencies"));
+            assertThat(exception.getMessage()).contains("Cycle detected in TriplesMap dependencies");
         }
 
         @Test
@@ -1950,8 +1932,8 @@ class MappingResolverTest {
 
             var result = MappingResolver.resolve(Set.of(tmA));
 
-            assertThat(result, hasSize(1));
-            assertThat(result.get(0).getDependencies(), is(empty()));
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).getDependencies()).isEmpty();
         }
 
         @Test
@@ -1964,8 +1946,8 @@ class MappingResolverTest {
 
             var result = MappingResolver.resolve(Set.of(tmA));
 
-            assertThat(result, hasSize(1));
-            assertThat(result.get(0).getDependencies(), is(empty()));
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).getDependencies()).isEmpty();
         }
 
         @Test
@@ -1984,9 +1966,9 @@ class MappingResolverTest {
                     .findFirst()
                     .orElseThrow();
 
-            assertThat(mappingA.getDependencies(), hasSize(1));
-            assertThat(mappingA.getDependencies().contains(tmB), is(true));
-            assertThat(mappingB.getDependencies(), is(empty()));
+            assertThat(mappingA.getDependencies()).hasSize(1);
+            assertThat(mappingA.getDependencies()).contains(tmB);
+            assertThat(mappingB.getDependencies()).isEmpty();
         }
     }
 }

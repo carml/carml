@@ -1,9 +1,7 @@
 package io.carml.observability;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.closeTo;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -44,7 +42,7 @@ class MetricsObserverTest {
         void onMappingStart_incrementsActiveGauge() {
             observer.onMappingStart(mapping("tm1"));
 
-            assertThat(registry.get("carml.mappings.active").gauge().value(), is(1.0));
+            assertThat(registry.get("carml.mappings.active").gauge().value()).isEqualTo(1.0);
         }
 
         @Test
@@ -53,7 +51,7 @@ class MetricsObserverTest {
             observer.onMappingStart(rm);
             observer.onMappingComplete(rm, result(10, 5, 0, Duration.ofMillis(100)));
 
-            assertThat(registry.get("carml.mappings.active").gauge().value(), is(0.0));
+            assertThat(registry.get("carml.mappings.active").gauge().value()).isEqualTo(0.0);
         }
 
         @Test
@@ -62,7 +60,7 @@ class MetricsObserverTest {
             observer.onMappingStart(mapping("tm2"));
             observer.onMappingStart(mapping("tm3"));
 
-            assertThat(registry.get("carml.mappings.active").gauge().value(), is(3.0));
+            assertThat(registry.get("carml.mappings.active").gauge().value()).isEqualTo(3.0);
         }
 
         @Test
@@ -72,11 +70,11 @@ class MetricsObserverTest {
             var observer2 = MetricsObserver.create(registry);
             // Second observer's gauge reads 0 — the registry returns the first gauge,
             // but the second observer's activeMappings is independent
-            assertThat(registry.get("carml.mappings.active").gauge().value(), is(1.0));
+            assertThat(registry.get("carml.mappings.active").gauge().value()).isEqualTo(1.0);
 
             observer2.onMappingStart(mapping("tm2"));
             // Gauge still reports from the observer instance that registered it
-            assertThat(registry.get("carml.mappings.active").gauge().value(), is(1.0));
+            assertThat(registry.get("carml.mappings.active").gauge().value()).isEqualTo(1.0);
         }
     }
 
@@ -92,8 +90,8 @@ class MetricsObserverTest {
             var timer = registry.get("carml.mapping.duration")
                     .tag("triples_map", "tm1")
                     .timer();
-            assertThat(timer.count(), is(1L));
-            assertThat(timer.totalTime(TimeUnit.MILLISECONDS), closeTo(1500.0, 1.0));
+            assertThat(timer.count()).isEqualTo(1L);
+            assertThat(timer.totalTime(TimeUnit.MILLISECONDS)).isCloseTo(1500.0, within(1.0));
         }
 
         @Test
@@ -112,9 +110,9 @@ class MetricsObserverTest {
                     .tag("triples_map", "tm2")
                     .timer();
 
-            assertThat(timer1.count(), is(1L));
-            assertThat(timer2.count(), is(1L));
-            assertThat(timer2.totalTime(TimeUnit.MILLISECONDS), closeTo(200.0, 1.0));
+            assertThat(timer1.count()).isEqualTo(1L);
+            assertThat(timer2.count()).isEqualTo(1L);
+            assertThat(timer2.totalTime(TimeUnit.MILLISECONDS)).isCloseTo(200.0, within(1.0));
         }
     }
 
@@ -130,7 +128,7 @@ class MetricsObserverTest {
             var counter = registry.get("carml.statements.generated")
                     .tag("triples_map", "tm1")
                     .counter();
-            assertThat(counter.count(), is(1250.0));
+            assertThat(counter.count()).isEqualTo(1250.0);
         }
 
         @Test
@@ -143,7 +141,7 @@ class MetricsObserverTest {
             observer.onMappingComplete(rm2, result(200, 100, 0, Duration.ofMillis(50)));
 
             var total = registry.get("carml.statements.total").counter();
-            assertThat(total.count(), is(300.0));
+            assertThat(total.count()).isEqualTo(300.0);
         }
     }
 
@@ -164,7 +162,7 @@ class MetricsObserverTest {
             var counter = registry.get("carml.iterations.processed")
                     .tag("triples_map", "tm1")
                     .counter();
-            assertThat(counter.count(), is(3.0));
+            assertThat(counter.count()).isEqualTo(3.0);
         }
 
         @Test
@@ -178,7 +176,7 @@ class MetricsObserverTest {
                     .tag("triples_map", "tm1")
                     .tag("evaluator", "unknown")
                     .counter();
-            assertThat(counter.count(), is(1.0));
+            assertThat(counter.count()).isEqualTo(1.0);
         }
 
         @Test
@@ -190,7 +188,7 @@ class MetricsObserverTest {
             var counter = registry.get("carml.iterations.deduplicated")
                     .tag("triples_map", "tm1")
                     .counter();
-            assertThat(counter.count(), is(8.0));
+            assertThat(counter.count()).isEqualTo(8.0);
         }
     }
 
@@ -208,9 +206,9 @@ class MetricsObserverTest {
             var timer = registry.get("carml.view.evaluation.duration")
                     .tag("view", "testView")
                     .timer();
-            assertThat(timer, notNullValue());
-            assertThat(timer.count(), is(1L));
-            assertThat(timer.totalTime(TimeUnit.MILLISECONDS), closeTo(800.0, 1.0));
+            assertThat(timer).isNotNull();
+            assertThat(timer.count()).isEqualTo(1L);
+            assertThat(timer.totalTime(TimeUnit.MILLISECONDS)).isCloseTo(800.0, within(1.0));
         }
     }
 
@@ -230,9 +228,9 @@ class MetricsObserverTest {
             var summary = registry.get("carml.mapping.statements")
                     .tag("triples_map", "tm1")
                     .summary();
-            assertThat(summary.count(), is(2L));
-            assertThat(summary.totalAmount(), is(300.0));
-            assertThat(summary.mean(), is(150.0));
+            assertThat(summary.count()).isEqualTo(2L);
+            assertThat(summary.totalAmount()).isEqualTo(300.0);
+            assertThat(summary.mean()).isEqualTo(150.0);
         }
 
         @Test
@@ -249,9 +247,9 @@ class MetricsObserverTest {
             var summary = registry.get("carml.view.evaluation.iterations")
                     .tag("view", "testView")
                     .summary();
-            assertThat(summary.count(), is(2L));
-            assertThat(summary.totalAmount(), is(2000.0));
-            assertThat(summary.mean(), is(1000.0));
+            assertThat(summary.count()).isEqualTo(2L);
+            assertThat(summary.totalAmount()).isEqualTo(2000.0);
+            assertThat(summary.mean()).isEqualTo(1000.0);
         }
     }
 
@@ -267,7 +265,7 @@ class MetricsObserverTest {
             observer.onError(rm, null, error);
 
             var counter = registry.get("carml.errors").tag("triples_map", "tm1").counter();
-            assertThat(counter.count(), is(2.0));
+            assertThat(counter.count()).isEqualTo(2.0);
         }
     }
 
@@ -284,7 +282,7 @@ class MetricsObserverTest {
                     .tag("triples_map", "tm1")
                     .tag("reason", "END_OF_SOURCE")
                     .counter();
-            assertThat(counter.count(), is(1.0));
+            assertThat(counter.count()).isEqualTo(1.0);
         }
 
         @Test
@@ -304,8 +302,8 @@ class MetricsObserverTest {
             var error = registry.get("carml.mapping.completed")
                     .tag("reason", "ERROR")
                     .counter();
-            assertThat(endOfSource.count(), is(1.0));
-            assertThat(error.count(), is(1.0));
+            assertThat(endOfSource.count()).isEqualTo(1.0);
+            assertThat(error.count()).isEqualTo(1.0);
         }
     }
 
@@ -328,11 +326,11 @@ class MetricsObserverTest {
             var perMapping = registry.get("carml.statements.generated")
                     .tag("triples_map", "tm1")
                     .counter();
-            assertThat(perMapping.count(), is(800.0));
+            assertThat(perMapping.count()).isEqualTo(800.0);
 
             // Global total: also only from onMappingComplete
             var total = registry.get("carml.statements.total").counter();
-            assertThat(total.count(), is(800.0));
+            assertThat(total.count()).isEqualTo(800.0);
         }
     }
 
@@ -348,7 +346,7 @@ class MetricsObserverTest {
             var timer = registry.get("carml.mapping.duration")
                     .tag("triples_map", "unknown")
                     .timer();
-            assertThat(timer.count(), is(1L));
+            assertThat(timer.count()).isEqualTo(1L);
         }
     }
 

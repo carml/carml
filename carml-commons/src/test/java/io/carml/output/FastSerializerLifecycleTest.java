@@ -1,9 +1,6 @@
 package io.carml.output;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -38,10 +35,9 @@ class FastSerializerLifecycleTest {
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> .\n");
     }
 
     @Test
@@ -60,10 +56,9 @@ class FastSerializerLifecycleTest {
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing> <http://example.org/g> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> <http://example.org/g> .\n");
     }
 
     @Test
@@ -81,10 +76,9 @@ class FastSerializerLifecycleTest {
 
         var result = output.toString(StandardCharsets.UTF_8);
         // No graph IRI between the object and the trailing "."
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> .\n");
     }
 
     @Test
@@ -102,9 +96,9 @@ class FastSerializerLifecycleTest {
         }
 
         var lines = output.toString(StandardCharsets.UTF_8).split("\n");
-        assertThat(lines.length, is(2));
-        assertThat(lines[0], containsString("http://example.org/s1"));
-        assertThat(lines[1], containsString("hello"));
+        assertThat(lines).hasSize(2);
+        assertThat(lines[0]).contains("http://example.org/s1");
+        assertThat(lines[1]).contains("hello");
     }
 
     @Test
@@ -120,7 +114,7 @@ class FastSerializerLifecycleTest {
 
         var result = output.toString(StandardCharsets.UTF_8);
         // N-Triples never uses prefix notation — full IRI must be present
-        assertThat(result, containsString("<http://www.w3.org/2000/01/rdf-schema#label>"));
+        assertThat(result).contains("<http://www.w3.org/2000/01/rdf-schema#label>");
     }
 
     // ---- write() guards ----
@@ -132,7 +126,7 @@ class FastSerializerLifecycleTest {
 
         try (var serializer = FastNTriplesSerializer.withDefaults()) {
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -148,7 +142,7 @@ class FastSerializerLifecycleTest {
             serializer.end();
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -165,7 +159,7 @@ class FastSerializerLifecycleTest {
         serializer.close();
 
         var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-        assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+        assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
     }
 
     @Test
@@ -178,7 +172,7 @@ class FastSerializerLifecycleTest {
             serializer.start(output, Map.of());
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.start(secondOutput, emptyMap));
-            assertThat(thrown.getMessage(), is("start() called while a session is already active"));
+            assertThat(thrown.getMessage()).isEqualTo("start() called while a session is already active");
 
             serializer.end();
         }
@@ -199,7 +193,7 @@ class FastSerializerLifecycleTest {
 
             // After flush, the output should contain the statement even before end()
             var result = output.toString(StandardCharsets.UTF_8);
-            assertThat(result, containsString("http://example.org/s"));
+            assertThat(result).contains("http://example.org/s");
 
             serializer.end();
         }
@@ -239,7 +233,7 @@ class FastSerializerLifecycleTest {
             serializer.end();
         }
 
-        assertThat(closeSpy.wasClosed, is(false));
+        assertThat(closeSpy.wasClosed).isFalse();
     }
 
     @Test
@@ -253,7 +247,7 @@ class FastSerializerLifecycleTest {
         // end() after close should not throw and should not produce additional output
         var sizeBeforeRedundantEnd = output.size();
         serializer.end();
-        assertThat(output.size(), is(sizeBeforeRedundantEnd));
+        assertThat(output.size()).isEqualTo(sizeBeforeRedundantEnd);
     }
 
     // ---- byte-level encoding ----
@@ -262,8 +256,8 @@ class FastSerializerLifecycleTest {
     void supportsByteEncoding_returnsTrue() {
         try (var nt = FastNTriplesSerializer.withDefaults();
                 var nq = FastNQuadsSerializer.withDefaults()) {
-            assertThat(nt.supportsByteEncoding(), is(true));
-            assertThat(nq.supportsByteEncoding(), is(true));
+            assertThat(nt.supportsByteEncoding()).isTrue();
+            assertThat(nq.supportsByteEncoding()).isTrue();
         }
     }
 
@@ -277,12 +271,11 @@ class FastSerializerLifecycleTest {
             bytes = serializer.encode(statement);
         }
 
-        assertThat(bytes, is(notNullValue()));
+        assertThat(bytes).isNotNull();
         var result = new String(bytes, StandardCharsets.UTF_8);
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> .\n");
     }
 
     @Test
@@ -298,12 +291,11 @@ class FastSerializerLifecycleTest {
             bytes = serializer.encode(statement);
         }
 
-        assertThat(bytes, is(notNullValue()));
+        assertThat(bytes).isNotNull();
         var result = new String(bytes, StandardCharsets.UTF_8);
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing> <http://example.org/g> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> <http://example.org/g> .\n");
     }
 
     @Test
@@ -316,8 +308,8 @@ class FastSerializerLifecycleTest {
             // encode() should work without a prior start() call
             bytes = serializer.encode(statement);
         }
-        assertThat(bytes, is(notNullValue()));
-        assertThat(new String(bytes, StandardCharsets.UTF_8), containsString("http://example.org/s"));
+        assertThat(bytes).isNotNull();
+        assertThat(new String(bytes, StandardCharsets.UTF_8)).contains("http://example.org/s");
     }
 
     // ---- lifecycle and legacy serialize() are independent ----
@@ -341,7 +333,8 @@ class FastSerializerLifecycleTest {
         }
 
         // Both should produce the same output
-        assertThat(lifecycleOutput.toString(StandardCharsets.UTF_8), is(legacyOutput.toString(StandardCharsets.UTF_8)));
+        assertThat(lifecycleOutput.toString(StandardCharsets.UTF_8))
+                .isEqualTo(legacyOutput.toString(StandardCharsets.UTF_8));
     }
 
     /**

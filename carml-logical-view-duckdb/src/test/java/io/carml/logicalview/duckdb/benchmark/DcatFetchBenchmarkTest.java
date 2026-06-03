@@ -32,7 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
  *       DuckDB reads the local file with {@code read_json_auto}.</li>
  *   <li><b>httpfs direct</b> — the alternative considered: DuckDB's {@code httpfs} extension reads
  *       the URL inside the engine. Rejected for the production path because {@code read_json_auto}
- *       over {@code httpfs} cannot stream non-NDJSON documents (full materialisation in heap).</li>
+ *       over {@code httpfs} cannot stream non-NDJSON documents (full materialization in heap).</li>
  *   <li><b>Local baseline</b> — DuckDB reads the same JSON as a local file. Lower bound: removes the
  *       network entirely.</li>
  * </ul>

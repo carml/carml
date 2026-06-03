@@ -1,8 +1,7 @@
 package io.carml.engine.rdf;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Models.isomorphic;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
 
 import io.carml.model.Mapping;
 import io.carml.util.Models;
@@ -52,7 +51,7 @@ class RdfRmlMapperFunctionJoinIntegrationTest {
         var actual = mapper.map().collect(ModelCollector.toTreeModel()).block();
         var expected = loadExpected();
 
-        assertThat(isomorphic(actual, expected), is(true));
+        assertThat(isomorphic(actual, expected)).isTrue();
     }
 
     @Test
@@ -82,7 +81,7 @@ class RdfRmlMapperFunctionJoinIntegrationTest {
         var actual = mapper.map().collect(ModelCollector.toTreeModel()).block();
         var expected = loadExpected();
 
-        assertThat(isomorphic(actual, expected), is(true));
+        assertThat(isomorphic(actual, expected)).isTrue();
     }
 
     private static Mapping loadMapping() {

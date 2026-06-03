@@ -1,7 +1,6 @@
 package io.carml.logicalsourceresolver.sourceresolver.aspects;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.logicalsourceresolver.sourceresolver.PathRelativeTo;
 import io.carml.model.impl.CarmlFilePath;
@@ -21,13 +20,13 @@ class CsvwSourceAspectsTest {
     @Test
     void givenCsvwTable_whenSupportsSourceCalled_thenReturnTrue() {
         var csvwTable = CarmlCsvwTable.builder().build();
-        assertThat(aspects.supportsSource(csvwTable), is(true));
+        assertThat(aspects.supportsSource(csvwTable)).isTrue();
     }
 
     @Test
     void givenNonCsvwSource_whenSupportsSourceCalled_thenReturnFalse() {
         var filePath = CarmlFilePath.of("foo.csv");
-        assertThat(aspects.supportsSource(filePath), is(false));
+        assertThat(aspects.supportsSource(filePath)).isFalse();
     }
 
     @Test
@@ -37,8 +36,8 @@ class CsvwSourceAspectsTest {
         var urlFunction = aspects.getUrl().orElseThrow();
         var result = urlFunction.apply(csvwTable);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get().toString(), is("http://example.org/data.csv"));
+        assertThat(result).isPresent();
+        assertThat(result.get()).hasToString("http://example.org/data.csv");
     }
 
     @Test
@@ -48,7 +47,7 @@ class CsvwSourceAspectsTest {
         var pathStringFunction = aspects.getPathString().orElseThrow();
         var result = pathStringFunction.apply(csvwTable);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -57,7 +56,7 @@ class CsvwSourceAspectsTest {
         var urlFunction = aspects.getUrl().orElseThrow();
         var result = urlFunction.apply(csvwTable);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -66,8 +65,7 @@ class CsvwSourceAspectsTest {
         var pathStringFunction = aspects.getPathString().orElseThrow();
         var result = pathStringFunction.apply(csvwTable);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get(), is("data.csv"));
+        assertThat(result).isPresent().contains("data.csv");
     }
 
     @Test
@@ -76,8 +74,7 @@ class CsvwSourceAspectsTest {
         var pathRelativeToFunction = aspects.getPathRelativeTo().orElseThrow();
         var result = pathRelativeToFunction.apply(csvwTable);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get(), is(PathRelativeTo.MAPPING_DIRECTORY));
+        assertThat(result).isPresent().contains(PathRelativeTo.MAPPING_DIRECTORY);
     }
 
     @Test
@@ -86,7 +83,7 @@ class CsvwSourceAspectsTest {
         var urlFunction = aspects.getUrl().orElseThrow();
         var result = urlFunction.apply(csvwTable);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -95,7 +92,7 @@ class CsvwSourceAspectsTest {
         var pathStringFunction = aspects.getPathString().orElseThrow();
         var result = pathStringFunction.apply(csvwTable);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -104,6 +101,6 @@ class CsvwSourceAspectsTest {
         var pathRelativeToFunction = aspects.getPathRelativeTo().orElseThrow();
         var result = pathRelativeToFunction.apply(filePath);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 }

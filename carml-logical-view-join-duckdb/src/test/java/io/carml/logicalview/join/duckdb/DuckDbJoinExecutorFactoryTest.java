@@ -1,10 +1,6 @@
 package io.carml.logicalview.join.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.functions.FunctionRegistry;
@@ -20,27 +16,27 @@ class DuckDbJoinExecutorFactoryTest {
         var factory = new DuckDbJoinExecutorFactory(1000, true, spillDir);
         try (var first = factory.create(new DefaultExpressionMapEvaluator(FunctionRegistry.create()));
                 var second = factory.create(new DefaultExpressionMapEvaluator(FunctionRegistry.create()))) {
-            assertThat(first, is(not(sameInstance(second))));
+            assertThat(first).isNotSameAs(second);
         }
     }
 
     @Test
     void constructor_negativeThreshold_throws(@TempDir Path spillDir) {
         var ex = assertThrows(IllegalArgumentException.class, () -> new DuckDbJoinExecutorFactory(-1, true, spillDir));
-        assertThat(ex.getMessage().contains("spillThreshold"), is(true));
+        assertThat(ex.getMessage()).contains("spillThreshold");
     }
 
     @Test
     void constructor_fileBackedNullSpillDir_throws() {
         var ex = assertThrows(IllegalArgumentException.class, () -> new DuckDbJoinExecutorFactory(100, true, null));
-        assertThat(ex.getMessage().contains("spillDir"), is(true));
+        assertThat(ex.getMessage()).contains("spillDir");
     }
 
     @Test
     void constructor_inMemoryMode_acceptsNullSpillDir() {
         var factory = new DuckDbJoinExecutorFactory(100, false, null);
         try (var executor = factory.create(new DefaultExpressionMapEvaluator(FunctionRegistry.create()))) {
-            assertThat(executor, is(notNullValue()));
+            assertThat(executor).isNotNull();
         }
     }
 }

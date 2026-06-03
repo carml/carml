@@ -1,9 +1,6 @@
 package io.carml.output;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -39,9 +36,9 @@ class FastNTriplesSerializerTest {
 
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/subject> <http://example.org/predicate> <http://example.org/object> .\n"));
+        assertThat(result)
+                .isEqualTo(
+                        "<http://example.org/subject> <http://example.org/predicate> <http://example.org/object> .\n");
     }
 
     static Stream<Arguments> termTypeCases() {
@@ -80,7 +77,7 @@ class FastNTriplesSerializerTest {
     @MethodSource("termTypeCases")
     void serializeStatement_termTypes(String name, Statement statement, String expected) {
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
-        assertThat(result, is(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     static Stream<Arguments> escapeCases() {
@@ -99,7 +96,7 @@ class FastNTriplesSerializerTest {
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
         var expected = "<http://example.org/s> <http://www.w3.org/2000/01/rdf-schema#label> \"" + expectedLiteral
                 + "\" ." + "\n";
-        assertThat(result, is(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     static Stream<Arguments> unicodeEscapeCases() {
@@ -114,7 +111,7 @@ class FastNTriplesSerializerTest {
     void serializeStatement_unicodeEscaping(String description, String input, String expectedLiteral) {
         var statement = VF.createStatement(VF.createIRI("http://example.org/s"), RDFS.LABEL, VF.createLiteral(input));
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
-        assertThat(result, containsString("\"" + expectedLiteral + "\""));
+        assertThat(result).contains("\"" + expectedLiteral + "\"");
     }
 
     @Test
@@ -123,8 +120,8 @@ class FastNTriplesSerializerTest {
 
         var count = serializer.serialize(Flux.empty(), output);
 
-        assertThat(count, is(0L));
-        assertThat(output.size(), is(0));
+        assertThat(count).isZero();
+        assertThat(output.size()).isZero();
     }
 
     @Test
@@ -135,12 +132,11 @@ class FastNTriplesSerializerTest {
 
         var count = serializer.serialize(Flux.just(statement), output);
 
-        assertThat(count, is(1L));
+        assertThat(count).isEqualTo(1L);
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> .\n");
     }
 
     @Test
@@ -152,9 +148,9 @@ class FastNTriplesSerializerTest {
 
         var count = serializer.serialize(Flux.just(stmt1, stmt2), output);
 
-        assertThat(count, is(2L));
+        assertThat(count).isEqualTo(2L);
         var lines = output.toString(StandardCharsets.UTF_8).split("\n");
-        assertThat(lines.length, is(2));
+        assertThat(lines).hasSize(2);
     }
 
     @Test
@@ -166,12 +162,12 @@ class FastNTriplesSerializerTest {
 
         var count = serializer.serialize(Flux.just(stmt1, stmt2), output);
 
-        assertThat(count, is(2L));
+        assertThat(count).isEqualTo(2L);
         var result = output.toString(StandardCharsets.UTF_8);
         // Both lines must contain the same predicate serialization
-        assertThat(result.contains("<http://example.org/shared-predicate>"), is(true));
+        assertThat(result).contains("<http://example.org/shared-predicate>");
         var occurrences = result.split("<http://example.org/shared-predicate>").length - 1;
-        assertThat(occurrences, is(2));
+        assertThat(occurrences).isEqualTo(2);
     }
 
     @Test
@@ -187,19 +183,18 @@ class FastNTriplesSerializerTest {
 
         var count = serializer.serialize(statements, output);
 
-        assertThat(count, is((long) statementCount));
+        assertThat(count).isEqualTo(statementCount);
         var result = output.toString(StandardCharsets.UTF_8);
         var lines = result.split("\n");
-        assertThat(lines.length, is(statementCount));
+        assertThat(lines).hasSize(statementCount);
     }
 
     @Test
     void builder_invalidCacheMaxSize_throwsException() {
         try {
             FastNTriplesSerializer.builder().cacheMaxSize(-1);
-            assertThat("Expected exception", is(not("Expected exception")));
         } catch (IllegalArgumentException expected) {
-            assertThat(expected.getMessage(), is("Cache max size must be positive, got -1"));
+            assertThat(expected.getMessage()).isEqualTo("Cache max size must be positive, got -1");
         }
     }
 
@@ -227,11 +222,11 @@ class FastNTriplesSerializerTest {
 
         var result = output.toString(StandardCharsets.UTF_8);
         var lines = result.split("\n");
-        assertThat(lines.length, is(4));
-        assertThat(lines[0], containsString("<http://example.org/pred1>"));
-        assertThat(lines[1], containsString("<http://example.org/pred2>"));
-        assertThat(lines[2], containsString("<http://example.org/pred3>"));
-        assertThat(lines[3], containsString("<http://example.org/pred1>"));
+        assertThat(lines).hasSize(4);
+        assertThat(lines[0]).contains("<http://example.org/pred1>");
+        assertThat(lines[1]).contains("<http://example.org/pred2>");
+        assertThat(lines[2]).contains("<http://example.org/pred3>");
+        assertThat(lines[3]).contains("<http://example.org/pred1>");
     }
 
     @Test
@@ -241,10 +236,9 @@ class FastNTriplesSerializerTest {
 
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://xmlns.com/foaf/0.1/Person> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://xmlns.com/foaf/0.1/Person> .\n");
     }
 
     @Test
@@ -256,10 +250,9 @@ class FastNTriplesSerializerTest {
 
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/2000/01/rdf-schema#label>"
-                        + " \"tab\\there\\nnewline\\r\\\"quoted\\\"\\\\backslash\" .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/2000/01/rdf-schema#label>"
+                        + " \"tab\\there\\nnewline\\r\\\"quoted\\\"\\\\backslash\" .\n");
     }
 
     @Test
@@ -271,10 +264,9 @@ class FastNTriplesSerializerTest {
 
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://example.org/active>"
-                        + " \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://example.org/active>"
+                        + " \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .\n");
     }
 
     @Test
@@ -300,7 +292,7 @@ class FastNTriplesSerializerTest {
         var rioModel = Rio.parse(new java.io.ByteArrayInputStream(rioOut.toByteArray()), RDFFormat.NTRIPLES);
         var fastModel = Rio.parse(new java.io.ByteArrayInputStream(fastOut.toByteArray()), RDFFormat.NTRIPLES);
 
-        assertThat(fastModel, is(rioModel));
+        assertThat(fastModel).isEqualTo(rioModel);
     }
 
     @Test
@@ -312,7 +304,7 @@ class FastNTriplesSerializerTest {
 
         var result = new String(serializer.serializeStatement(stmt), StandardCharsets.UTF_8);
 
-        assertThat(result, containsString("before\\u007Fafter"));
+        assertThat(result).contains("before\\u007Fafter");
     }
 
     @Test
@@ -326,9 +318,9 @@ class FastNTriplesSerializerTest {
         serializer.serialize(Flux.fromIterable(stmts), output);
 
         var lines = output.toString(StandardCharsets.UTF_8).split("\n");
-        assertThat(lines.length, is(5));
+        assertThat(lines).hasSize(5);
         for (int i = 0; i < 5; i++) {
-            assertThat(lines[i], containsString("http://example.org/s" + i));
+            assertThat(lines[i]).contains("http://example.org/s" + i);
         }
     }
 }

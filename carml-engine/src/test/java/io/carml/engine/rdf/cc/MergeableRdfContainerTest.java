@@ -1,15 +1,7 @@
 package io.carml.engine.rdf.cc;
 
 import static java.util.Comparator.comparingInt;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.lessThan;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -45,7 +37,7 @@ class MergeableRdfContainerTest {
         var key = mergeableContainer.getKey();
 
         // Then
-        assertThat(key, is(container));
+        assertThat(key).isEqualTo(container);
     }
 
     @Test
@@ -64,7 +56,7 @@ class MergeableRdfContainerTest {
         var key = mergeableContainer.getKey();
 
         // Then
-        assertThat(key, instanceOf(GraphScopedMergeKey.class));
+        assertThat(key).isInstanceOf(GraphScopedMergeKey.class);
     }
 
     @Test
@@ -89,7 +81,7 @@ class MergeableRdfContainerTest {
                 .build();
 
         // Then
-        assertThat(c1.getKey(), not(is(c2.getKey())));
+        assertThat(c1.getKey()).isNotEqualTo(c2.getKey());
     }
 
     @Test
@@ -113,7 +105,7 @@ class MergeableRdfContainerTest {
                 .build();
 
         // Then
-        assertThat(c1.getKey(), is(c2.getKey()));
+        assertThat(c1.getKey()).isEqualTo(c2.getKey());
     }
 
     @Test
@@ -148,23 +140,24 @@ class MergeableRdfContainerTest {
         // Then
         var statements = Flux.from(merged.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(statements, is(not(List.of())));
+        assertThat(statements).isNotEqualTo(List.of());
 
         // Should have rdf:type triple + two member triples + linking triple, all in graph
         var memberValues = statements.stream()
                 .filter(s -> s.getPredicate().stringValue().startsWith(RDF.NAMESPACE + "_"))
                 .map(Statement::getObject)
                 .toList();
-        assertThat(memberValues, containsInAnyOrder(VF.createLiteral("1"), VF.createLiteral("3")));
+        assertThat(memberValues).containsExactlyInAnyOrder(VF.createLiteral("1"), VF.createLiteral("3"));
 
         // All triples should be in the graph
-        assertThat(statements.stream().allMatch(s -> graph.equals(s.getContext())), is(true));
+        assertThat(statements.stream().allMatch(s -> graph.equals(s.getContext())))
+                .isTrue();
 
         // Should include a linking triple
         var linkingTriples = statements.stream()
                 .filter(s -> s.getSubject().equals(subject) && s.getPredicate().equals(predicate))
                 .toList();
-        assertThat(linkingTriples, hasSize(1));
+        assertThat(linkingTriples).hasSize(1);
     }
 
     @Test
@@ -194,7 +187,7 @@ class MergeableRdfContainerTest {
         var merged = c1.merge(c2);
 
         // Then — the merged result carries the union of both targets.
-        assertThat(merged.getLogicalTargets(), is(Set.of(targetA, targetB)));
+        assertThat(merged.getLogicalTargets()).isEqualTo(Set.of(targetA, targetB));
     }
 
     @Test
@@ -226,14 +219,14 @@ class MergeableRdfContainerTest {
         var g2Statements =
                 statements.stream().filter(s -> graph2.equals(s.getContext())).toList();
 
-        assertThat(g1Statements.isEmpty(), is(false));
-        assertThat(g2Statements.isEmpty(), is(false));
+        assertThat(g1Statements).isNotEmpty();
+        assertThat(g2Statements).isNotEmpty();
 
         // Blank nodes in graph1 should be different from blank nodes in graph2
         var g1Blanks = extractBlanks(g1Statements);
         var g2Blanks = extractBlanks(g2Statements);
         g1Blanks.retainAll(g2Blanks);
-        assertThat("Blank nodes should be distinct per graph", g1Blanks.isEmpty(), is(true));
+        assertThat(g1Blanks).as("Blank nodes should be distinct per graph").isEmpty();
     }
 
     @Test
@@ -252,7 +245,7 @@ class MergeableRdfContainerTest {
 
         // Then
         assertNotNull(statements);
-        assertThat(statements.stream().allMatch(s -> s.getContext() == null), is(true));
+        assertThat(statements).allMatch(statement -> statement.getContext() == null);
     }
 
     @Test
@@ -273,15 +266,16 @@ class MergeableRdfContainerTest {
         var scoped = mergeableContainer.withGraphScope(Set.of(graph), Set.of(subject), Set.of(predicate));
 
         // Then
-        assertThat(scoped.getGraphs(), is(Set.of(graph)));
-        assertThat(scoped.getLinkingSubjects(), is(Set.of(subject)));
-        assertThat(scoped.getLinkingPredicates(), is(Set.of(predicate)));
-        assertThat(scoped.getContainer(), is(container));
-        assertThat(scoped.getType(), is(RDF.BAG));
-        assertThat(scoped.getLogicalTargets(), is(Set.of()));
+        assertThat(scoped.getGraphs()).isEqualTo(Set.of(graph));
+        assertThat(scoped.getLinkingSubjects()).isEqualTo(Set.of(subject));
+        assertThat(scoped.getLinkingPredicates()).isEqualTo(Set.of(predicate));
+        assertThat(scoped.getContainer()).isEqualTo(container);
+        assertThat(scoped.getType()).isEqualTo(RDF.BAG);
+        assertThat(scoped.getLogicalTargets()).isEqualTo(Set.of());
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void merge_accumulatorIsShared_betweenThisAndReturnedInstance() {
         // Given — the load-bearing assumption for O(N) total merge cost is that toBuilder().build()
         // does NOT deep-copy the elements/nestedResults lists. The 10K-cycle MergeRegressionTest
@@ -300,13 +294,12 @@ class MergeableRdfContainerTest {
                 .build();
 
         // When
-        @SuppressWarnings("unchecked")
         var merged = (MergeableRdfContainer<Value>) c1.merge(c2);
 
         // Then — the merged instance shares the elements list with c1 (in-place mutation)
-        assertThat(merged.getElements(), sameInstance(c1.getElements()));
-        assertThat(merged.getElements(), hasSize(2));
-        assertThat(merged.getNestedResults(), sameInstance(c1.getNestedResults()));
+        assertThat(merged.getElements()).isSameAs(c1.getElements());
+        assertThat(merged.getElements()).hasSize(2);
+        assertThat(merged.getNestedResults()).isSameAs(c1.getNestedResults());
     }
 
     @Test
@@ -338,9 +331,9 @@ class MergeableRdfContainerTest {
                 .map(Statement::getObject)
                 .toList();
 
-        assertThat(
-                memberObjectsInIndexOrder,
-                contains(VF.createLiteral("1"), VF.createLiteral("2"), VF.createLiteral("3"), VF.createLiteral("4")));
+        assertThat(memberObjectsInIndexOrder)
+                .containsExactly(
+                        VF.createLiteral("1"), VF.createLiteral("2"), VF.createLiteral("3"), VF.createLiteral("4"));
     }
 
     private static int memberIndex(Statement statement) {
@@ -402,9 +395,11 @@ class MergeableRdfContainerTest {
                 outerFirst = i;
             }
         }
-        assertThat("Inner statements should be present", innerFirst, is(not(-1)));
-        assertThat("Outer statements should be present", outerFirst, is(not(-1)));
-        assertThat("Nested statements must precede own structural statements", innerFirst, is(lessThan(outerFirst)));
+        assertThat(innerFirst).as("Inner statements should be present").isNotEqualTo(-1);
+        assertThat(outerFirst).as("Outer statements should be present").isNotEqualTo(-1);
+        assertThat(innerFirst)
+                .as("Nested statements must precede own structural statements")
+                .isLessThan(outerFirst);
     }
 
     private List<BNode> extractBlanks(List<Statement> statements) {

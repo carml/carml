@@ -1,10 +1,6 @@
 package io.carml.engine.target;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.output.RdfSerializer;
@@ -36,7 +32,7 @@ class StreamTargetWriterTest {
             VF.createIRI("http://example.org/subject"), RDF.TYPE, VF.createIRI("http://example.org/Type"));
 
     @Test
-    void openWriteClose_writesNTriplesToStream_andLeavesStreamOpen() throws IOException {
+    void openWriteClose_writesNTriplesToStream_andLeavesStreamOpen() {
         // Given
         var tracker = new CloseTrackingOutputStream(new ByteArrayOutputStream());
 
@@ -49,8 +45,8 @@ class StreamTargetWriterTest {
 
         // Then — content written, underlying stream is NOT closed.
         var content = ((ByteArrayOutputStream) tracker.delegate).toString(StandardCharsets.UTF_8);
-        assertThat(content, containsString("<http://example.org/subject>"));
-        assertThat(tracker.closeCount, is(0));
+        assertThat(content).contains("<http://example.org/subject>");
+        assertThat(tracker.closeCount).isZero();
     }
 
     @Test
@@ -62,7 +58,7 @@ class StreamTargetWriterTest {
                 .build()) {
             // When / Then
             var exception = assertThrows(IllegalStateException.class, () -> writer.write(TEST_STATEMENT));
-            assertThat(exception.getMessage(), containsString("not open or already closed"));
+            assertThat(exception.getMessage()).contains("not open or already closed");
         }
     }
 
@@ -77,7 +73,7 @@ class StreamTargetWriterTest {
 
             // When / Then
             var exception = assertThrows(IllegalStateException.class, writer::open);
-            assertThat(exception.getMessage(), containsString("already open"));
+            assertThat(exception.getMessage()).contains("already open");
         }
     }
 
@@ -113,12 +109,12 @@ class StreamTargetWriterTest {
 
         // When / Then
         var exception = assertThrows(RuntimeException.class, writer::open);
-        assertThat(exception.getMessage(), containsString("boom"));
-        assertThat(tracker.closeCount, is(0));
+        assertThat(exception.getMessage()).contains("boom");
+        assertThat(tracker.closeCount).isZero();
 
         // And — a subsequent close() on the writer is still a no-op (serializer was never set)
         writer.close();
-        assertThat(tracker.closeCount, is(0));
+        assertThat(tracker.closeCount).isZero();
     }
 
     @Test
@@ -141,8 +137,8 @@ class StreamTargetWriterTest {
         }
 
         // Then
-        assertThat(stub.events, equalTo(List.of("start", "write", "flush", "end", "close")));
-        assertThat(stub.namespaces, equalTo(namespaces));
+        assertThat(stub.events).isEqualTo(List.of("start", "write", "flush", "end", "close"));
+        assertThat(stub.namespaces).isEqualTo(namespaces);
     }
 
     @Test
@@ -164,8 +160,8 @@ class StreamTargetWriterTest {
 
         // When / Then
         var exception = assertThrows(RuntimeException.class, writer::close);
-        assertThat(exception.getMessage(), containsString("end-failure"));
-        assertThat(tracker.closeCount, is(0));
+        assertThat(exception.getMessage()).contains("end-failure");
+        assertThat(tracker.closeCount).isZero();
     }
 
     @Test
@@ -220,11 +216,11 @@ class StreamTargetWriterTest {
             }
 
             startGate.countDown();
-            assertThat(finishGate.await(5, TimeUnit.SECONDS), is(true));
+            assertThat(finishGate.await(5, TimeUnit.SECONDS)).isTrue();
 
             // Then
-            assertThat(failures.get(), is(0));
-            assertThat(recording.writeCount.get(), is(threads));
+            assertThat(failures.get()).isZero();
+            assertThat(recording.writeCount.get()).isEqualTo(threads);
         } finally {
             executor.shutdownNow();
         }
@@ -249,14 +245,13 @@ class StreamTargetWriterTest {
 
         // Then — decoding the bytes with UTF-16 must recover the original RDF content.
         var utf16Content = sink.toString(StandardCharsets.UTF_16);
-        assertThat(utf16Content, containsString("<http://example.org/subject>"));
-        assertThat(utf16Content, containsString("<http://example.org/Type>"));
+        assertThat(utf16Content).contains("<http://example.org/subject>").contains("<http://example.org/Type>");
 
         // And — raw byte length differs from the UTF-8 encoding of the same content, proving
         // transcoding was actually applied (UTF-16 uses 2+ bytes per code unit plus a BOM).
         var rawLength = sink.size();
         var utf8Length = utf16Content.getBytes(StandardCharsets.UTF_8).length;
-        assertThat(rawLength, not(equalTo(utf8Length)));
+        assertThat(rawLength).isNotEqualTo(utf8Length);
     }
 
     /**

@@ -1,11 +1,7 @@
 package io.carml.engine.rdf;
 
 import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.engine.MappedValue;
@@ -43,12 +39,11 @@ class MappedStatementsBytesTest {
                         subjects, predicates, objects, graphs, IDENTITY_GRAPH_MODIFIER, encoder, false)
                 .toList();
 
-        assertThat(bytes, hasSize(1));
+        assertThat(bytes).hasSize(1);
         var line = new String(bytes.get(0), StandardCharsets.UTF_8);
-        assertThat(
-                line,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/T> .\n"));
+        assertThat(line)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/T> .\n");
     }
 
     @Test
@@ -62,10 +57,9 @@ class MappedStatementsBytesTest {
                         subjects, predicates, objects, graphs, IDENTITY_GRAPH_MODIFIER, encoder, true)
                 .toList();
 
-        assertThat(bytes, hasSize(1));
+        assertThat(bytes).hasSize(1);
         var line = new String(bytes.get(0), StandardCharsets.UTF_8);
-        assertThat(line, containsString("<http://example.org/g>"));
-        assertThat(line, containsString("\"value\""));
+        assertThat(line).contains("<http://example.org/g>").contains("\"value\"");
     }
 
     @Test
@@ -79,11 +73,10 @@ class MappedStatementsBytesTest {
                         subjects, predicates, objects, graphs, IDENTITY_GRAPH_MODIFIER, encoder, false)
                 .toList();
 
-        assertThat(bytes, hasSize(1));
+        assertThat(bytes).hasSize(1);
         var line = new String(bytes.get(0), StandardCharsets.UTF_8);
         // Graph present but suppressed: no graph IRI in output
-        assertThat(line, not(containsString("<http://example.org/g>")));
-        assertThat(line, containsString("\"value\" .\n"));
+        assertThat(line).doesNotContain("<http://example.org/g>").contains("\"value\" .\n");
     }
 
     @Test
@@ -98,11 +91,11 @@ class MappedStatementsBytesTest {
                         subjects, predicates, objects, graphs, IDENTITY_GRAPH_MODIFIER, encoder, false)
                 .toList();
 
-        assertThat(bytes, hasSize(2));
+        assertThat(bytes).hasSize(2);
         var line1 = new String(bytes.get(0), StandardCharsets.UTF_8);
         var line2 = new String(bytes.get(1), StandardCharsets.UTF_8);
-        assertThat(line1, containsString("\"one\""));
-        assertThat(line2, containsString("\"two\""));
+        assertThat(line1).contains("\"one\"");
+        assertThat(line2).contains("\"two\"");
     }
 
     @Test
@@ -124,7 +117,7 @@ class MappedStatementsBytesTest {
                 .toList();
 
         // 2 subjects x 1 predicate x 2 objects = 4 lines
-        assertThat(bytes, hasSize(4));
+        assertThat(bytes).hasSize(4);
 
         var allLines =
                 bytes.stream().map(b -> new String(b, StandardCharsets.UTF_8)).toList();
@@ -135,10 +128,10 @@ class MappedStatementsBytesTest {
         var s2a = allLines.stream().anyMatch(l -> l.contains("<http://example.org/s2>") && l.contains("\"a\""));
         var s2b = allLines.stream().anyMatch(l -> l.contains("<http://example.org/s2>") && l.contains("\"b\""));
 
-        assertThat(s1a, is(true));
-        assertThat(s1b, is(true));
-        assertThat(s2a, is(true));
-        assertThat(s2b, is(true));
+        assertThat(s1a).isTrue();
+        assertThat(s1b).isTrue();
+        assertThat(s2a).isTrue();
+        assertThat(s2b).isTrue();
     }
 
     @Test
@@ -156,12 +149,13 @@ class MappedStatementsBytesTest {
                         subjects, predicates, objects, graphs, defaultGraphModifier, encoder, true)
                 .toList();
 
-        assertThat(bytes, hasSize(1));
+        assertThat(bytes).hasSize(1);
         var line = new String(bytes.get(0), StandardCharsets.UTF_8);
         // defaultGraph is mapped to null by the modifier, so no graph field should appear
         // encodeNQuad with null graph produces NT output (no graph field)
-        assertThat(line, not(containsString("defaultGraph")));
-        assertThat(line, is("<http://example.org/s> <http://example.org/p> \"value\" .\n"));
+        assertThat(line)
+                .doesNotContain("defaultGraph")
+                .isEqualTo("<http://example.org/s> <http://example.org/p> \"value\" .\n");
     }
 
     @Test

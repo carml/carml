@@ -1,10 +1,6 @@
 package io.carml.logicalview.join.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.logicalsourceresolver.PausableFluxBridge;
 import io.carml.logicalview.EvaluatedValues;
@@ -63,17 +59,11 @@ class ArrowJoinResultReaderTest {
 
         var rows = runJoinAndCollect(false);
 
-        assertThat(rows, hasSize(1));
-        assertThat(rows.get(0).matchedParents(), hasSize(1));
-        assertThat(rows.get(0).child().values().get("cid").toString(), is("k"));
-        assertThat(
-                rows.get(0)
-                        .matchedParents()
-                        .get(0)
-                        .getValue("name")
-                        .orElseThrow()
-                        .toString(),
-                is("alpha"));
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).matchedParents()).hasSize(1);
+        assertThat(rows.get(0).child().values().get("cid")).hasToString("k");
+        assertThat(rows.get(0).matchedParents().get(0).getValue("name").orElseThrow())
+                .hasToString("alpha");
     }
 
     @Test
@@ -91,12 +81,12 @@ class ArrowJoinResultReaderTest {
 
         var rows = runJoinAndCollect(false);
 
-        assertThat(rows, hasSize(1));
-        assertThat(rows.get(0).matchedParents(), hasSize(3));
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).matchedParents()).hasSize(3);
         var names = rows.get(0).matchedParents().stream()
                 .map(p -> p.getValue("name").orElseThrow().toString())
                 .toList();
-        assertThat(names, contains("p0", "p1", "p2"));
+        assertThat(names).containsExactly("p0", "p1", "p2");
     }
 
     @Test
@@ -111,9 +101,9 @@ class ArrowJoinResultReaderTest {
 
         var rows = runJoinAndCollect(true);
 
-        assertThat(rows, hasSize(1));
-        assertThat(rows.get(0).matchedParents(), is(empty()));
-        assertThat(rows.get(0).child().values().get("cid").toString(), is("no-match"));
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).matchedParents()).isEmpty();
+        assertThat(rows.get(0).child().values().get("cid")).hasToString("no-match");
     }
 
     @Test
@@ -124,7 +114,7 @@ class ArrowJoinResultReaderTest {
         // Empty child table → even a LEFT JOIN produces zero result rows.
         var rows = runJoinAndCollect(true);
 
-        assertThat(rows, is(empty()));
+        assertThat(rows).isEmpty();
     }
 
     @Test
@@ -160,7 +150,7 @@ class ArrowJoinResultReaderTest {
                 .flux();
 
         var firstOnly = flux.take(1).collectList().block();
-        assertThat(firstOnly, hasSize(1));
+        assertThat(firstOnly).hasSize(1);
     }
 
     @Test
@@ -179,19 +169,13 @@ class ArrowJoinResultReaderTest {
 
         var rows = runJoinAndCollect(false);
 
-        assertThat(rows, hasSize(n));
+        assertThat(rows).hasSize(n);
         // Child rows come back in ORDER BY c.row_id — matches insertion order.
         for (int i = 0; i < n; i++) {
-            assertThat(rows.get(i).child().values().get("cid").toString(), is(String.valueOf(i)));
-            assertThat(rows.get(i).matchedParents(), hasSize(1));
-            assertThat(
-                    rows.get(i)
-                            .matchedParents()
-                            .get(0)
-                            .getValue("tag")
-                            .orElseThrow()
-                            .toString(),
-                    is("p" + i));
+            assertThat(rows.get(i).child().values().get("cid")).hasToString(String.valueOf(i));
+            assertThat(rows.get(i).matchedParents()).hasSize(1);
+            assertThat(rows.get(i).matchedParents().get(0).getValue("tag").orElseThrow())
+                    .hasToString("p" + i);
         }
     }
 

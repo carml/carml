@@ -1,16 +1,20 @@
 package io.carml.model.impl.template;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import io.carml.model.Template;
 import io.carml.model.impl.CarmlTemplate;
 import io.carml.model.impl.CarmlTemplate.ExpressionSegment;
 import io.carml.model.impl.CarmlTemplate.TextSegment;
 import java.util.Arrays;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class TemplateParserTest {
 
@@ -61,44 +65,21 @@ class TemplateParserTest {
         testTemplate("{abc}{xyz}", new ExpressionSegment(0, "abc"), new ExpressionSegment(1, "xyz"));
     }
 
-    @Test
-    void givenTemplateWithUnclosedExpression_whenParse_thenThrowsException() {
-        // Given
-        var templateString = "{abc}{xyz";
-
-        // When
-        var templateException = assertThrows(TemplateException.class, () -> parser.parse(templateString));
-
-        // Then
-        assertThat(templateException.getMessage(), is("unclosed expression in template [{abc}{xyz]"));
+    static Stream<Arguments> invalidTemplateCases() {
+        return Stream.of(
+                arguments("{abc}{xyz", "unclosed expression in template [{abc}{xyz]"),
+                arguments("{abc{xyz}}", "encountered unescaped nested { character in template [{abc{xyz}}]"),
+                arguments("{abc\\xyz}", "invalid escape sequence in template [{abc\\xyz}] - escaping char [x]"));
     }
 
-    @Test
-    void givenTemplateNestedCurlyBracket_whenParse_thenThrowsException() {
-        // Given
-        var templateString = "{abc{xyz}}";
-
+    @ParameterizedTest
+    @MethodSource("invalidTemplateCases")
+    void givenInvalidTemplate_whenParse_thenThrowsException(String templateString, String expectedMessage) {
         // When
         var templateException = assertThrows(TemplateException.class, () -> parser.parse(templateString));
 
         // Then
-        assertThat(
-                templateException.getMessage(),
-                is("encountered unescaped nested { character in template [{abc{xyz}}]"));
-    }
-
-    @Test
-    void givenTemplateWithInvalidEscapeCharacters_whenParse_thenThrowsException() {
-        // Given
-        var templateString = "{abc\\xyz}";
-
-        // When
-        var templateException = assertThrows(TemplateException.class, () -> parser.parse(templateString));
-
-        // Then
-        assertThat(
-                templateException.getMessage(),
-                is("invalid escape sequence in template [{abc\\xyz}] - escaping char [x]"));
+        assertThat(templateException.getMessage()).isEqualTo(expectedMessage);
     }
 
     @Test
@@ -109,6 +90,6 @@ class TemplateParserTest {
     private void testTemplate(String templateStr, CarmlTemplate.Segment... expectedSegments) {
         Template template = parser.parse(templateStr);
         Template expected = CarmlTemplate.of(Arrays.asList(expectedSegments));
-        assertThat(expected, is(template));
+        assertThat(expected).isEqualTo(template);
     }
 }

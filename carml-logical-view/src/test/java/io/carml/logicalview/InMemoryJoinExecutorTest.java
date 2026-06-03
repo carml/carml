@@ -1,12 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -60,10 +54,10 @@ class InMemoryJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(2));
-            assertThat(rows.get(0).child().values().get("cid"), is("1"));
-            assertThat(rows.get(0).matchedParents(), hasSize(1));
-            assertThat(rows.get(1).child().values().get("cid"), is("2"));
+            assertThat(rows).hasSize(2);
+            assertThat(rows.get(0).child().values()).containsEntry("cid", "1");
+            assertThat(rows.get(0).matchedParents()).hasSize(1);
+            assertThat(rows.get(1).child().values()).containsEntry("cid", "2");
         }
     }
 
@@ -78,8 +72,8 @@ class InMemoryJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(1));
-            assertThat(rows.get(0).matchedParents(), is(empty()));
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).matchedParents()).isEmpty();
         }
     }
 
@@ -94,7 +88,7 @@ class InMemoryJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, is(empty()));
+            assertThat(rows).isEmpty();
         }
     }
 
@@ -112,11 +106,11 @@ class InMemoryJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(1));
+            assertThat(rows).hasSize(1);
             var names = rows.get(0).matchedParents().stream()
                     .map(p -> p.getValue("name").orElseThrow())
                     .toList();
-            assertThat(names, contains("A", "B", "C"));
+            assertThat(names).containsExactly("A", "B", "C");
         }
     }
 
@@ -135,12 +129,12 @@ class InMemoryJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(2));
+            assertThat(rows).hasSize(2);
             var matchedIndices = rows.stream()
                     .flatMap(r -> r.matchedParents().stream())
                     .map(ViewIteration::getIndex)
                     .collect(Collectors.toSet());
-            assertThat(matchedIndices, containsInAnyOrder(0, 1));
+            assertThat(matchedIndices).containsExactlyInAnyOrder(0, 1);
         }
     }
 
@@ -155,7 +149,9 @@ class InMemoryJoinExecutorTest {
             var rows = inner.matches(parents, children, conditions, Set.of("pid", "#"), false)
                     .collectList()
                     .block();
-            assertThat("INNER join with empty child key filters out the child", rows, is(empty()));
+            assertThat(rows)
+                    .as("INNER join with empty child key filters out the child")
+                    .isEmpty();
         }
 
         try (var left = new InMemoryJoinExecutor(new DefaultExpressionMapEvaluator(FunctionRegistry.create()))) {
@@ -167,8 +163,8 @@ class InMemoryJoinExecutorTest {
                             true)
                     .collectList()
                     .block();
-            assertThat(rows, hasSize(1));
-            assertThat(rows.get(0).matchedParents(), is(empty()));
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).matchedParents()).isEmpty();
         }
     }
 
@@ -183,7 +179,7 @@ class InMemoryJoinExecutorTest {
             var rows = executor.matches(parents, children, conditions, Set.of("pid", "other", "#"), false)
                     .collectList()
                     .block();
-            assertThat(rows, is(empty()));
+            assertThat(rows).isEmpty();
         }
     }
 
@@ -204,10 +200,10 @@ class InMemoryJoinExecutorTest {
         var evaluator = new DefaultExpressionMapEvaluator(FunctionRegistry.create());
         try (var first = factory.create(evaluator);
                 var second = factory.create(evaluator)) {
-            assertThat(first, is(notNullValue()));
-            assertThat(second, is(notNullValue()));
+            assertThat(first).isNotNull();
+            assertThat(second).isNotNull();
             // Different instances — no shared state.
-            assertThat(first == second, is(false));
+            assertThat(first).isNotSameAs(second);
         }
     }
 }

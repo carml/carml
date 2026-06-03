@@ -1,9 +1,6 @@
 package io.carml.engine.rdf.cc;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -85,8 +82,8 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(null, null);
 
         // Then
-        assertThat(result, hasSize(1));
-        assertThat(result.get(0).getValue(), is(RDF.NIL));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getValue()).isEqualTo(RDF.NIL);
     }
 
     @Test
@@ -105,22 +102,21 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(null, null);
 
         // Then
-        assertThat(result, hasSize(1));
+        assertThat(result).hasSize(1);
         var mappedValue = result.get(0);
-        assertThat(mappedValue, instanceOf(RdfContainer.class));
+        assertThat(mappedValue).isInstanceOf(RdfContainer.class);
 
         var container = (RdfContainer<Value>) mappedValue;
-        assertThat(container.getType(), is(RDF.BAG));
+        assertThat(container.getType()).isEqualTo(RDF.BAG);
         var statements = Flux.from(container.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(
-                statements.stream()
+        assertThat(statements.stream()
                         .anyMatch(s -> s.getSubject().equals(container.getContainer())
                                 && s.getPredicate().equals(RDF.TYPE)
-                                && s.getObject().equals(RDF.BAG)),
-                is(true));
+                                && s.getObject().equals(RDF.BAG)))
+                .isTrue();
         // Empty container should have only the type triple
-        assertThat(statements, hasSize(1));
+        assertThat(statements).hasSize(1);
     }
 
     @Test
@@ -139,21 +135,20 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(null, null);
 
         // Then
-        assertThat(result, hasSize(1));
+        assertThat(result).hasSize(1);
         var mappedValue = result.get(0);
-        assertThat(mappedValue, instanceOf(RdfContainer.class));
+        assertThat(mappedValue).isInstanceOf(RdfContainer.class);
 
         var container = (RdfContainer<Value>) mappedValue;
-        assertThat(container.getType(), is(RDF.SEQ));
+        assertThat(container.getType()).isEqualTo(RDF.SEQ);
         var statements = Flux.from(container.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(
-                statements.stream()
+        assertThat(statements.stream()
                         .anyMatch(s -> s.getSubject().equals(container.getContainer())
                                 && s.getPredicate().equals(RDF.TYPE)
-                                && s.getObject().equals(RDF.SEQ)),
-                is(true));
-        assertThat(statements, hasSize(1));
+                                && s.getObject().equals(RDF.SEQ)))
+                .isTrue();
+        assertThat(statements).hasSize(1);
     }
 
     @Test
@@ -172,21 +167,20 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(null, null);
 
         // Then
-        assertThat(result, hasSize(1));
+        assertThat(result).hasSize(1);
         var mappedValue = result.get(0);
-        assertThat(mappedValue, instanceOf(RdfContainer.class));
+        assertThat(mappedValue).isInstanceOf(RdfContainer.class);
 
         var container = (RdfContainer<Value>) mappedValue;
-        assertThat(container.getType(), is(RDF.ALT));
+        assertThat(container.getType()).isEqualTo(RDF.ALT);
         var statements = Flux.from(container.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(
-                statements.stream()
+        assertThat(statements.stream()
                         .anyMatch(s -> s.getSubject().equals(container.getContainer())
                                 && s.getPredicate().equals(RDF.TYPE)
-                                && s.getObject().equals(RDF.ALT)),
-                is(true));
-        assertThat(statements, hasSize(1));
+                                && s.getObject().equals(RDF.ALT)))
+                .isTrue();
+        assertThat(statements).hasSize(1);
     }
 
     @Test
@@ -220,9 +214,9 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(null, null);
 
         // Then — cartesian product of [a, b] x [x] = 2 containers, each with 2 elements
-        assertThat(result, hasSize(2));
+        assertThat(result).hasSize(2);
         for (var mappedValue : result) {
-            assertThat(mappedValue, instanceOf(RdfContainer.class));
+            assertThat(mappedValue).isInstanceOf(RdfContainer.class);
         }
     }
 
@@ -248,9 +242,9 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(null, null);
 
         // Then — two duplicate values produce two separate lists (one element each)
-        assertThat(result, hasSize(2));
+        assertThat(result).hasSize(2);
         for (var mappedValue : result) {
-            assertThat(mappedValue, instanceOf(RdfList.class));
+            assertThat(mappedValue).isInstanceOf(RdfList.class);
         }
     }
 
@@ -284,8 +278,8 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(null, null);
 
         // Then
-        assertThat(result, hasSize(1));
-        assertThat(result.get(0), instanceOf(RdfList.class));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0)).isInstanceOf(RdfList.class);
     }
 
     @Test
@@ -350,8 +344,8 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(exprEval, null);
 
         // Then — should produce one RDF list with 2 parent subjects
-        assertThat(result, hasSize(1));
-        assertThat(result.get(0), instanceOf(RdfList.class));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0)).isInstanceOf(RdfList.class);
     }
 
     @Test
@@ -380,7 +374,7 @@ class RdfListOrContainerGeneratorTest {
         var result = generator.apply(null, null);
 
         // Then
-        assertThat(result, hasSize(0));
+        assertThat(result).isEmpty();
     }
 
     @Test
@@ -418,7 +412,7 @@ class RdfListOrContainerGeneratorTest {
         // When — limit to 10 emissions
         try (var stream = generator.applyAsStream(null, null)) {
             var first10 = stream.limit(10).toList();
-            assertThat(first10, hasSize(10));
+            assertThat(first10).hasSize(10);
         }
 
         // Then — head generator must have been called once per emitted tuple
@@ -462,18 +456,18 @@ class RdfListOrContainerGeneratorTest {
 
         // When
         var fromApply = generator.apply(null, null);
-        List<? extends Object> fromStream;
+        List<?> fromStream;
         try (var stream = generator.applyAsStream(null, null)) {
             fromStream = stream.toList();
         }
 
         // Then — both produce 9 RdfList instances with equal element values per position
-        assertThat(fromApply, hasSize(9));
-        assertThat(fromStream, hasSize(9));
+        assertThat(fromApply).hasSize(9);
+        assertThat(fromStream).hasSize(9);
         for (int i = 0; i < fromApply.size(); i++) {
             var a = (RdfList<Value>) fromApply.get(i);
             var b = (RdfList<Value>) fromStream.get(i);
-            assertThat(a.getElements(), is(b.getElements()));
+            assertThat(a.getElements()).isEqualTo(b.getElements());
         }
     }
 }

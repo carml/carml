@@ -3,16 +3,10 @@ package io.carml.engine.rdf;
 import static io.carml.model.TermType.BLANK_NODE;
 import static io.carml.model.TermType.UNSAFE_IRI;
 import static io.carml.model.TermType.URI;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.eclipse.rdf4j.model.util.Values.iri;
 import static org.eclipse.rdf4j.model.util.Values.literal;
-import static org.hamcrest.CoreMatchers.is;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasItems;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -92,7 +86,7 @@ class RdfTermGeneratorFactoryTest {
         var objects = objectGenerator.apply(expressionEvaluation, datatypeMapper);
 
         // Then
-        assertThat(objects, is(empty()));
+        assertThat(objects).isEmpty();
     }
 
     @Test
@@ -112,7 +106,7 @@ class RdfTermGeneratorFactoryTest {
         var objects = objectGenerator.apply(expressionEvaluation, datatypeMapper);
 
         // Then
-        assertThat(objects, is(empty()));
+        assertThat(objects).isEmpty();
     }
 
     @Test
@@ -133,7 +127,7 @@ class RdfTermGeneratorFactoryTest {
         var objects = objectGenerator.apply(expressionEvaluation, datatypeMapper);
 
         // Then
-        assertThat(objects, hasItems(RdfMappedValue.of(literal("bar"))));
+        assertThat(objects).contains(RdfMappedValue.of(literal("bar")));
     }
 
     @Test
@@ -154,7 +148,7 @@ class RdfTermGeneratorFactoryTest {
         var objects = objectGenerator.apply(expressionEvaluation, datatypeMapper);
 
         // Then
-        assertThat(objects, hasItems(RdfMappedValue.of(literal("bar", "bar"))));
+        assertThat(objects).contains(RdfMappedValue.of(literal("bar", "bar")));
     }
 
     @Test
@@ -177,7 +171,7 @@ class RdfTermGeneratorFactoryTest {
         var objects = objectGenerator.apply(expressionEvaluation, datatypeMapper);
 
         // Then
-        assertThat(objects, hasItems(RdfMappedValue.of(literal("bar", iri("https://bar.com")))));
+        assertThat(objects).contains(RdfMappedValue.of(literal("bar", iri("https://bar.com"))));
     }
 
     static Stream<Arguments> termGeneratorTestInput() {
@@ -318,8 +312,9 @@ class RdfTermGeneratorFactoryTest {
         // When
         var terms = termGenerator.apply(expressionEvaluation, datatypeMapper);
 
-        // Then
-        assertThat(terms, containsInAnyOrder(expectedTerms.toArray()));
+        // Then — copy to a List<Object> to dodge wildcard-capture mismatch when comparing.
+        List<Object> termsList = new ArrayList<>(terms);
+        assertThat(termsList).containsExactlyInAnyOrderElementsOf(expectedTerms);
     }
 
     @Nested
@@ -335,7 +330,7 @@ class RdfTermGeneratorFactoryTest {
 
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(literal("42", XSD.INTEGER))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(literal("42", XSD.INTEGER)));
         }
 
         @Test
@@ -348,7 +343,7 @@ class RdfTermGeneratorFactoryTest {
 
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(literal("123456789", XSD.INTEGER))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(literal("123456789", XSD.INTEGER)));
         }
 
         @Test
@@ -361,7 +356,7 @@ class RdfTermGeneratorFactoryTest {
 
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(literal(3.14))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(literal(3.14)));
         }
 
         @Test
@@ -374,7 +369,7 @@ class RdfTermGeneratorFactoryTest {
 
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(literal(2.5f))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(literal(2.5f)));
         }
 
         @Test
@@ -387,7 +382,7 @@ class RdfTermGeneratorFactoryTest {
 
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(literal(true))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(literal(true)));
         }
 
         @Test
@@ -400,7 +395,7 @@ class RdfTermGeneratorFactoryTest {
 
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(literal("hello"))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(literal("hello")));
         }
 
         @Test
@@ -414,7 +409,7 @@ class RdfTermGeneratorFactoryTest {
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
             // When mappedDatatype is present, it takes precedence over native type
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(literal("42", XSD.INT))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(literal("42", XSD.INT)));
         }
     }
 
@@ -446,7 +441,7 @@ class RdfTermGeneratorFactoryTest {
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
             // Then — %20 preserved as-is, not double-encoded to %2520
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%20York"))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%20York")));
         }
 
         @Test
@@ -473,7 +468,7 @@ class RdfTermGeneratorFactoryTest {
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
             // Then — % is encoded to %25, resulting in double-encoding
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%2520York"))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%2520York")));
         }
 
         @Test
@@ -502,8 +497,8 @@ class RdfTermGeneratorFactoryTest {
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
             // Then — safe_field keeps %20 (not double-encoded), normal_field encodes space to %20
-            assertThat(
-                    terms, containsInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%20York/hello%20world"))));
+            assertThat(terms)
+                    .containsExactlyInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%20York/hello%20world")));
         }
 
         @Test
@@ -531,7 +526,7 @@ class RdfTermGeneratorFactoryTest {
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
             // Then — Unicode preserved as-is (Zoë not encoded to Zo%C3%AB)
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(iri("http://example.org/Zoë"))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(iri("http://example.org/Zoë")));
         }
 
         @Test
@@ -558,7 +553,7 @@ class RdfTermGeneratorFactoryTest {
             var terms = generator.apply(expressionEvaluation, datatypeMapper);
 
             // Then — behaves identically to default (all encoded)
-            assertThat(terms, containsInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%20York"))));
+            assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%20York")));
         }
     }
 
@@ -572,7 +567,7 @@ class RdfTermGeneratorFactoryTest {
         var result1 = generator.apply(expressionEvaluation, datatypeMapper);
         var result2 = generator.apply(expressionEvaluation, datatypeMapper);
 
-        assertThat(result1, is(org.hamcrest.Matchers.sameInstance(result2)));
+        assertThat(result1).isSameAs(result2);
     }
 
     @Test
@@ -593,7 +588,7 @@ class RdfTermGeneratorFactoryTest {
         var generator = rdfTermGeneratorFactory.getObjectGenerator(mergeableGather);
 
         // Then
-        assertThat(generator, not(instanceOf(StreamingTermGenerator.class)));
+        assertThat(generator).isNotInstanceOf(StreamingTermGenerator.class);
     }
 
     @Test
@@ -613,6 +608,6 @@ class RdfTermGeneratorFactoryTest {
         var generator = rdfTermGeneratorFactory.getObjectGenerator(nonMergeableGather);
 
         // Then
-        assertThat(generator, instanceOf(StreamingTermGenerator.class));
+        assertThat(generator).isInstanceOf(StreamingTermGenerator.class);
     }
 }

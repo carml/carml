@@ -1,9 +1,6 @@
 package io.carml.logicalsourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -301,7 +298,7 @@ class XPathResolverTest {
                 assertThrows(IllegalStateException.class, () -> recordResolver.apply(resolvedSource));
 
         // Then
-        assertThat(illegalStateException.getMessage(), is("No logical sources registered"));
+        assertThat(illegalStateException.getMessage()).isEqualTo("No logical sources registered");
     }
 
     @Test
@@ -324,8 +321,7 @@ class XPathResolverTest {
                 .orElse(List.of());
 
         // Then
-        assertThat(values, hasSize(1));
-        assertThat(values, hasItem("Giada De Laurentiis"));
+        assertThat(values).hasSize(1).contains("Giada De Laurentiis");
     }
 
     @Test
@@ -349,9 +345,7 @@ class XPathResolverTest {
                 .orElse(List.of());
 
         // Then — tokenize("30.00", ".") produces ["30", "00"]
-        assertThat(values, hasSize(2));
-        assertThat(values, hasItem("30"));
-        assertThat(values, hasItem("00"));
+        assertThat(values).hasSize(2).contains("30").contains("00");
     }
 
     @Test
@@ -374,8 +368,7 @@ class XPathResolverTest {
         var evaluationResult = expressionEvaluation.apply(expression);
 
         // Then
-        assertThat(evaluationResult.isPresent(), is(true));
-        assertThat(evaluationResult.get(), is("Giada De Laurentiis"));
+        assertThat(evaluationResult).isPresent().contains("Giada De Laurentiis");
 
         // redefine XPath resolver to not auto-extract text
 
@@ -399,8 +392,7 @@ class XPathResolverTest {
         evaluationResult = expressionEvaluation.apply(expression);
 
         // Then
-        assertThat(evaluationResult.isPresent(), is(true));
-        assertThat(evaluationResult.get(), is("<author>Giada De Laurentiis</author>"));
+        assertThat(evaluationResult).isPresent().contains("<author>Giada De Laurentiis</author>");
     }
 
     @Test
@@ -429,8 +421,7 @@ class XPathResolverTest {
         var evaluationResult = expressionEvaluation.apply(expression);
 
         // Then
-        assertThat(evaluationResult.isPresent(), is(true));
-        assertThat(evaluationResult.get(), is("j k. rowling"));
+        assertThat(evaluationResult).isPresent().contains("j k. rowling");
     }
 
     @Test
@@ -459,8 +450,7 @@ class XPathResolverTest {
         var evaluationResult = expressionEvaluation.apply(expression);
 
         // Then
-        assertThat(evaluationResult.isPresent(), is(true));
-        assertThat(evaluationResult.get(), is("j k. rowling"));
+        assertThat(evaluationResult).isPresent().contains("j k. rowling");
     }
 
     @Test
@@ -481,13 +471,13 @@ class XPathResolverTest {
         var recordResolver = xpathResolver.getLogicalSourceRecords(Set.of(logicalSource), expressions);
         var records = recordResolver.apply(resolvedSource).collectList().block();
 
-        assertThat(records, hasSize(1));
+        assertThat(records).hasSize(1);
 
         var eval = xpathResolver
                 .getExpressionEvaluationFactory()
                 .apply(records.get(0).getSourceRecord());
-        assertThat(eval.apply("../../@id").orElseThrow(), is("25"));
-        assertThat(eval.apply("name").orElseThrow(), is("Engineering"));
+        assertThat(eval.apply("../../@id").orElseThrow()).isEqualTo("25");
+        assertThat(eval.apply("name").orElseThrow()).isEqualTo("Engineering");
     }
 
     @Test
@@ -517,13 +507,13 @@ class XPathResolverTest {
 
         var result = parser.apply("<root><item>hello</item></root>");
 
-        assertThat(result, hasSize(1));
-        assertThat(result.get(0), org.hamcrest.Matchers.instanceOf(XdmItem.class));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0)).isInstanceOf(XdmItem.class);
 
         // Verify that child expressions can be evaluated against the parsed element
         var evalFactory = xpathResolver.getExpressionEvaluationFactory();
         var eval = evalFactory.apply(result.get(0));
-        assertThat(eval.apply("./item").orElseThrow(), is("hello"));
+        assertThat(eval.apply("./item").orElseThrow()).isEqualTo("hello");
     }
 
     @Test
@@ -532,7 +522,7 @@ class XPathResolverTest {
         var parser = xpathResolver.getInlineRecordParser().orElseThrow();
 
         var exception = assertThrows(LogicalSourceResolverException.class, () -> parser.apply("<unclosed"));
-        assertThat(exception.getMessage(), is("Error parsing inline XML text for iterable field evaluation"));
+        assertThat(exception.getMessage()).isEqualTo("Error parsing inline XML text for iterable field evaluation");
     }
 
     @Test
@@ -560,12 +550,12 @@ class XPathResolverTest {
                 + "<ex:author>J K. Rowling</ex:author>"
                 + "</ex:book>";
         var result = parser.apply(xml);
-        assertThat(result, hasSize(1));
+        assertThat(result).hasSize(1);
 
         // Namespace-qualified expression must resolve after configure()
         var evalFactory = xpathResolver.getExpressionEvaluationFactory();
         var eval = evalFactory.apply(result.get(0));
-        assertThat(eval.apply("./ex:title").orElseThrow(), is("Harry Potter"));
-        assertThat(eval.apply("./ex:author").orElseThrow(), is("J K. Rowling"));
+        assertThat(eval.apply("./ex:title").orElseThrow()).isEqualTo("Harry Potter");
+        assertThat(eval.apply("./ex:author").orElseThrow()).isEqualTo("J K. Rowling");
     }
 }

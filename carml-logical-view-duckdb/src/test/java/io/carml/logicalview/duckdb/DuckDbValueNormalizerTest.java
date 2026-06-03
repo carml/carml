@@ -1,9 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -24,7 +21,7 @@ class DuckDbValueNormalizerTest {
 
         var normalized = DuckDbValueNormalizer.normalize(sqlTs);
 
-        assertThat(normalized, is(LocalDateTime.of(2009, 10, 10, 12, 12, 22)));
+        assertThat(normalized).isEqualTo(LocalDateTime.of(2009, 10, 10, 12, 12, 22));
     }
 
     @Test
@@ -36,7 +33,7 @@ class DuckDbValueNormalizerTest {
 
         var normalized = (LocalDateTime) DuckDbValueNormalizer.normalize(sqlTs);
 
-        assertThat(normalized.toString(), is("2009-10-10T12:12:22"));
+        assertThat(normalized).hasToString("2009-10-10T12:12:22");
     }
 
     @Test
@@ -45,7 +42,7 @@ class DuckDbValueNormalizerTest {
 
         var normalized = DuckDbValueNormalizer.normalize(sqlDate);
 
-        assertThat(normalized, is(LocalDate.of(1981, 10, 10)));
+        assertThat(normalized).isEqualTo(LocalDate.of(1981, 10, 10));
     }
 
     @Test
@@ -54,7 +51,7 @@ class DuckDbValueNormalizerTest {
 
         var normalized = DuckDbValueNormalizer.normalize(sqlTime);
 
-        assertThat(normalized, is(LocalTime.of(12, 12, 22)));
+        assertThat(normalized).isEqualTo(LocalTime.of(12, 12, 22));
     }
 
     @Test
@@ -63,7 +60,7 @@ class DuckDbValueNormalizerTest {
 
         var normalized = DuckDbValueNormalizer.normalize(localDate);
 
-        assertThat(normalized, sameInstance(localDate));
+        assertThat(normalized).isSameAs(localDate);
     }
 
     @Test
@@ -72,7 +69,7 @@ class DuckDbValueNormalizerTest {
 
         var normalized = DuckDbValueNormalizer.normalize(localDateTime);
 
-        assertThat(normalized, sameInstance(localDateTime));
+        assertThat(normalized).isSameAs(localDateTime);
     }
 
     @Test
@@ -81,7 +78,7 @@ class DuckDbValueNormalizerTest {
 
         var normalized = DuckDbValueNormalizer.normalize(offsetDateTime);
 
-        assertThat(normalized, sameInstance(offsetDateTime));
+        assertThat(normalized).isSameAs(offsetDateTime);
     }
 
     @Test
@@ -90,7 +87,7 @@ class DuckDbValueNormalizerTest {
 
         var normalized = DuckDbValueNormalizer.normalize(string);
 
-        assertThat(normalized, sameInstance(string));
+        assertThat(normalized).isSameAs(string);
     }
 
     @Test
@@ -99,13 +96,13 @@ class DuckDbValueNormalizerTest {
 
         var normalized = DuckDbValueNormalizer.normalize(decimal);
 
-        assertThat(normalized, sameInstance(decimal));
+        assertThat(normalized).isSameAs(decimal);
     }
 
     @Test
     void givenNull_whenNormalize_thenReturnsNull() {
         var normalized = DuckDbValueNormalizer.normalize(null);
 
-        assertThat(normalized, is(nullValue()));
+        assertThat(normalized).isNull();
     }
 }

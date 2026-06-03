@@ -1,9 +1,6 @@
 package io.carml.engine.rdf.cc;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Set;
@@ -34,7 +31,7 @@ class MergeableCollectionStreamsTest {
 
         var result = MergeableCollectionStreams.union(first, second);
 
-        assertThat(result, is(Set.of("a", "b", "c", "d")));
+        assertThat(result).isEqualTo(Set.of("a", "b", "c", "d"));
         assertThrows(UnsupportedOperationException.class, () -> result.add("e"));
     }
 
@@ -49,15 +46,14 @@ class MergeableCollectionStreamsTest {
                 .head(VF.createBNode("c"))
                 .build();
 
-        assertThat(
-                "Test fixture sanity: subclass IS a MergeableRdfList by instanceof",
-                child,
-                instanceOf(MergeableRdfList.class));
+        assertThat(child)
+                .as("Test fixture sanity: subclass IS a MergeableRdfList by instanceof")
+                .isInstanceOf(MergeableRdfList.class);
 
         var thrown = assertThrows(
                 IllegalStateException.class, () -> MergeableCollectionStreams.requireSameType(parent, child));
-        assertThat(thrown.getMessage(), containsString("MergeableRdfList"));
-        assertThat(thrown.getMessage(), containsString("TestSubMergeableRdfList"));
+        assertThat(thrown.getMessage()).contains("MergeableRdfList");
+        assertThat(thrown.getMessage()).contains("TestSubMergeableRdfList");
     }
 
     @SuperBuilder(toBuilder = true)

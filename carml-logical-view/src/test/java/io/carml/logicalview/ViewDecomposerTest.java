@@ -1,8 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -39,10 +37,10 @@ class ViewDecomposerTest {
 
         var result = ViewDecomposer.decompose(triplesMap, view);
 
-        assertThat(result.isDecomposed(), is(false));
-        assertThat(result.groups(), hasSize(1));
-        assertThat(result.groups().get(0).predicateObjectMaps(), is(Set.of(pom)));
-        assertThat(result.groups().get(0).emitsClassTriples(), is(true));
+        assertThat(result.isDecomposed()).isFalse();
+        assertThat(result.groups()).hasSize(1);
+        assertThat(result.groups().get(0).predicateObjectMaps()).isEqualTo(Set.of(pom));
+        assertThat(result.groups().get(0).emitsClassTriples()).isTrue();
     }
 
     @Test
@@ -65,8 +63,8 @@ class ViewDecomposerTest {
         var result = ViewDecomposer.decompose(triplesMap, view);
 
         // Both POMs have the same determinant {id}, so only one group → not decomposed
-        assertThat(result.isDecomposed(), is(false));
-        assertThat(result.groups(), hasSize(1));
+        assertThat(result.isDecomposed()).isFalse();
+        assertThat(result.groups()).hasSize(1);
     }
 
     @Test
@@ -107,29 +105,29 @@ class ViewDecomposerTest {
 
         var result = ViewDecomposer.decompose(triplesMap, view);
 
-        assertThat(result.isDecomposed(), is(true));
-        assertThat(result.groups(), hasSize(2));
+        assertThat(result.isDecomposed()).isTrue();
+        assertThat(result.groups()).hasSize(2);
 
         // Find the group containing pom2 (join field group, determinant = {student_id})
         var joinGroup = result.groups().stream()
                 .filter(g -> g.predicateObjectMaps().contains(pom2))
                 .findFirst()
                 .orElseThrow();
-        assertThat(joinGroup.projectedFields().contains("_join0.student_name"), is(true));
-        assertThat(joinGroup.projectedFields().contains("student_id"), is(true));
+        assertThat(joinGroup.projectedFields()).contains("_join0.student_name");
+        assertThat(joinGroup.projectedFields()).contains("student_id");
 
         // The full-key group (pom1 referencing "name")
         var fullKeyGroup = result.groups().stream()
                 .filter(g -> g.predicateObjectMaps().contains(pom1))
                 .findFirst()
                 .orElseThrow();
-        assertThat(fullKeyGroup.projectedFields().contains("name"), is(true));
+        assertThat(fullKeyGroup.projectedFields()).contains("name");
 
         // Exactly one group emits class triples
         var classTripleCount = result.groups().stream()
                 .filter(ViewDecomposer.DecompositionGroup::emitsClassTriples)
                 .count();
-        assertThat(classTripleCount, is(1L));
+        assertThat(classTripleCount).isEqualTo(1L);
     }
 
     @Test
@@ -167,15 +165,15 @@ class ViewDecomposerTest {
 
         var result = ViewDecomposer.decompose(triplesMap, view);
 
-        assertThat(result.isDecomposed(), is(true));
-        assertThat(result.groups(), hasSize(2));
+        assertThat(result.isDecomposed()).isTrue();
+        assertThat(result.groups()).hasSize(2);
 
         // pomWithJoin should be in the full-key group
         var fullKeyGroup = result.groups().stream()
                 .filter(g -> g.predicateObjectMaps().contains(pomWithJoin))
                 .findFirst()
                 .orElseThrow();
-        assertThat(fullKeyGroup.predicateObjectMaps(), is(Set.of(pomWithJoin)));
+        assertThat(fullKeyGroup.predicateObjectMaps()).isEqualTo(Set.of(pomWithJoin));
     }
 
     @Test
@@ -211,13 +209,13 @@ class ViewDecomposerTest {
 
         var result = ViewDecomposer.decompose(triplesMap, view);
 
-        assertThat(result.isDecomposed(), is(true));
+        assertThat(result.isDecomposed()).isTrue();
 
         // Exactly one group should emit class triples
         var classTripleGroups = result.groups().stream()
                 .filter(ViewDecomposer.DecompositionGroup::emitsClassTriples)
                 .toList();
-        assertThat(classTripleGroups, hasSize(1));
+        assertThat(classTripleGroups).hasSize(1);
     }
 
     @Test
@@ -255,8 +253,8 @@ class ViewDecomposerTest {
         var result = ViewDecomposer.decompose(triplesMap, view);
 
         // All POMs have same determinant → single group, not decomposed
-        assertThat(result.isDecomposed(), is(false));
-        assertThat(result.groups(), hasSize(1));
+        assertThat(result.isDecomposed()).isFalse();
+        assertThat(result.groups()).hasSize(1);
     }
 
     @Test
@@ -283,8 +281,8 @@ class ViewDecomposerTest {
 
         var result = ViewDecomposer.decompose(triplesMap, view);
 
-        assertThat(result.isDecomposed(), is(false));
-        assertThat(result.groups(), hasSize(1));
+        assertThat(result.isDecomposed()).isFalse();
+        assertThat(result.groups()).hasSize(1);
     }
 
     @Test
@@ -336,10 +334,10 @@ class ViewDecomposerTest {
 
         // Unique+NotNull on {student_id} makes it a candidate key that determines all fields,
         // so both POMs share the same determinant -> single group, not decomposed
-        assertThat(result.isDecomposed(), is(false));
-        assertThat(result.groups(), hasSize(1));
-        assertThat(result.groups().get(0).predicateObjectMaps(), is(Set.of(pom1, pom2)));
-        assertThat(result.groups().get(0).emitsClassTriples(), is(true));
+        assertThat(result.isDecomposed()).isFalse();
+        assertThat(result.groups()).hasSize(1);
+        assertThat(result.groups().get(0).predicateObjectMaps()).isEqualTo(Set.of(pom1, pom2));
+        assertThat(result.groups().get(0).emitsClassTriples()).isTrue();
     }
 
     private static Field mockField(String fieldName) {
@@ -358,7 +356,7 @@ class ViewDecomposerTest {
         var view = mock(LogicalView.class);
         lenient().when(view.getFields()).thenReturn(fields);
         @SuppressWarnings("unchecked")
-        var typedAnnotations = (Set<StructuralAnnotation>) (Set<?>) annotations;
+        var typedAnnotations = (Set<StructuralAnnotation>) annotations;
         lenient().when(view.getStructuralAnnotations()).thenReturn(typedAnnotations);
         return view;
     }

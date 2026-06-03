@@ -1,7 +1,6 @@
 package io.carml.util;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.text.Normalizer.Form;
 import java.util.function.Function;
@@ -60,40 +59,40 @@ class IriSafeMakerTest {
         String input = "StandaardGeluidsruimteDagInDb_a_M²";
         String expected = "StandaardGeluidsruimteDagInDb_a_M2";
         String actual = nfkcSafeMaker.apply(input);
-        assertThat(expected, is(actual));
+        assertThat(expected).isEqualTo(actual);
     }
 
     @Test
     void uriSafeMaker_givenUnicodeCharacters_encodesAsUtf8Bytes() {
-        assertThat(uriSafeMaker.apply("Zoë"), is("Zo%C3%AB"));
-        assertThat(uriSafeMaker.apply("Krüger"), is("Kr%C3%BCger"));
+        assertThat(uriSafeMaker.apply("Zoë")).isEqualTo("Zo%C3%AB");
+        assertThat(uriSafeMaker.apply("Krüger")).isEqualTo("Kr%C3%BCger");
     }
 
     @Test
     void uriSafeMaker_givenSpace_encodesAsPercent20() {
-        assertThat(uriSafeMaker.apply("hello there"), is("hello%20there"));
+        assertThat(uriSafeMaker.apply("hello there")).isEqualTo("hello%20there");
     }
 
     @Test
     void uriSafeMaker_givenTilde_preservesTilde() {
-        assertThat(uriSafeMaker.apply("~test"), is("~test"));
+        assertThat(uriSafeMaker.apply("~test")).isEqualTo("~test");
     }
 
     @Test
     void uriSafeMaker_givenPercentSign_doubleEncodes() {
-        assertThat(uriSafeMaker.apply("100%"), is("100%25"));
+        assertThat(uriSafeMaker.apply("100%")).isEqualTo("100%25");
     }
 
     @Test
     void uriSafeMaker_givenPlusSign_encodesPlus() {
-        assertThat(uriSafeMaker.apply("a+b"), is("a%2Bb"));
+        assertThat(uriSafeMaker.apply("a+b")).isEqualTo("a%2Bb");
     }
 
     @Test
     void uriSafeMaker_givenAsciiSafe_doesNotEncode() {
-        assertThat(uriSafeMaker.apply("test-value"), is("test-value"));
-        assertThat(uriSafeMaker.apply("test_value"), is("test_value"));
-        assertThat(uriSafeMaker.apply("test.value"), is("test.value"));
+        assertThat(uriSafeMaker.apply("test-value")).isEqualTo("test-value");
+        assertThat(uriSafeMaker.apply("test_value")).isEqualTo("test_value");
+        assertThat(uriSafeMaker.apply("test.value")).isEqualTo("test.value");
     }
 
     @Test
@@ -101,15 +100,15 @@ class IriSafeMakerTest {
         var input = "Zoë Krüger";
 
         // IRI-safe (RFC 3987): preserves Unicode, encodes space
-        assertThat(safeMaker.apply(input), is("Zoë%20Krüger"));
+        assertThat(safeMaker.apply(input)).isEqualTo("Zoë%20Krüger");
 
         // URI-safe (RFC 3986): encodes Unicode as UTF-8 bytes, encodes space
-        assertThat(uriSafeMaker.apply(input), is("Zo%C3%AB%20Kr%C3%BCger"));
+        assertThat(uriSafeMaker.apply(input)).isEqualTo("Zo%C3%AB%20Kr%C3%BCger");
     }
 
     private void test(String toMakeIriSafe, String expectedResult, boolean upperCasePercentEncoding) {
         String iriSafeValue = makeSafe(toMakeIriSafe, upperCasePercentEncoding);
-        assertThat(iriSafeValue, is(expectedResult));
+        assertThat(iriSafeValue).isEqualTo(expectedResult);
     }
 
     private String makeSafe(String input, boolean upperCasePercentEncoding) {

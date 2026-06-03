@@ -1,11 +1,7 @@
 package io.carml.functions;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
@@ -35,8 +31,8 @@ class FunctionRegistryTest {
 
         registry.register(descriptor);
 
-        assertThat(registry.getFunction(FUNC_IRI_1).isPresent(), is(true));
-        assertThat(registry.getFunction(FUNC_IRI_1).get(), is(descriptor));
+        assertThat(registry.getFunction(FUNC_IRI_1)).isPresent();
+        assertThat(registry.getFunction(FUNC_IRI_1)).containsSame(descriptor);
     }
 
     @Test
@@ -47,13 +43,13 @@ class FunctionRegistryTest {
         registry.register(first);
         registry.register(second);
 
-        assertThat(registry.getFunction(FUNC_IRI_1).get(), is(second));
-        assertThat(registry.getRegisteredFunctions(), hasSize(1));
+        assertThat(registry.getFunction(FUNC_IRI_1)).containsSame(second);
+        assertThat(registry.getRegisteredFunctions()).hasSize(1);
     }
 
     @Test
     void getFunction_returnsEmpty_forUnknownIri() {
-        assertThat(registry.getFunction(UNKNOWN_IRI).isEmpty(), is(true));
+        assertThat(registry.getFunction(UNKNOWN_IRI)).isEmpty();
     }
 
     @Test
@@ -62,14 +58,14 @@ class FunctionRegistryTest {
 
         registry.unregister(FUNC_IRI_1);
 
-        assertThat(registry.getFunction(FUNC_IRI_1).isEmpty(), is(true));
+        assertThat(registry.getFunction(FUNC_IRI_1)).isEmpty();
     }
 
     @Test
     void unregister_noOp_forUnknownIri() {
         registry.unregister(UNKNOWN_IRI);
 
-        assertThat(registry.getRegisteredFunctions(), is(empty()));
+        assertThat(registry.getRegisteredFunctions()).isEmpty();
     }
 
     @Test
@@ -77,7 +73,7 @@ class FunctionRegistryTest {
         registry.register(stubDescriptor(FUNC_IRI_1));
         registry.register(stubDescriptor(FUNC_IRI_2));
 
-        assertThat(registry.getRegisteredFunctions(), containsInAnyOrder(FUNC_IRI_1, FUNC_IRI_2));
+        assertThat(registry.getRegisteredFunctions()).containsExactlyInAnyOrder(FUNC_IRI_1, FUNC_IRI_2);
     }
 
     @Test
@@ -88,7 +84,7 @@ class FunctionRegistryTest {
 
         registry.registerAll(provider);
 
-        assertThat(registry.getRegisteredFunctions(), containsInAnyOrder(FUNC_IRI_1, FUNC_IRI_2));
+        assertThat(registry.getRegisteredFunctions()).containsExactlyInAnyOrder(FUNC_IRI_1, FUNC_IRI_2);
     }
 
     @Test

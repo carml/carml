@@ -1,9 +1,6 @@
 package io.carml.csv;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import io.carml.model.Source;
@@ -32,7 +29,7 @@ class CsvNullValueHandlerTest {
         var result = CsvNullValueHandler.resolveNullValues(source);
 
         // Then
-        assertThat(result, is(empty()));
+        assertThat(result).isEmpty();
     }
 
     @Test
@@ -44,7 +41,7 @@ class CsvNullValueHandlerTest {
         var result = CsvNullValueHandler.resolveNullValues(source);
 
         // Then
-        assertThat(result, containsInAnyOrder("N/A", "NULL"));
+        assertThat(result).containsExactlyInAnyOrder("N/A", "NULL");
     }
 
     @Test
@@ -57,7 +54,7 @@ class CsvNullValueHandlerTest {
         var result = CsvNullValueHandler.resolveNullValues(csvwTable);
 
         // Then
-        assertThat(result, containsInAnyOrder((Object) "NULL"));
+        assertThat(result).containsExactlyInAnyOrder("NULL");
     }
 
     @Test
@@ -70,7 +67,7 @@ class CsvNullValueHandlerTest {
         var result = CsvNullValueHandler.resolveNullValues(csvwTable);
 
         // Then
-        assertThat(result, containsInAnyOrder((Object) "N/A", "NULL"));
+        assertThat(result).containsExactlyInAnyOrder("N/A", "NULL");
     }
 
     @Test
@@ -83,7 +80,7 @@ class CsvNullValueHandlerTest {
         var result = CsvNullValueHandler.resolveNullValues(csvwTable);
 
         // Then
-        assertThat(result, containsInAnyOrder((Object) "N/A"));
+        assertThat(result).containsExactlyInAnyOrder("N/A");
     }
 
     @Test
@@ -96,7 +93,7 @@ class CsvNullValueHandlerTest {
         var result = CsvNullValueHandler.resolveNullValues(csvwTable);
 
         // Then
-        assertThat(result, containsInAnyOrder((Object) "N/A"));
+        assertThat(result).containsExactlyInAnyOrder("N/A");
     }
 
     @Test
@@ -109,6 +106,6 @@ class CsvNullValueHandlerTest {
         var result = CsvNullValueHandler.resolveNullValues(csvwTable);
 
         // Then
-        assertThat(result, is(empty()));
+        assertThat(result).isEmpty();
     }
 }

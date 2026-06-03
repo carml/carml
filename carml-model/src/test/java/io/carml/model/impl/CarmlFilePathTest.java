@@ -1,11 +1,7 @@
 package io.carml.model.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
 
 import io.carml.model.FilePath;
 import io.carml.model.Source;
@@ -27,9 +23,10 @@ class CarmlFilePathTest {
 
         // Then — the dual-use bridge is how RML-IO mappings with `rml:target [ a rml:FilePath ]`
         // resolve cleanly to the Target-typed property on LogicalTarget.
-        assertThat(filePath, instanceOf(Source.class));
-        assertThat(filePath, instanceOf(Target.class));
-        assertThat(filePath, instanceOf(FilePath.class));
+        assertThat(filePath)
+                .isInstanceOf(Source.class)
+                .isInstanceOf(Target.class)
+                .isInstanceOf(FilePath.class);
     }
 
     @Test
@@ -39,7 +36,7 @@ class CarmlFilePathTest {
 
         // Then — always null; callers must consult the enclosing LogicalTarget for an effective
         // serialization.
-        assertThat(filePath.getSerialization(), is(nullValue()));
+        assertThat(filePath.getSerialization()).isNull();
     }
 
     @Test
@@ -50,9 +47,8 @@ class CarmlFilePathTest {
         var filePath = CarmlFilePath.builder().path("out.nq").encoding(encoding).build();
 
         // Then — the same getter satisfies both interfaces
-        assertThat(filePath.getEncoding(), is(encoding));
-        assertThat(filePath.getEncoding(), is(encoding));
-        assertThat(((Target) filePath).getEncoding(), is(encoding));
+        assertThat(filePath.getEncoding()).isEqualTo(encoding);
+        assertThat(((Target) filePath).getEncoding()).isEqualTo(encoding);
     }
 
     @Test
@@ -63,9 +59,8 @@ class CarmlFilePathTest {
                 CarmlFilePath.builder().path("out.nq").compression(compression).build();
 
         // Then
-        assertThat(filePath.getCompression(), is(compression));
-        assertThat(filePath.getCompression(), is(compression));
-        assertThat(((Target) filePath).getCompression(), is(compression));
+        assertThat(filePath.getCompression()).isEqualTo(compression);
+        assertThat(((Target) filePath).getCompression()).isEqualTo(compression);
     }
 
     @Test
@@ -74,7 +69,7 @@ class CarmlFilePathTest {
         var filePath = CarmlFilePath.of("Friends.json");
 
         // Then
-        assertThat(filePath, is(notNullValue()));
-        assertThat(filePath.getPath(), is("Friends.json"));
+        assertThat(filePath).isNotNull();
+        assertThat(filePath.getPath()).isEqualTo("Friends.json");
     }
 }

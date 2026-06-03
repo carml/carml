@@ -1,7 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.logicalview.DefaultLogicalViewEvaluatorFactory;
@@ -70,7 +69,7 @@ class MultiTriplesMapByteDeadlockRegressionTest {
         var count =
                 Objects.requireNonNullElse(mapper.mapToNTriplesBytes().count().block(), 0L);
 
-        assertThat(count, is(expectedCount));
+        assertThat(count).isEqualTo(expectedCount);
     }
 
     /**
@@ -96,7 +95,7 @@ class MultiTriplesMapByteDeadlockRegressionTest {
         var count =
                 Objects.requireNonNullElse(mapper.mapToNTriplesBytes().count().block(), 0L);
 
-        assertThat(count, is(180_000L));
+        assertThat(count).isEqualTo(180_000L);
     }
 
     /**
@@ -119,7 +118,7 @@ class MultiTriplesMapByteDeadlockRegressionTest {
 
         var count = Objects.requireNonNullElse(mapper.map().count().block(), 0L);
 
-        assertThat(count, is(180_000L));
+        assertThat(count).isEqualTo(180_000L);
     }
 
     private static void writeCsv(Path path, int rows, int numProps) throws IOException {

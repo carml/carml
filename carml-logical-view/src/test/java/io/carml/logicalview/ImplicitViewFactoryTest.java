@@ -1,18 +1,11 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasEntry;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.carml.model.BaseObjectMap;
 import io.carml.model.ChildMap;
 import io.carml.model.ExpressionField;
 import io.carml.model.Field;
@@ -58,13 +51,13 @@ class ImplicitViewFactoryTest {
         var logicalView = wrapResult.view();
 
         // Then
-        assertThat(logicalView.getViewOn(), is(sameInstance(logicalSource)));
-        assertThat(logicalView.getFields(), hasSize(2));
+        assertThat(logicalView.getViewOn()).isSameAs(logicalSource);
+        assertThat(logicalView.getFields()).hasSize(2);
 
         var fieldNames =
                 logicalView.getFields().stream().map(Field::getFieldName).collect(Collectors.toUnmodifiableSet());
 
-        assertThat(fieldNames, is(Set.of("$.name", "$.age")));
+        assertThat(fieldNames).isEqualTo(Set.of("$.name", "$.age"));
     }
 
     @Test
@@ -77,7 +70,7 @@ class ImplicitViewFactoryTest {
         var logicalView = wrapResult.view();
 
         // Then
-        assertThat(logicalView.getFields(), is(empty()));
+        assertThat(logicalView.getFields()).isEmpty();
     }
 
     @Test
@@ -90,12 +83,12 @@ class ImplicitViewFactoryTest {
         var logicalView = wrapResult.view();
 
         // Then
-        assertThat(logicalView.getFields(), hasSize(2));
+        assertThat(logicalView.getFields()).hasSize(2);
 
         var fieldNames =
                 logicalView.getFields().stream().map(Field::getFieldName).collect(Collectors.toUnmodifiableSet());
 
-        assertThat(fieldNames, is(Set.of("name", "city")));
+        assertThat(fieldNames).isEqualTo(Set.of("name", "city"));
     }
 
     @Test
@@ -108,9 +101,9 @@ class ImplicitViewFactoryTest {
         var logicalView = wrapResult.view();
 
         // Then
-        assertThat(logicalView.getLeftJoins(), is(empty()));
-        assertThat(logicalView.getInnerJoins(), is(empty()));
-        assertThat(logicalView.getStructuralAnnotations(), is(empty()));
+        assertThat(logicalView.getLeftJoins()).isEmpty();
+        assertThat(logicalView.getInnerJoins()).isEmpty();
+        assertThat(logicalView.getStructuralAnnotations()).isEmpty();
     }
 
     @Test
@@ -124,10 +117,10 @@ class ImplicitViewFactoryTest {
 
         // Then
         for (Field field : logicalView.getFields()) {
-            assertThat(field, is(instanceOf(ExpressionField.class)));
+            assertThat(field).isInstanceOf(ExpressionField.class);
             var expressionField = (ExpressionField) field;
-            assertThat(expressionField.getReference(), is(expressionField.getFieldName()));
-            assertThat(field.getFields(), is(empty()));
+            assertThat(expressionField.getReference()).isEqualTo(expressionField.getFieldName());
+            assertThat(field.getFields()).isEmpty();
         }
     }
 
@@ -140,7 +133,7 @@ class ImplicitViewFactoryTest {
         var wrapResult = ImplicitViewFactory.wrap(triplesMap);
 
         // Then
-        assertThat(wrapResult.refObjectMapPrefixes().entrySet(), is(empty()));
+        assertThat(wrapResult.refObjectMapPrefixes().entrySet()).isEmpty();
     }
 
     @Test
@@ -195,25 +188,25 @@ class ImplicitViewFactoryTest {
         var view = wrapResult.view();
 
         // Then - left join created
-        assertThat(view.getLeftJoins(), hasSize(1));
+        assertThat(view.getLeftJoins()).hasSize(1);
 
         // Then - prefix assigned
-        assertThat(wrapResult.refObjectMapPrefixes(), hasEntry(rom, "_ref0."));
+        assertThat(wrapResult.refObjectMapPrefixes()).containsEntry(rom, "_ref0.");
 
         // Then - left join fields have prefixed field names
         var leftJoin = view.getLeftJoins().iterator().next();
         var joinFieldNames =
                 leftJoin.getFields().stream().map(Field::getFieldName).collect(Collectors.toUnmodifiableSet());
-        assertThat(joinFieldNames, is(Set.of("_ref0.parentExpr")));
+        assertThat(joinFieldNames).isEqualTo(Set.of("_ref0.parentExpr"));
 
         // Then - parent logical view has fields for parent SubjectMap + join parent expressions
         var parentViewFields = leftJoin.getParentLogicalView().getFields().stream()
                 .map(Field::getFieldName)
                 .collect(Collectors.toUnmodifiableSet());
-        assertThat(parentViewFields, is(Set.of("parentExpr", "parentKey")));
+        assertThat(parentViewFields).isEqualTo(Set.of("parentExpr", "parentKey"));
 
         // Then - join conditions are the ROM's join conditions
-        assertThat(leftJoin.getJoinConditions(), is(Set.of(join)));
+        assertThat(leftJoin.getJoinConditions()).isEqualTo(Set.of(join));
     }
 
     @Test
@@ -282,12 +275,12 @@ class ImplicitViewFactoryTest {
 
         // Then - ROM pointing to parent "A" gets _ref0., ROM pointing to "B" gets _ref1. (sorted by
         // resourceName)
-        assertThat(result1.refObjectMapPrefixes(), hasEntry(romA, "_ref0."));
-        assertThat(result1.refObjectMapPrefixes(), hasEntry(romB, "_ref1."));
+        assertThat(result1.refObjectMapPrefixes()).containsEntry(romA, "_ref0.");
+        assertThat(result1.refObjectMapPrefixes()).containsEntry(romB, "_ref1.");
 
         // Then - second call yields the same deterministic assignment
-        assertThat(result2.refObjectMapPrefixes(), hasEntry(romA, "_ref0."));
-        assertThat(result2.refObjectMapPrefixes(), hasEntry(romB, "_ref1."));
+        assertThat(result2.refObjectMapPrefixes()).containsEntry(romA, "_ref0.");
+        assertThat(result2.refObjectMapPrefixes()).containsEntry(romB, "_ref1.");
     }
 
     @Test
@@ -325,15 +318,15 @@ class ImplicitViewFactoryTest {
         var view = wrapResult.view();
 
         // Then - no left joins created for self-joining ROM
-        assertThat(view.getLeftJoins(), is(empty()));
+        assertThat(view.getLeftJoins()).isEmpty();
 
         // Then - no prefixes assigned
-        assertThat(wrapResult.refObjectMapPrefixes().entrySet(), is(empty()));
+        assertThat(wrapResult.refObjectMapPrefixes().entrySet()).isEmpty();
 
         // Then - parent SubjectMap expressions ARE added to the view fields (joinless parent
         // expressions)
         var fieldNames = view.getFields().stream().map(Field::getFieldName).collect(Collectors.toUnmodifiableSet());
-        assertThat(fieldNames.contains("parentId"), is(true));
+        assertThat(fieldNames).contains("parentId");
     }
 
     @Test
@@ -361,11 +354,11 @@ class ImplicitViewFactoryTest {
         var view = wrapResult.view();
 
         // Then - no left joins since there are no join conditions
-        assertThat(view.getLeftJoins(), is(empty()));
+        assertThat(view.getLeftJoins()).isEmpty();
 
         // Then - parent SubjectMap expressions included in the view fields
         var fieldNames = view.getFields().stream().map(Field::getFieldName).collect(Collectors.toUnmodifiableSet());
-        assertThat(fieldNames, is(Set.of("childExpr", "parentId")));
+        assertThat(fieldNames).isEqualTo(Set.of("childExpr", "parentId"));
     }
 
     @Test
@@ -376,10 +369,10 @@ class ImplicitViewFactoryTest {
 
         // The outer ObjectMap has gathers but no own expression
         var gatherObjectMap = mock(ObjectMap.class);
-        when(gatherObjectMap.getGathers()).thenReturn(List.<BaseObjectMap>of(gatheredObjectMap));
+        when(gatherObjectMap.getGathers()).thenReturn(List.of(gatheredObjectMap));
 
         var pom = mock(PredicateObjectMap.class);
-        when(pom.getObjectMaps()).thenReturn(Set.of((BaseObjectMap) gatherObjectMap));
+        when(pom.getObjectMaps()).thenReturn(Set.of(gatherObjectMap));
         when(triplesMap.getPredicateObjectMaps()).thenReturn(Set.of(pom));
 
         // getReferenceExpressionSet includes gather expressions ($.values.*) and own ($.id)
@@ -391,6 +384,6 @@ class ImplicitViewFactoryTest {
 
         // Then - $.values.* is excluded (gather expression), $.id is included
         var fieldNames = view.getFields().stream().map(Field::getFieldName).collect(Collectors.toUnmodifiableSet());
-        assertThat(fieldNames, is(Set.of("$.id")));
+        assertThat(fieldNames).isEqualTo(Set.of("$.id"));
     }
 }

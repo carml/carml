@@ -1,9 +1,8 @@
 package io.carml.model.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
 import static org.eclipse.rdf4j.model.util.Values.literal;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
 
 import io.carml.model.TermType;
 import io.carml.model.impl.template.TemplateParser;
@@ -20,7 +19,7 @@ class CarmlObjectMapTest {
         var adaptedObjectMap = objectMap.applyExpressionAdapter(ref -> "bar");
 
         // Then
-        assertThat(adaptedObjectMap, is(objectMap));
+        assertThat(adaptedObjectMap).isEqualTo(objectMap);
     }
 
     @Test
@@ -34,7 +33,7 @@ class CarmlObjectMapTest {
         // Then
         var expected = CarmlObjectMap.builder().reference("bar").build();
 
-        assertThat(adaptedObjectMap, is(expected));
+        assertThat(adaptedObjectMap).isEqualTo(expected);
     }
 
     @Test
@@ -52,7 +51,7 @@ class CarmlObjectMapTest {
                 .template(TemplateParser.getInstance().parse("{foo-baz}-{bar-baz}"))
                 .build();
 
-        assertThat(adaptedObjectMap, is(expected));
+        assertThat(adaptedObjectMap).isEqualTo(expected);
     }
 
     @Test
@@ -61,7 +60,7 @@ class CarmlObjectMapTest {
                 .functionExecution(CarmlFunctionExecution.builder().build())
                 .build();
 
-        assertThat(objectMap.getTermType(), is(TermType.LITERAL));
+        assertThat(objectMap.getTermType()).isEqualTo(TermType.LITERAL);
     }
 
     @Test
@@ -70,7 +69,7 @@ class CarmlObjectMapTest {
                 .functionValue(CarmlTriplesMap.builder().build())
                 .build();
 
-        assertThat(objectMap.getTermType(), is(TermType.IRI));
+        assertThat(objectMap.getTermType()).isEqualTo(TermType.IRI);
     }
 
     @Test
@@ -79,14 +78,14 @@ class CarmlObjectMapTest {
                 .template(TemplateParser.getInstance().parse("http://example.org/{foo}"))
                 .build();
 
-        assertThat(objectMap.getTermType(), is(TermType.IRI));
+        assertThat(objectMap.getTermType()).isEqualTo(TermType.IRI);
     }
 
     @Test
     void getTermType_returnsLiteral_givenReference() {
         var objectMap = CarmlObjectMap.builder().reference("foo").build();
 
-        assertThat(objectMap.getTermType(), is(TermType.LITERAL));
+        assertThat(objectMap.getTermType()).isEqualTo(TermType.LITERAL);
     }
 
     @Test
@@ -96,7 +95,7 @@ class CarmlObjectMapTest {
                 .termType(TermType.IRI)
                 .build();
 
-        assertThat(objectMap.getTermType(), is(TermType.IRI));
+        assertThat(objectMap.getTermType()).isEqualTo(TermType.IRI);
     }
 
     @Test
@@ -106,7 +105,7 @@ class CarmlObjectMapTest {
                 .languageMap(CarmlLanguageMap.builder().constant(literal("en")).build())
                 .build();
 
-        assertThat(objectMap.getTermType(), is(TermType.LITERAL));
+        assertThat(objectMap.getTermType()).isEqualTo(TermType.LITERAL);
     }
 
     @Test
@@ -137,6 +136,6 @@ class CarmlObjectMapTest {
                         .build())
                 .build();
 
-        assertThat(adaptedObjectMap.getFunctionValue(), is(expected));
+        assertThat(adaptedObjectMap.getFunctionValue()).isEqualTo(expected);
     }
 }

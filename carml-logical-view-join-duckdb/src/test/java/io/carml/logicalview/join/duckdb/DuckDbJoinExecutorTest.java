@@ -1,12 +1,6 @@
 package io.carml.logicalview.join.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
@@ -74,9 +68,9 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(100));
-            assertThat(executor.getDbFile(), is((Path) null));
-            assertThat(executor.getWorkingDir(), is((Path) null));
+            assertThat(rows).hasSize(100);
+            assertThat(executor.getDbFile()).isNull();
+            assertThat(executor.getWorkingDir()).isNull();
         }
     }
 
@@ -92,15 +86,15 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(100));
+            assertThat(rows).hasSize(100);
             // Spill triggered → temp DB file is created during matching.
-            assertThat(executor.getWorkingDir(), is(notNullValue()));
-            assertThat(Files.exists(executor.getWorkingDir()), is(true));
+            assertThat(executor.getWorkingDir()).isNotNull();
+            assertThat(Files.exists(executor.getWorkingDir())).isTrue();
             // Each child sees exactly one matching parent.
             for (var row : rows) {
-                assertThat(row.matchedParents(), hasSize(1));
+                assertThat(row.matchedParents()).hasSize(1);
                 var pid = (String) row.matchedParents().get(0).getValue("pid").orElseThrow();
-                assertThat(pid, is(row.child().values().get("cid")));
+                assertThat(pid).isEqualTo(row.child().values().get("cid"));
             }
         }
     }
@@ -118,9 +112,9 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(50));
+            assertThat(rows).hasSize(50);
             for (var row : rows) {
-                assertThat(row.matchedParents(), is(empty()));
+                assertThat(row.matchedParents()).isEmpty();
             }
         }
     }
@@ -138,7 +132,7 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(50));
+            assertThat(rows).hasSize(50);
         }
     }
 
@@ -154,7 +148,7 @@ class DuckDbJoinExecutorTest {
             var rows = executor.matches(parents, children, conditions, Set.of("p1", "p2", "#"), false)
                     .collectList()
                     .block();
-            assertThat(rows, hasSize(100));
+            assertThat(rows).hasSize(100);
             // Now check non-matching c1 yields nothing.
             try (var executor2 = new DuckDbJoinExecutor(
                     10, true, spillDir, new DefaultExpressionMapEvaluator(FunctionRegistry.create()))) {
@@ -168,7 +162,7 @@ class DuckDbJoinExecutorTest {
                                 false)
                         .collectList()
                         .block();
-                assertThat(rows2, is(empty()));
+                assertThat(rows2).isEmpty();
             }
         }
     }
@@ -186,11 +180,12 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(1));
-            assertThat(rows.get(0).matchedParents(), hasSize(50));
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).matchedParents()).hasSize(50);
             // Order preserved by row_id.
             for (int i = 0; i < 50; i++) {
-                assertThat(rows.get(0).matchedParents().get(i).getValue("name").orElseThrow(), is("p" + i));
+                assertThat(rows.get(0).matchedParents().get(i).getValue("name").orElseThrow())
+                        .isEqualTo("p" + i);
             }
         }
     }
@@ -208,9 +203,9 @@ class DuckDbJoinExecutorTest {
             var rows = executor.matches(parents, children, conditions, Set.of("pid", "#"), false)
                     .collectList()
                     .block();
-            assertThat(rows, hasSize(2));
-            assertThat(rows.get(0).matchedParents(), hasSize(1));
-            assertThat(rows.get(1).matchedParents(), hasSize(1));
+            assertThat(rows).hasSize(2);
+            assertThat(rows.get(0).matchedParents()).hasSize(1);
+            assertThat(rows.get(1).matchedParents()).hasSize(1);
         }
     }
 
@@ -227,11 +222,11 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
             workingDirObserved = executor.getWorkingDir();
-            assertThat(workingDirObserved, is(notNullValue()));
-            assertThat(Files.exists(workingDirObserved), is(true));
+            assertThat(workingDirObserved).isNotNull();
+            assertThat(Files.exists(workingDirObserved)).isTrue();
         }
         // After the try-with-resources exits, close() has been invoked; spill dir must be gone.
-        assertThat(Files.exists(workingDirObserved), is(false));
+        assertThat(Files.exists(workingDirObserved)).isFalse();
     }
 
     @Test
@@ -251,11 +246,11 @@ class DuckDbJoinExecutorTest {
                     .take(5)
                     .collectList()
                     .block(java.time.Duration.ofSeconds(30));
-            assertThat(rows, hasSize(5));
+            assertThat(rows).hasSize(5);
             // close() runs on try-with-resources exit; if the producer thread were still parked,
             // it would not be a deadlock here (close runs on the main thread) but the spill dir
             // cleanup would race the parked thread. The clean-cleanup assertion is below.
-            assertThat(executor.getWorkingDir(), is(notNullValue()));
+            assertThat(executor.getWorkingDir()).isNotNull();
         }
     }
 
@@ -282,7 +277,7 @@ class DuckDbJoinExecutorTest {
                     .<MatchedRow>handle(
                             (row, sink) -> sink.error(new IllegalStateException("simulated downstream failure")));
             var error = assertThrows(IllegalStateException.class, () -> resultFlux.blockLast(timeout));
-            assertThat(error.getMessage(), is("simulated downstream failure"));
+            assertThat(error.getMessage()).isEqualTo("simulated downstream failure");
         }
     }
 
@@ -310,7 +305,7 @@ class DuckDbJoinExecutorTest {
                             false)
                     .collectList();
             var error = assertThrows(IllegalStateException.class, () -> secondCallMono.block(timeout));
-            assertThat(error.getMessage().contains("at most once per instance"), is(true));
+            assertThat(error.getMessage()).contains("at most once per instance");
         }
     }
 
@@ -369,21 +364,20 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(1));
+            assertThat(rows).hasSize(1);
             var matched = rows.get(0).matchedParents().get(0);
-            assertThat(matched.getValue("name").orElseThrow().toString(), is("alpha"));
-            assertThat(matched.getValue("count").orElseThrow().toString(), is("42"));
-            assertThat(matched.getValue("ratio").orElseThrow().toString(), is("3.14"));
-            assertThat(matched.getValue("active").orElseThrow().toString(), is("true"));
-            assertThat(matched.getValue("note").isPresent(), is(false));
-            assertThat(matched.getIndex(), is(7));
-            assertThat(matched.getNaturalDatatype("count").orElseThrow(), is(XSD.INTEGER));
-            assertThat(matched.getNaturalDatatype("active").orElseThrow(), is(XSD.BOOLEAN));
-            assertThat(
-                    matched.getFieldReferenceFormulation("name")
+            assertThat(matched.getValue("name").orElseThrow()).hasToString("alpha");
+            assertThat(matched.getValue("count").orElseThrow()).hasToString("42");
+            assertThat(matched.getValue("ratio").orElseThrow()).hasToString("3.14");
+            assertThat(matched.getValue("active").orElseThrow()).hasToString("true");
+            assertThat(matched.getValue("note")).isNotPresent();
+            assertThat(matched.getIndex()).isEqualTo(7);
+            assertThat(matched.getNaturalDatatype("count").orElseThrow()).isEqualTo(XSD.INTEGER);
+            assertThat(matched.getNaturalDatatype("active").orElseThrow()).isEqualTo(XSD.BOOLEAN);
+            assertThat(matched.getFieldReferenceFormulation("name")
                             .map(rf -> rf.getAsResource().stringValue())
-                            .orElseThrow(),
-                    is("http://w3id.org/rml/CSV"));
+                            .orElseThrow())
+                    .isEqualTo("http://w3id.org/rml/CSV");
         }
     }
 
@@ -405,8 +399,7 @@ class DuckDbJoinExecutorTest {
         var spillResults = collectOrdered(spillDir, parentList, childList, conditions, true);
         var memResults = collectOrdered(spillDir, parentList, childList, conditions, false);
 
-        assertThat(spillResults, hasSize(n));
-        assertThat(spillResults, is(memResults));
+        assertThat(spillResults).hasSize(n).isEqualTo(memResults);
     }
 
     private static List<List<String>> collectOrdered(
@@ -466,9 +459,11 @@ class DuckDbJoinExecutorTest {
             var rows = executor.matches(parents, children, conditions, Set.of("pid", "#"), false)
                     .collectList()
                     .block();
-            assertThat(rows, hasSize(100));
-            assertThat("no working dir for in-memory mode", executor.getWorkingDir(), is((Path) null));
-            assertThat("no db file for in-memory mode", executor.getDbFile(), is((Path) null));
+            assertThat(rows).hasSize(100);
+            assertThat(executor.getWorkingDir())
+                    .as("no working dir for in-memory mode")
+                    .isNull();
+            assertThat(executor.getDbFile()).as("no db file for in-memory mode").isNull();
         }
     }
 
@@ -490,7 +485,7 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(3));
+            assertThat(rows).hasSize(3);
             for (var row : rows) {
                 var cid = (String) row.child().values().get("cid");
                 int mod = Integer.parseInt(cid);
@@ -502,8 +497,8 @@ class DuckDbJoinExecutorTest {
                         .filter(i -> i % 3 == mod)
                         .mapToObj(i -> "p" + i)
                         .toList();
-                assertThat(tags, contains(expectedTags.toArray()));
-                assertThat(tags, containsInAnyOrder(expectedTags.toArray()));
+                assertThat(tags).containsExactlyElementsOf(expectedTags);
+                assertThat(tags).containsExactlyInAnyOrderElementsOf(expectedTags);
             }
         }
     }
@@ -533,16 +528,16 @@ class DuckDbJoinExecutorTest {
                     .collectList()
                     .block();
 
-            assertThat(rows, hasSize(50));
+            assertThat(rows).hasSize(50);
             // Spill triggered → custom evaluator is exercised on both parent append path and
             // child stream path within the DuckDB-backed execution.
-            assertThat(executor.getWorkingDir(), is(notNullValue()));
+            assertThat(executor.getWorkingDir()).isNotNull();
             for (var row : rows) {
                 var cid = (String) row.child().values().get("cid");
                 var matchedTag =
                         (String) row.matchedParents().get(0).getValue("tag").orElseThrow();
                 // cid="K0", matched parent has tag="p0"; i.e. the numeric suffix aligns.
-                assertThat(matchedTag.substring(1), is(cid.substring(1)));
+                assertThat(matchedTag.substring(1)).isEqualTo(cid.substring(1));
             }
         }
     }

@@ -1,8 +1,7 @@
 package io.carml.rmltestcases;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.google.common.collect.ImmutableList;
@@ -107,7 +106,7 @@ public class TestRmlTestCases {
             Model expected = Models.parse(expectedOutputStream, RDFFormat.NQUADS).stream()
                     .collect(ModelCollector.toTreeModel());
 
-            assertThat(result, is(expected));
+            assertThat(result).isEqualTo(expected);
         }
     }
 

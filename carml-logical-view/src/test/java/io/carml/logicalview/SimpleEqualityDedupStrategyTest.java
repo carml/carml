@@ -1,8 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 import java.util.Optional;
@@ -28,8 +26,8 @@ class SimpleEqualityDedupStrategyTest {
 
         var result = strategy.deduplicate(source, Set.of("name")).collectList().block();
 
-        assertThat(result, hasSize(1));
-        assertThat(result.get(0).getValue("name"), is(Optional.of("alice")));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
     }
 
     @Test
@@ -38,7 +36,7 @@ class SimpleEqualityDedupStrategyTest {
 
         var result = strategy.deduplicate(source, Set.of("name")).collectList().block();
 
-        assertThat(result, hasSize(2));
+        assertThat(result).hasSize(2);
     }
 
     @Test
@@ -49,6 +47,6 @@ class SimpleEqualityDedupStrategyTest {
         var result =
                 strategy.deduplicate(source, Set.of("a", "b")).collectList().block();
 
-        assertThat(result, hasSize(2));
+        assertThat(result).hasSize(2);
     }
 }

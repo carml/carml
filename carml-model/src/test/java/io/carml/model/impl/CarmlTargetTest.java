@@ -1,10 +1,7 @@
 package io.carml.model.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.nullValue;
-import static org.hamcrest.core.Is.is;
 
 import io.carml.vocab.Rdf;
 import org.eclipse.rdf4j.model.Model;
@@ -25,7 +22,7 @@ class CarmlTargetTest {
         var result = target.getSerialization();
 
         // Then
-        assertThat(result, is(serialization));
+        assertThat(result).isEqualTo(serialization);
     }
 
     @Test
@@ -37,7 +34,7 @@ class CarmlTargetTest {
         var result = target.getSerialization();
 
         // Then
-        assertThat(result, is(nullValue()));
+        assertThat(result).isNull();
     }
 
     @Test
@@ -50,7 +47,7 @@ class CarmlTargetTest {
         var result = target.getEncoding();
 
         // Then
-        assertThat(result, is(encoding));
+        assertThat(result).isEqualTo(encoding);
     }
 
     @Test
@@ -62,7 +59,7 @@ class CarmlTargetTest {
         var result = target.getEncoding();
 
         // Then
-        assertThat(result, is(nullValue()));
+        assertThat(result).isNull();
     }
 
     @Test
@@ -75,7 +72,7 @@ class CarmlTargetTest {
         var result = target.getCompression();
 
         // Then
-        assertThat(result, is(compression));
+        assertThat(result).isEqualTo(compression);
     }
 
     @Test
@@ -87,7 +84,7 @@ class CarmlTargetTest {
         var result = target.getCompression();
 
         // Then
-        assertThat(result, is(nullValue()));
+        assertThat(result).isNull();
     }
 
     @Test
@@ -111,10 +108,11 @@ class CarmlTargetTest {
         // Then
         var subject = iri("http://example.com/Target1");
 
-        assertThat(model, hasItem(Statements.statement(subject, RDF.TYPE, Rdf.Rml.Target, null)));
-        assertThat(model, hasItem(Statements.statement(subject, Rdf.Rml.serialization, serialization, null)));
-        assertThat(model, hasItem(Statements.statement(subject, Rdf.Rml.encoding, encoding, null)));
-        assertThat(model, hasItem(Statements.statement(subject, Rdf.Rml.compression, compression, null)));
+        assertThat(model)
+                .contains(Statements.statement(subject, RDF.TYPE, Rdf.Rml.Target, null))
+                .contains(Statements.statement(subject, Rdf.Rml.serialization, serialization, null))
+                .contains(Statements.statement(subject, Rdf.Rml.encoding, encoding, null))
+                .contains(Statements.statement(subject, Rdf.Rml.compression, compression, null));
     }
 
     @Test
@@ -130,9 +128,9 @@ class CarmlTargetTest {
         // Then
         var subject = iri("http://example.com/Target2");
 
-        assertThat(model, hasItem(Statements.statement(subject, RDF.TYPE, Rdf.Rml.Target, null)));
-        assertThat(model.filter(null, Rdf.Rml.serialization, null).isEmpty(), is(true));
-        assertThat(model.filter(null, Rdf.Rml.encoding, null).isEmpty(), is(true));
-        assertThat(model.filter(null, Rdf.Rml.compression, null).isEmpty(), is(true));
+        assertThat(model).contains(Statements.statement(subject, RDF.TYPE, Rdf.Rml.Target, null));
+        assertThat(model.filter(null, Rdf.Rml.serialization, null)).isEmpty();
+        assertThat(model.filter(null, Rdf.Rml.encoding, null)).isEmpty();
+        assertThat(model.filter(null, Rdf.Rml.compression, null)).isEmpty();
     }
 }

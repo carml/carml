@@ -1,9 +1,6 @@
 package io.carml.output;
 
-import static org.eclipse.rdf4j.model.util.Models.isomorphic;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-
+import io.carml.testing.assertion.ModelAssert;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -105,10 +102,9 @@ class FastNTriplesW3cConformanceTest {
         var roundTripModel = parseNTriples(new ByteArrayInputStream(output.toByteArray()));
 
         // Assert isomorphic (handles blank node label differences)
-        assertThat(
-                "Round-trip of %s should produce isomorphic model".formatted(testName),
-                isomorphic(roundTripModel, referenceModel),
-                is(true));
+        ModelAssert.assertThat(roundTripModel)
+                .as("Round-trip of %s should produce isomorphic model".formatted(testName))
+                .isIsomorphicWith(referenceModel);
     }
 
     private InputStream getTestResource(String fileName) {

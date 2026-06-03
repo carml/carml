@@ -1,7 +1,6 @@
 package io.carml.logicalsourceresolver.sourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.vocab.Rdf.Rml;
@@ -37,7 +36,7 @@ class CompressionsTest {
         var decompressed = Compressions.decompress(compressedInput, compression);
 
         // Then
-        assertThat(IOUtils.toString(decompressed, StandardCharsets.UTF_8), startsWith("foo,bar,baz"));
+        assertThat(IOUtils.toString(decompressed, StandardCharsets.UTF_8)).startsWith("foo,bar,baz");
     }
 
     private static Stream<Arguments> invalidDecompression() {
@@ -59,6 +58,6 @@ class CompressionsTest {
                 SourceResolverException.class, () -> Compressions.decompress(compressedInput, compression));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("Could not open"));
+        assertThat(exception.getMessage()).startsWith("Could not open");
     }
 }

@@ -1,7 +1,6 @@
 package io.carml.engine.rdf;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.ByteBuffer;
 import java.time.LocalDate;
@@ -69,6 +68,6 @@ class CanonicalRdfLexicalFormTest {
         String result = lexicalForm.apply(value, datatype);
 
         // Then
-        assertThat(result, is(expected));
+        assertThat(result).isEqualTo(expected);
     }
 }

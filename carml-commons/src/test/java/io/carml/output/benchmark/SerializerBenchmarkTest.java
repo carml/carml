@@ -1,7 +1,6 @@
 package io.carml.output.benchmark;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.greaterThan;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.output.FastNQuadsSerializer;
 import io.carml.output.FastNTriplesSerializer;
@@ -145,10 +144,9 @@ class SerializerBenchmarkTest {
             LOG.info("{}", formatSpeedupRow("N-Triples", count, "Direct vs Jena", fastDirectResult, jenaResult));
             LOG.info("{}", formatSeparator());
 
-            assertThat(
-                    "Fast serializer should serialize %d statements".formatted(count),
-                    fastFluxResult.statementCount(),
-                    greaterThan(0L));
+            assertThat(fastFluxResult.statementCount())
+                    .as("Fast serializer should serialize %d statements".formatted(count))
+                    .isGreaterThan(0L);
         }
     }
 
@@ -185,10 +183,9 @@ class SerializerBenchmarkTest {
             LOG.info("{}", formatSpeedupRow("N-Quads", count, "Direct vs Jena", fastDirectResult, jenaResult));
             LOG.info("{}", formatSeparator());
 
-            assertThat(
-                    "Fast serializer should serialize %d statements".formatted(count),
-                    fastFluxResult.statementCount(),
-                    greaterThan(0L));
+            assertThat(fastFluxResult.statementCount())
+                    .as("Fast serializer should serialize %d statements".formatted(count))
+                    .isGreaterThan(0L);
         }
     }
 

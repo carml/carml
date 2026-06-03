@@ -1,11 +1,7 @@
 package io.carml.model.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
 
 import io.carml.vocab.Rdf;
 import org.eclipse.rdf4j.model.Model;
@@ -31,9 +27,9 @@ class CarmlLogicalTargetTest {
 
         // Then — all three new getters default to null, letting the CLI routing layer decide
         // which level (LogicalTarget vs Target) supplies the effective value.
-        assertThat(logicalTarget.getSerialization(), is(nullValue()));
-        assertThat(logicalTarget.getEncoding(), is(nullValue()));
-        assertThat(logicalTarget.getCompression(), is(nullValue()));
+        assertThat(logicalTarget.getSerialization()).isNull();
+        assertThat(logicalTarget.getEncoding()).isNull();
+        assertThat(logicalTarget.getCompression()).isNull();
     }
 
     @Test
@@ -44,7 +40,7 @@ class CarmlLogicalTargetTest {
                 CarmlLogicalTarget.builder().serialization(serialization).build();
 
         // When / Then
-        assertThat(logicalTarget.getSerialization(), is(serialization));
+        assertThat(logicalTarget.getSerialization()).isEqualTo(serialization);
     }
 
     @Test
@@ -54,7 +50,7 @@ class CarmlLogicalTargetTest {
         var logicalTarget = CarmlLogicalTarget.builder().encoding(encoding).build();
 
         // When / Then
-        assertThat(logicalTarget.getEncoding(), is(encoding));
+        assertThat(logicalTarget.getEncoding()).isEqualTo(encoding);
     }
 
     @Test
@@ -65,7 +61,7 @@ class CarmlLogicalTargetTest {
                 CarmlLogicalTarget.builder().compression(compression).build();
 
         // When / Then
-        assertThat(logicalTarget.getCompression(), is(compression));
+        assertThat(logicalTarget.getCompression()).isEqualTo(compression);
     }
 
     @Test
@@ -89,10 +85,11 @@ class CarmlLogicalTargetTest {
 
         // Then
         var subject = iri("http://example.com/LogicalTarget1");
-        assertThat(model, hasItem(Statements.statement(subject, RDF.TYPE, Rdf.Rml.LogicalTarget, null)));
-        assertThat(model, hasItem(Statements.statement(subject, Rdf.Rml.serialization, serialization, null)));
-        assertThat(model, hasItem(Statements.statement(subject, Rdf.Rml.encoding, encoding, null)));
-        assertThat(model, hasItem(Statements.statement(subject, Rdf.Rml.compression, compression, null)));
+        assertThat(model)
+                .contains(Statements.statement(subject, RDF.TYPE, Rdf.Rml.LogicalTarget, null))
+                .contains(Statements.statement(subject, Rdf.Rml.serialization, serialization, null))
+                .contains(Statements.statement(subject, Rdf.Rml.encoding, encoding, null))
+                .contains(Statements.statement(subject, Rdf.Rml.compression, compression, null));
     }
 
     @Test
@@ -114,13 +111,14 @@ class CarmlLogicalTargetTest {
 
         // Then
         var subject = iri("http://example.com/LT3");
-        assertThat(model, hasItem(Statements.statement(subject, RDF.TYPE, Rdf.Rml.LogicalTarget, null)));
-        assertThat(model, hasItem(Statements.statement(subject, Rdf.Rml.serialization, serialization, null)));
+        assertThat(model)
+                .contains(Statements.statement(subject, RDF.TYPE, Rdf.Rml.LogicalTarget, null))
+                .contains(Statements.statement(subject, Rdf.Rml.serialization, serialization, null));
         // Exactly one serialization triple on the subject — the one we just set.
-        assertThat(model.filter(null, Rdf.Rml.serialization, null).size(), is(1));
+        assertThat(model.filter(null, Rdf.Rml.serialization, null)).hasSize(1);
         // Encoding and compression MUST NOT appear anywhere in the serialized model.
-        assertThat(model.filter(null, Rdf.Rml.encoding, null).isEmpty(), is(true));
-        assertThat(model.filter(null, Rdf.Rml.compression, null).isEmpty(), is(true));
+        assertThat(model.filter(null, Rdf.Rml.encoding, null)).isEmpty();
+        assertThat(model.filter(null, Rdf.Rml.compression, null)).isEmpty();
     }
 
     @Test
@@ -138,10 +136,10 @@ class CarmlLogicalTargetTest {
 
         // Then
         var subject = iri("http://example.com/LT2");
-        assertThat(model, hasItem(Statements.statement(subject, RDF.TYPE, Rdf.Rml.LogicalTarget, null)));
-        assertThat(model.filter(null, Rdf.Rml.serialization, null).isEmpty(), is(true));
-        assertThat(model.filter(null, Rdf.Rml.encoding, null).isEmpty(), is(true));
-        assertThat(model.filter(null, Rdf.Rml.compression, null).isEmpty(), is(true));
+        assertThat(model).contains(Statements.statement(subject, RDF.TYPE, Rdf.Rml.LogicalTarget, null));
+        assertThat(model.filter(null, Rdf.Rml.serialization, null)).isEmpty();
+        assertThat(model.filter(null, Rdf.Rml.encoding, null)).isEmpty();
+        assertThat(model.filter(null, Rdf.Rml.compression, null)).isEmpty();
     }
 
     @Test
@@ -152,6 +150,6 @@ class CarmlLogicalTargetTest {
 
         // Then — referenced resources include the nested target so RDF serialization walks into
         // it. Pinned here to guard against regressions as the model grows new fields.
-        assertThat(logicalTarget.getReferencedResources(), contains(target));
+        assertThat(logicalTarget.getReferencedResources()).containsExactly(target);
     }
 }

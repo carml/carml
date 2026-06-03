@@ -1,9 +1,6 @@
 package io.carml.engine;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -52,9 +49,10 @@ class LoggingObserverTest {
     void create_returnsNonNullInstance() {
         var observer = LoggingObserver.create();
 
-        assertThat(observer, is(notNullValue()));
-        assertThat(observer, is(instanceOf(LoggingObserver.class)));
-        assertThat(observer, is(instanceOf(MappingExecutionObserver.class)));
+        assertThat(observer)
+                .isNotNull()
+                .isInstanceOf(LoggingObserver.class)
+                .isInstanceOf(MappingExecutionObserver.class);
     }
 
     @Nested
@@ -168,27 +166,27 @@ class LoggingObserverTest {
 
         @Test
         void formatNumber_zero() {
-            assertThat(LoggingObserver.formatNumber(0), is("0"));
+            assertThat(LoggingObserver.formatNumber(0)).isEqualTo("0");
         }
 
         @Test
         void formatNumber_small() {
-            assertThat(LoggingObserver.formatNumber(42), is("42"));
+            assertThat(LoggingObserver.formatNumber(42)).isEqualTo("42");
         }
 
         @Test
         void formatNumber_thousands() {
-            assertThat(LoggingObserver.formatNumber(1250), is("1,250"));
+            assertThat(LoggingObserver.formatNumber(1250)).isEqualTo("1,250");
         }
 
         @Test
         void formatNumber_millions() {
-            assertThat(LoggingObserver.formatNumber(1_000_000), is("1,000,000"));
+            assertThat(LoggingObserver.formatNumber(1_000_000)).isEqualTo("1,000,000");
         }
 
         @Test
         void formatNumber_negative() {
-            assertThat(LoggingObserver.formatNumber(-500), is("-500"));
+            assertThat(LoggingObserver.formatNumber(-500)).isEqualTo("-500");
         }
     }
 
@@ -211,32 +209,33 @@ class LoggingObserverTest {
             "1250,  1.3s",
         })
         void formatDuration_subMinute(long millis, String expected) {
-            assertThat(LoggingObserver.formatDuration(Duration.ofMillis(millis)), is(expected));
+            assertThat(LoggingObserver.formatDuration(Duration.ofMillis(millis)))
+                    .isEqualTo(expected);
         }
 
         @Test
         void formatDuration_roundsUpToMinute() {
-            assertThat(LoggingObserver.formatDuration(Duration.ofMillis(59999)), is("1m"));
+            assertThat(LoggingObserver.formatDuration(Duration.ofMillis(59999))).isEqualTo("1m");
         }
 
         @Test
         void formatDuration_exactMinute() {
-            assertThat(LoggingObserver.formatDuration(Duration.ofMinutes(1)), is("1m"));
+            assertThat(LoggingObserver.formatDuration(Duration.ofMinutes(1))).isEqualTo("1m");
         }
 
         @Test
         void formatDuration_minutesAndSeconds() {
-            assertThat(LoggingObserver.formatDuration(Duration.ofSeconds(150)), is("2m 30s"));
+            assertThat(LoggingObserver.formatDuration(Duration.ofSeconds(150))).isEqualTo("2m 30s");
         }
 
         @Test
         void formatDuration_multipleMinutes() {
-            assertThat(LoggingObserver.formatDuration(Duration.ofMinutes(5)), is("5m"));
+            assertThat(LoggingObserver.formatDuration(Duration.ofMinutes(5))).isEqualTo("5m");
         }
 
         @Test
         void formatDuration_largerDuration() {
-            assertThat(LoggingObserver.formatDuration(Duration.ofSeconds(3661)), is("61m 1s"));
+            assertThat(LoggingObserver.formatDuration(Duration.ofSeconds(3661))).isEqualTo("61m 1s");
         }
     }
 }

@@ -1,9 +1,6 @@
 package io.carml.engine.rdf;
 
-import static org.hamcrest.CoreMatchers.is;
-import static org.hamcrest.CoreMatchers.not;
-import static org.hamcrest.CoreMatchers.sameInstance;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.eclipse.rdf4j.model.IRI;
@@ -18,7 +15,7 @@ class InterningValueFactoryTest {
         IRI first = factory.createIRI("http://example.org/foo");
         IRI second = factory.createIRI("http://example.org/foo");
 
-        assertThat(first, is(sameInstance(second)));
+        assertThat(first).isSameAs(second);
     }
 
     @Test
@@ -27,9 +24,9 @@ class InterningValueFactoryTest {
         IRI first = factory.createIRI("http://example.org/foo");
         IRI second = factory.createIRI("http://example.org/bar");
 
-        assertThat(first, is(not(sameInstance(second))));
-        assertThat(first.stringValue(), is("http://example.org/foo"));
-        assertThat(second.stringValue(), is("http://example.org/bar"));
+        assertThat(first).isNotSameAs(second);
+        assertThat(first.stringValue()).isEqualTo("http://example.org/foo");
+        assertThat(second.stringValue()).isEqualTo("http://example.org/bar");
     }
 
     @Test
@@ -38,7 +35,7 @@ class InterningValueFactoryTest {
         IRI first = factory.createIRI("http://example.org/", "foo");
         IRI second = factory.createIRI("http://example.org/foo");
 
-        assertThat(first, is(sameInstance(second)));
+        assertThat(first).isSameAs(second);
     }
 
     @Test
@@ -48,7 +45,7 @@ class InterningValueFactoryTest {
         factory.createIRI("http://example.org/b");
         factory.createIRI("http://example.org/a"); // duplicate
 
-        assertThat(factory.cacheSize(), is(2));
+        assertThat(factory.cacheSize()).isEqualTo(2);
     }
 
     @Test
@@ -62,9 +59,9 @@ class InterningValueFactoryTest {
         IRI thirdAgain = factory.createIRI("http://example.org/c");
 
         // Third IRI is not cached, so each call produces a new instance
-        assertThat(third, is(not(sameInstance(thirdAgain))));
-        assertThat(third.stringValue(), is("http://example.org/c"));
-        assertThat(factory.cacheSize(), is(2));
+        assertThat(third).isNotSameAs(thirdAgain);
+        assertThat(third.stringValue()).isEqualTo("http://example.org/c");
+        assertThat(factory.cacheSize()).isEqualTo(2);
     }
 
     @Test
@@ -75,7 +72,7 @@ class InterningValueFactoryTest {
 
         // Cache is full, but "a" is already cached
         IRI firstAgain = factory.createIRI("http://example.org/a");
-        assertThat(first, is(sameInstance(firstAgain)));
+        assertThat(first).isSameAs(firstAgain);
     }
 
     @Test
@@ -85,7 +82,7 @@ class InterningValueFactoryTest {
         var bnode2 = factory.createBNode("id1");
 
         // BNodes must not be cached — each call should return a new object
-        assertThat(bnode1, is(not(sameInstance(bnode2))));
+        assertThat(bnode1).isNotSameAs(bnode2);
     }
 
     @Test
@@ -94,7 +91,7 @@ class InterningValueFactoryTest {
         var bnode1 = factory.createBNode();
         var bnode2 = factory.createBNode();
 
-        assertThat(bnode1.getID(), is(not(bnode2.getID())));
+        assertThat(bnode1.getID()).isNotEqualTo(bnode2.getID());
     }
 
     @Test
@@ -104,7 +101,7 @@ class InterningValueFactoryTest {
         var lit2 = factory.createLiteral("hello");
 
         // Literals must not be cached
-        assertThat(lit1, is(not(sameInstance(lit2))));
+        assertThat(lit1).isNotSameAs(lit2);
     }
 
     @Test
@@ -114,7 +111,7 @@ class InterningValueFactoryTest {
         for (int i = 0; i < 100; i++) {
             factory.createIRI("http://example.org/" + i);
         }
-        assertThat(factory.cacheSize(), is(100));
+        assertThat(factory.cacheSize()).isEqualTo(100);
     }
 
     @Test
@@ -136,7 +133,7 @@ class InterningValueFactoryTest {
 
         // Valid IRI works
         var iri = factory.createIRI("http://example.org/valid");
-        assertThat(iri.stringValue(), is("http://example.org/valid"));
+        assertThat(iri.stringValue()).isEqualTo("http://example.org/valid");
 
         // Invalid IRI should throw (validation from delegate)
         assertThrows(Exception.class, () -> factory.createIRI("not a valid iri"));
@@ -149,7 +146,7 @@ class InterningValueFactoryTest {
 
         // Literals are delegated to the validating factory
         var literal = factory.createLiteral("hello");
-        assertThat(literal.getLabel(), is("hello"));
+        assertThat(literal.getLabel()).isEqualTo("hello");
     }
 
     @Test
@@ -162,8 +159,8 @@ class InterningValueFactoryTest {
         var iri1 = factory.createIRI("http://example.org/", "second");
         var iri2 = factory.createIRI("http://example.org/", "second");
 
-        assertThat(iri1.stringValue(), is("http://example.org/second"));
+        assertThat(iri1.stringValue()).isEqualTo("http://example.org/second");
         // Not cached — each call produces a new instance
-        assertThat(iri1, is(not(sameInstance(iri2))));
+        assertThat(iri1).isNotSameAs(iri2);
     }
 }

@@ -1,8 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -21,7 +19,7 @@ class ViewIterationExpressionEvaluationTest {
         var referenceableKeys = Set.of("#", "name", "name.#");
         var evaluation = new ViewIterationExpressionEvaluation(iteration, referenceableKeys);
 
-        assertThat(evaluation.apply("name"), is(Optional.of("alice")));
+        assertThat(evaluation.apply("name")).isEqualTo(Optional.of("alice"));
     }
 
     @Test
@@ -32,7 +30,7 @@ class ViewIterationExpressionEvaluationTest {
         var referenceableKeys = Set.of("#", "name", "name.#");
         var evaluation = new ViewIterationExpressionEvaluation(iteration, referenceableKeys);
 
-        assertThat(evaluation.apply("#"), is(Optional.of(0)));
+        assertThat(evaluation.apply("#")).isEqualTo(Optional.of(0));
     }
 
     @Test
@@ -43,7 +41,7 @@ class ViewIterationExpressionEvaluationTest {
         var referenceableKeys = Set.of("#", "name", "name.#");
         var evaluation = new ViewIterationExpressionEvaluation(iteration, referenceableKeys);
 
-        assertThat(evaluation.apply("name.#"), is(Optional.of(2)));
+        assertThat(evaluation.apply("name.#")).isEqualTo(Optional.of(2));
     }
 
     @Test
@@ -55,9 +53,9 @@ class ViewIterationExpressionEvaluationTest {
         var exception =
                 assertThrows(ViewIterationExpressionEvaluationException.class, () -> evaluation.apply("nonexistent"));
 
-        assertThat(exception.getMessage(), containsString("Reference to non-existing key 'nonexistent'"));
-        assertThat(exception.getMessage(), containsString("does not exist in the logical view"));
-        assertThat(exception.getMessage(), containsString("Available keys:"));
+        assertThat(exception.getMessage()).contains("Reference to non-existing key 'nonexistent'");
+        assertThat(exception.getMessage()).contains("does not exist in the logical view");
+        assertThat(exception.getMessage()).contains("Available keys:");
     }
 
     @Test
@@ -68,8 +66,8 @@ class ViewIterationExpressionEvaluationTest {
 
         var exception = assertThrows(ViewIterationExpressionEvaluationException.class, () -> evaluation.apply("<it>"));
 
-        assertThat(exception.getMessage(), containsString("Reference to root iterable record key '<it>'"));
-        assertThat(exception.getMessage(), containsString("is not a referenceable key in a logical view"));
+        assertThat(exception.getMessage()).contains("Reference to root iterable record key '<it>'");
+        assertThat(exception.getMessage()).contains("is not a referenceable key in a logical view");
     }
 
     @Test
@@ -81,8 +79,8 @@ class ViewIterationExpressionEvaluationTest {
 
         var exception = assertThrows(ViewIterationExpressionEvaluationException.class, () -> evaluation.apply("items"));
 
-        assertThat(exception.getMessage(), containsString("Reference to iterable record key 'items'"));
-        assertThat(exception.getMessage(), containsString("is not a referenceable key"));
-        assertThat(exception.getMessage(), containsString("Use its nested field names instead"));
+        assertThat(exception.getMessage()).contains("Reference to iterable record key 'items'");
+        assertThat(exception.getMessage()).contains("is not a referenceable key");
+        assertThat(exception.getMessage()).contains("Use its nested field names instead");
     }
 }

@@ -1,8 +1,6 @@
 package io.carml.logicalview.sql.mysql;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -42,7 +40,7 @@ class MySqlClientProviderTest {
             var source = mock(DatabaseSource.class);
             when(source.getJdbcDriver()).thenReturn(jdbcDriver);
 
-            assertThat(provider.supports(source), is(expected));
+            assertThat(provider.supports(source)).isEqualTo(expected);
         }
 
         static java.util.stream.Stream<Arguments> driverCases() {
@@ -62,7 +60,7 @@ class MySqlClientProviderTest {
 
         @Test
         void dialect_returnsMysql() {
-            assertThat(provider.dialect(), is(SQLDialect.MYSQL));
+            assertThat(provider.dialect()).isEqualTo(SQLDialect.MYSQL);
         }
     }
 
@@ -73,131 +71,133 @@ class MySqlClientProviderTest {
 
         @Test
         void mapNaturalDatatype_tinyint_returnsXsdByte() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "TINYINT"), is(Optional.of(XSD.BYTE)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "TINYINT")).isEqualTo(Optional.of(XSD.BYTE));
         }
 
         @Test
         void mapNaturalDatatype_tinyint1_returnsXsdBoolean() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "TINYINT(1)"), is(Optional.of(XSD.BOOLEAN)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "TINYINT(1)"))
+                    .isEqualTo(Optional.of(XSD.BOOLEAN));
         }
 
         @Test
         void mapNaturalDatatype_tinyintUnsigned_returnsXsdUnsignedByte() {
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.TINYINT, "TINYINT UNSIGNED"),
-                    is(Optional.of(XSD.UNSIGNED_BYTE)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "TINYINT UNSIGNED"))
+                    .isEqualTo(Optional.of(XSD.UNSIGNED_BYTE));
         }
 
         @Test
         void mapNaturalDatatype_bit_returnsXsdBoolean() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.BIT, "BIT"), is(Optional.of(XSD.BOOLEAN)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.BIT, "BIT")).isEqualTo(Optional.of(XSD.BOOLEAN));
         }
 
         @Test
         void mapNaturalDatatype_boolean_returnsXsdBoolean() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.BOOLEAN, "BOOL"), is(Optional.of(XSD.BOOLEAN)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.BOOLEAN, "BOOL")).isEqualTo(Optional.of(XSD.BOOLEAN));
         }
 
         @Test
         void mapNaturalDatatype_smallint_returnsXsdInteger() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.SMALLINT, "SMALLINT"), is(Optional.of(XSD.INTEGER)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.SMALLINT, "SMALLINT"))
+                    .isEqualTo(Optional.of(XSD.INTEGER));
         }
 
         @Test
         void mapNaturalDatatype_smallintUnsigned_returnsXsdUnsignedShort() {
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.SMALLINT, "SMALLINT UNSIGNED"),
-                    is(Optional.of(XSD.UNSIGNED_SHORT)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.SMALLINT, "SMALLINT UNSIGNED"))
+                    .isEqualTo(Optional.of(XSD.UNSIGNED_SHORT));
         }
 
         @Test
         void mapNaturalDatatype_int_returnsXsdInteger() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.INTEGER, "INT"), is(Optional.of(XSD.INTEGER)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.INTEGER, "INT")).isEqualTo(Optional.of(XSD.INTEGER));
         }
 
         @Test
         void mapNaturalDatatype_intUnsigned_returnsXsdUnsignedInt() {
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.INTEGER, "INT UNSIGNED"), is(Optional.of(XSD.UNSIGNED_INT)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.INTEGER, "INT UNSIGNED"))
+                    .isEqualTo(Optional.of(XSD.UNSIGNED_INT));
         }
 
         @Test
         void mapNaturalDatatype_mediumint_returnsXsdInteger() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.INTEGER, "MEDIUMINT"), is(Optional.of(XSD.INTEGER)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.INTEGER, "MEDIUMINT"))
+                    .isEqualTo(Optional.of(XSD.INTEGER));
         }
 
         @Test
         void mapNaturalDatatype_mediumintUnsigned_returnsXsdUnsignedInt() {
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.INTEGER, "MEDIUMINT UNSIGNED"),
-                    is(Optional.of(XSD.UNSIGNED_INT)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.INTEGER, "MEDIUMINT UNSIGNED"))
+                    .isEqualTo(Optional.of(XSD.UNSIGNED_INT));
         }
 
         @Test
         void mapNaturalDatatype_bigint_returnsXsdInteger() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.BIGINT, "BIGINT"), is(Optional.of(XSD.INTEGER)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.BIGINT, "BIGINT")).isEqualTo(Optional.of(XSD.INTEGER));
         }
 
         @Test
         void mapNaturalDatatype_bigintUnsigned_returnsXsdUnsignedLong() {
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.BIGINT, "BIGINT UNSIGNED"),
-                    is(Optional.of(XSD.UNSIGNED_LONG)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.BIGINT, "BIGINT UNSIGNED"))
+                    .isEqualTo(Optional.of(XSD.UNSIGNED_LONG));
         }
 
         @Test
         void mapNaturalDatatype_decimal_returnsXsdDecimal() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.DECIMAL, "DECIMAL"), is(Optional.of(XSD.DECIMAL)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.DECIMAL, "DECIMAL")).isEqualTo(Optional.of(XSD.DECIMAL));
         }
 
         @Test
         void mapNaturalDatatype_float_returnsXsdDouble() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.FLOAT, "FLOAT"), is(Optional.of(XSD.DOUBLE)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.FLOAT, "FLOAT")).isEqualTo(Optional.of(XSD.DOUBLE));
         }
 
         @Test
         void mapNaturalDatatype_double_returnsXsdDouble() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.DOUBLE, "DOUBLE"), is(Optional.of(XSD.DOUBLE)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.DOUBLE, "DOUBLE")).isEqualTo(Optional.of(XSD.DOUBLE));
         }
 
         @Test
         void mapNaturalDatatype_date_returnsXsdDate() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.DATE, "DATE"), is(Optional.of(XSD.DATE)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.DATE, "DATE")).isEqualTo(Optional.of(XSD.DATE));
         }
 
         @Test
         void mapNaturalDatatype_time_returnsXsdTime() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.TIME, "TIME"), is(Optional.of(XSD.TIME)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TIME, "TIME")).isEqualTo(Optional.of(XSD.TIME));
         }
 
         @Test
         void mapNaturalDatatype_timestamp_returnsXsdDatetime() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.TIMESTAMP, "TIMESTAMP"), is(Optional.of(XSD.DATETIME)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TIMESTAMP, "TIMESTAMP"))
+                    .isEqualTo(Optional.of(XSD.DATETIME));
         }
 
         @Test
         void mapNaturalDatatype_datetime_returnsXsdDatetime() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.TIMESTAMP, "DATETIME"), is(Optional.of(XSD.DATETIME)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TIMESTAMP, "DATETIME"))
+                    .isEqualTo(Optional.of(XSD.DATETIME));
         }
 
         @Test
         void mapNaturalDatatype_year_returnsXsdGYear() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.VARCHAR, "YEAR"), is(Optional.of(XSD.GYEAR)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.VARCHAR, "YEAR")).isEqualTo(Optional.of(XSD.GYEAR));
         }
 
         @Test
         void mapNaturalDatatype_blob_returnsXsdHexBinary() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.BLOB, "BLOB"), is(Optional.of(XSD.HEXBINARY)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.BLOB, "BLOB")).isEqualTo(Optional.of(XSD.HEXBINARY));
         }
 
         @Test
         void mapNaturalDatatype_varbinary_returnsXsdHexBinary() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.VARBINARY, "VARBINARY"), is(Optional.of(XSD.HEXBINARY)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.VARBINARY, "VARBINARY"))
+                    .isEqualTo(Optional.of(XSD.HEXBINARY));
         }
 
         @Test
         void mapNaturalDatatype_varchar_returnsEmpty() {
-            assertThat(provider.mapNaturalDatatype(JDBCType.VARCHAR, "VARCHAR").isEmpty(), is(true));
+            assertThat(provider.mapNaturalDatatype(JDBCType.VARCHAR, "VARCHAR")).isEmpty();
         }
     }
 
@@ -206,7 +206,7 @@ class MySqlClientProviderTest {
 
         @Test
         void providesSchemaIntrospection_returnsTrue() {
-            assertThat(provider.providesSchemaIntrospection(), is(true));
+            assertThat(provider.providesSchemaIntrospection()).isTrue();
         }
     }
 
@@ -217,52 +217,46 @@ class MySqlClientProviderTest {
         void tinyintWithBooleanColumnInSchema_returnsXsdBoolean() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("active"));
 
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", schema),
-                    is(Optional.of(XSD.BOOLEAN)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", schema))
+                    .isEqualTo(Optional.of(XSD.BOOLEAN));
         }
 
         @Test
         void tinyintWithBooleanColumn_lookupCaseInsensitive_returnsXsdBoolean() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("IsActive"));
 
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "isactive", schema),
-                    is(Optional.of(XSD.BOOLEAN)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "isactive", schema))
+                    .isEqualTo(Optional.of(XSD.BOOLEAN));
         }
 
         @Test
         void tinyintWithEmptySchema_fallsThroughToXsdByte() {
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", DatabaseSchemas.EMPTY),
-                    is(Optional.of(XSD.BYTE)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", DatabaseSchemas.EMPTY))
+                    .isEqualTo(Optional.of(XSD.BYTE));
         }
 
         @Test
         void tinyintWithUnknownColumn_fallsThroughToXsdByte() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("other"));
 
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", schema), is(Optional.of(XSD.BYTE)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.TINYINT, "INT8", "active", schema))
+                    .isEqualTo(Optional.of(XSD.BYTE));
         }
 
         @Test
         void integerColumnIgnoresSchema_returnsXsdInteger() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("count"));
 
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.INTEGER, "INT32", "count", schema),
-                    is(Optional.of(XSD.INTEGER)));
+            assertThat(provider.mapNaturalDatatype(JDBCType.INTEGER, "INT32", "count", schema))
+                    .isEqualTo(Optional.of(XSD.INTEGER));
         }
 
         @Test
         void varcharColumnIgnoresSchema_returnsEmpty() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("name"));
 
-            assertThat(
-                    provider.mapNaturalDatatype(JDBCType.VARCHAR, "VARSTRING", "name", schema)
-                            .isEmpty(),
-                    is(true));
+            assertThat(provider.mapNaturalDatatype(JDBCType.VARCHAR, "VARSTRING", "name", schema))
+                    .isEmpty();
         }
     }
 
@@ -274,36 +268,36 @@ class MySqlClientProviderTest {
             var schema =
                     mySqlSchemaFrom(mockConnection(rows(row("active", "tinyint(1)"), row("enabled", "tinyint(1)"))));
 
-            assertThat(schema.isBooleanColumn("active"), is(true));
-            assertThat(schema.isBooleanColumn("enabled"), is(true));
+            assertThat(schema.isBooleanColumn("active")).isTrue();
+            assertThat(schema.isBooleanColumn("enabled")).isTrue();
         }
 
         @Test
         void mixedTinyint1AndWiderTinyint_sameName_notBoolean() {
             var schema = mySqlSchemaFrom(mockConnection(rows(row("flag", "tinyint(1)"), row("flag", "tinyint(4)"))));
 
-            assertThat(schema.isBooleanColumn("flag"), is(false));
+            assertThat(schema.isBooleanColumn("flag")).isFalse();
         }
 
         @Test
         void onlyWiderTinyint_notBoolean() {
             var schema = mySqlSchemaFrom(mockConnection(rows(row("count", "tinyint(4)"))));
 
-            assertThat(schema.isBooleanColumn("count"), is(false));
+            assertThat(schema.isBooleanColumn("count")).isFalse();
         }
 
         @Test
         void emptyResultSet_returnsEmptySchema() {
             var schema = mySqlSchemaFrom(mockConnection(rows()));
 
-            assertThat(schema.isBooleanColumn("anything"), is(false));
+            assertThat(schema.isBooleanColumn("anything")).isFalse();
         }
 
         @Test
         void rowWithNullColumnName_skipped() {
             var schema = mySqlSchemaFrom(mockConnection(rows(row(null, "tinyint(1)"), row("active", "tinyint(1)"))));
 
-            assertThat(schema.isBooleanColumn("active"), is(true));
+            assertThat(schema.isBooleanColumn("active")).isTrue();
         }
 
         @Test
@@ -311,23 +305,23 @@ class MySqlClientProviderTest {
             var schema = mySqlSchemaFrom(mockConnection(rows(row("active", null))));
 
             // The column was seen but with no type info, so it cannot be classified as boolean.
-            assertThat(schema.isBooleanColumn("active"), is(false));
+            assertThat(schema.isBooleanColumn("active")).isFalse();
         }
 
         @Test
         void mixedCaseColumnName_lookupCaseInsensitive() {
             var schema = mySqlSchemaFrom(mockConnection(rows(row("IsActive", "tinyint(1)"))));
 
-            assertThat(schema.isBooleanColumn("isactive"), is(true));
-            assertThat(schema.isBooleanColumn("ISACTIVE"), is(true));
+            assertThat(schema.isBooleanColumn("isactive")).isTrue();
+            assertThat(schema.isBooleanColumn("ISACTIVE")).isTrue();
         }
 
         // --- mock helpers ---
 
         private MySqlSchema mySqlSchemaFrom(SqlConnection connection) {
             var schemaFuture = provider.introspectSchema(connection);
-            assertThat(schemaFuture.succeeded(), is(true));
-            assertThat(schemaFuture.result(), is(instanceOf(MySqlSchema.class)));
+            assertThat(schemaFuture.succeeded()).isTrue();
+            assertThat(schemaFuture.result()).isInstanceOf(MySqlSchema.class);
             return (MySqlSchema) schemaFuture.result();
         }
 

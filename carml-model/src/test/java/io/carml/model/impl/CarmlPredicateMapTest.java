@@ -1,8 +1,7 @@
 package io.carml.model.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.literal;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
 
 import io.carml.model.impl.template.TemplateParser;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,7 @@ class CarmlPredicateMapTest {
         var adaptedPredicateMap = predicateMap.applyExpressionAdapter(ref -> "bar");
 
         // Then
-        assertThat(adaptedPredicateMap, is(predicateMap));
+        assertThat(adaptedPredicateMap).isEqualTo(predicateMap);
     }
 
     @Test
@@ -32,7 +31,7 @@ class CarmlPredicateMapTest {
         // Then
         var expected = CarmlPredicateMap.builder().reference("bar").build();
 
-        assertThat(adaptedPredicateMap, is(expected));
+        assertThat(adaptedPredicateMap).isEqualTo(expected);
     }
 
     @Test
@@ -50,7 +49,7 @@ class CarmlPredicateMapTest {
                 .template(TemplateParser.getInstance().parse("{foo-baz}-{bar-baz}"))
                 .build();
 
-        assertThat(adaptedPredicateMap, is(expected));
+        assertThat(adaptedPredicateMap).isEqualTo(expected);
     }
 
     @Test
@@ -81,6 +80,6 @@ class CarmlPredicateMapTest {
                         .build())
                 .build();
 
-        assertThat(adaptedPredicateMap.getFunctionValue(), is(expected));
+        assertThat(adaptedPredicateMap.getFunctionValue()).isEqualTo(expected);
     }
 }

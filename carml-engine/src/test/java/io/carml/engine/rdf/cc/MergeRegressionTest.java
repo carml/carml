@@ -1,9 +1,6 @@
 package io.carml.engine.rdf.cc;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.lessThan;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.engine.MergeableMappingResult;
 import java.util.ArrayList;
@@ -66,12 +63,14 @@ class MergeRegressionTest {
 
         // Merge cost should be linear: a 10K-cycle reduce should complete in well under 10 seconds.
         // The previous O(N²) implementation would take orders of magnitude longer on this input.
-        assertThat("Merge should complete in <10s, took " + mergeMs + "ms", mergeMs, is(lessThan(10_000L)));
+        assertThat(mergeMs)
+                .as("Merge should complete in <10s, took " + mergeMs + "ms")
+                .isLessThan(10_000L);
 
         // Verify result correctness: emit and count statements.
         long emittedCount = Flux.from(merged.getResults()).count().block();
         // 1 type triple + 10,000 member triples + 1 linking triple = 10,002
-        assertThat(emittedCount, is(equalTo((long) (1 + pieceCount + 1))));
+        assertThat(emittedCount).isEqualTo(1 + pieceCount + 1);
     }
 
     @Test
@@ -94,10 +93,10 @@ class MergeRegressionTest {
         // With ms1k floor of 1ms (avoid divide-by-zero on very fast hardware), assert the ratio
         // stays below 30× — well below the ~100× ratio that O(N²) would produce.
         long ratio = ms10k / Math.max(1, ms1k);
-        assertThat(
-                "Ratio 10K/1K=%d (1k=%dms, 10k=%dms) suggests super-linear merge cost".formatted(ratio, ms1k, ms10k),
-                ratio,
-                is(lessThan(30L)));
+        assertThat(ratio)
+                .as("Ratio 10K/1K=%d (1k=%dms, 10k=%dms) suggests super-linear merge cost"
+                        .formatted(ratio, ms1k, ms10k))
+                .isLessThan(30L);
     }
 
     private static List<MergeableMappingResult<Value, Statement>> buildSingleElementPieces(BNode container, int count) {
@@ -146,14 +145,13 @@ class MergeRegressionTest {
         long mergeMs = (System.nanoTime() - start) / 1_000_000;
 
         // Should still be well under 10 seconds.
-        assertThat(
-                "1000-cycle × 100-element merge should complete in <10s, took " + mergeMs + "ms",
-                mergeMs,
-                is(lessThan(10_000L)));
+        assertThat(mergeMs)
+                .as("1000-cycle × 100-element merge should complete in <10s, took " + mergeMs + "ms")
+                .isLessThan(10_000L);
 
         long emittedCount = Flux.from(merged.getResults()).count().block();
         // 1 type triple + 100,000 members
-        assertThat(emittedCount, is(equalTo((long) (1 + (pieceCount * pieceSize)))));
+        assertThat(emittedCount).isEqualTo(1 + (pieceCount * pieceSize));
     }
 
     @Test
@@ -174,10 +172,12 @@ class MergeRegressionTest {
         var merged = pieces.stream().reduce(MergeableMappingResult::merge).orElseThrow();
         long mergeMs = (System.nanoTime() - start) / 1_000_000;
 
-        assertThat("Merge should complete in <10s, took " + mergeMs + "ms", mergeMs, is(lessThan(10_000L)));
+        assertThat(mergeMs)
+                .as("Merge should complete in <10s, took " + mergeMs + "ms")
+                .isLessThan(10_000L);
 
         long emittedCount = Flux.from(merged.getResults()).count().block();
         // For each of 10,000 elements: rdf:first + rdf:rest = 20,000 statements
-        assertThat(emittedCount, is(equalTo((long) (pieceCount * 2))));
+        assertThat(emittedCount).isEqualTo(pieceCount * 2);
     }
 }

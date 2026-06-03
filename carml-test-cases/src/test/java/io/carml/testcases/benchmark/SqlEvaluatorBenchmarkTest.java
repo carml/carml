@@ -1,10 +1,9 @@
 package io.carml.testcases.benchmark;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.greaterThan;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.engine.rdf.RdfRmlMapper;
+import io.carml.logicalview.duckdb.DuckDbDatabaseAttacher;
 import io.carml.logicalview.duckdb.DuckDbLogicalViewEvaluatorFactory;
 import io.carml.logicalview.sql.ReactiveSqlLogicalViewEvaluatorFactory;
 import io.carml.logicalview.sql.mysql.MySqlClientProvider;
@@ -113,12 +112,11 @@ class SqlEvaluatorBenchmarkTest {
             LOG.info("{}", formatSpeedup("MySQL", count, duckResult.durationMs, reactResult.durationMs));
             LOG.info("");
 
-            assertThat(duckResult.tripleCount, greaterThan(0L));
-            assertThat(reactResult.tripleCount, greaterThan(0L));
-            assertThat(
-                    "Both evaluators should produce same triple count",
-                    reactResult.tripleCount,
-                    is(duckResult.tripleCount));
+            assertThat(duckResult.tripleCount).isGreaterThan(0L);
+            assertThat(reactResult.tripleCount).isGreaterThan(0L);
+            assertThat(reactResult.tripleCount)
+                    .as("Both evaluators should produce same triple count")
+                    .isEqualTo(duckResult.tripleCount);
         }
     }
 
@@ -144,8 +142,8 @@ class SqlEvaluatorBenchmarkTest {
             LOG.info("{}", formatSpeedup("MySQL JOIN", count, duckResult.durationMs, reactResult.durationMs));
             LOG.info("");
 
-            assertThat(duckResult.tripleCount, greaterThan(0L));
-            assertThat(reactResult.tripleCount, greaterThan(0L));
+            assertThat(duckResult.tripleCount).isGreaterThan(0L);
+            assertThat(reactResult.tripleCount).isGreaterThan(0L);
         }
     }
 
@@ -173,12 +171,11 @@ class SqlEvaluatorBenchmarkTest {
             LOG.info("{}", formatSpeedup("PostgreSQL", count, duckResult.durationMs, reactResult.durationMs));
             LOG.info("");
 
-            assertThat(duckResult.tripleCount, greaterThan(0L));
-            assertThat(reactResult.tripleCount, greaterThan(0L));
-            assertThat(
-                    "Both evaluators should produce same triple count",
-                    reactResult.tripleCount,
-                    is(duckResult.tripleCount));
+            assertThat(duckResult.tripleCount).isGreaterThan(0L);
+            assertThat(reactResult.tripleCount).isGreaterThan(0L);
+            assertThat(reactResult.tripleCount)
+                    .as("Both evaluators should produce same triple count")
+                    .isEqualTo(duckResult.tripleCount);
         }
     }
 

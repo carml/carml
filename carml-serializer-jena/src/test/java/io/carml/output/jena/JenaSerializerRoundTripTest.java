@@ -1,8 +1,6 @@
 package io.carml.output.jena;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.output.RdfSerializer;
 import io.carml.output.SerializerMode;
@@ -91,7 +89,7 @@ class JenaSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_ntriples_isIsomorphic(SerializerMode mode) {
         var parsed = serializeAndParseBack(Lang.NTRIPLES, RDFFormat.NTRIPLES, mode, sampleTriples());
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -100,19 +98,19 @@ class JenaSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_turtle_isIsomorphic(SerializerMode mode) {
         var parsed = serializeAndParseBack(Lang.TURTLE, RDFFormat.TURTLE, mode, sampleTriples());
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @Test
     void roundTrip_rdfxml_pretty_isIsomorphic() {
         var parsed = serializeAndParseBack(Lang.RDFXML, RDFFormat.RDFXML, SerializerMode.PRETTY, sampleTriples());
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @Test
     void roundTrip_jsonld_pretty_isIsomorphic() {
         var parsed = serializeAndParseBack(Lang.JSONLD, RDFFormat.JSONLD, SerializerMode.PRETTY, sampleTriples());
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -121,13 +119,13 @@ class JenaSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_trix_isIsomorphic(SerializerMode mode) {
         var parsed = serializeAndParseBack(Lang.TRIX, RDFFormat.TRIX, mode, sampleTriples());
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @Test
     void roundTrip_rdfjson_pretty_isIsomorphic() {
         var parsed = serializeAndParseBack(Lang.RDFJSON, RDFFormat.RDFJSON, SerializerMode.PRETTY, sampleTriples());
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     // ---- quad format round-trips ----
@@ -138,7 +136,7 @@ class JenaSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_nquads_isIsomorphic(SerializerMode mode) {
         var parsed = serializeAndParseBack(Lang.NQUADS, RDFFormat.NQUADS, mode, sampleQuads());
-        assertThat(Models.isomorphic(parsed, sampleQuads()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleQuads())).isTrue();
     }
 
     @ParameterizedTest
@@ -147,7 +145,7 @@ class JenaSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_trig_isIsomorphic(SerializerMode mode) {
         var parsed = serializeAndParseBack(Lang.TRIG, RDFFormat.TRIG, mode, sampleQuads());
-        assertThat(Models.isomorphic(parsed, sampleQuads()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleQuads())).isTrue();
     }
 
     // ---- namespace handling in pretty mode ----
@@ -166,7 +164,6 @@ class JenaSerializerRoundTripTest {
 
         var result = output.toString();
         // Directive style forced to "at" via RIOT.symTurtleDirectiveStyle for backward compatibility
-        assertThat(result, containsString("@prefix ex:"));
-        assertThat(result, containsString("@prefix rdfs:"));
+        assertThat(result).contains("@prefix ex:").contains("@prefix rdfs:");
     }
 }

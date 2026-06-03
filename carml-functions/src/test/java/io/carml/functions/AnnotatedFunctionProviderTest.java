@@ -1,11 +1,7 @@
 package io.carml.functions;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Map;
@@ -107,7 +103,7 @@ class AnnotatedFunctionProviderTest {
 
         var functions = provider.getFunctions();
 
-        assertThat(functions, hasSize(3));
+        assertThat(functions).hasSize(3);
     }
 
     @Test
@@ -116,14 +112,14 @@ class AnnotatedFunctionProviderTest {
 
         var functions = provider.getFunctions();
 
-        assertThat(functions, hasSize(1));
+        assertThat(functions).hasSize(1);
     }
 
     @Test
     void getFunctions_returnsEmpty_givenNoAnnotatedMethods() {
         var provider = new AnnotatedFunctionProvider(new NoAnnotatedMethods());
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -135,7 +131,7 @@ class AnnotatedFunctionProviderTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(descriptor.getFunctionIri(), is(UPPER_IRI));
+        assertThat(descriptor.getFunctionIri()).isEqualTo(UPPER_IRI);
     }
 
     @Test
@@ -147,7 +143,7 @@ class AnnotatedFunctionProviderTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(descriptor.getFunctionIri(), is(UPPER_IRI));
+        assertThat(descriptor.getFunctionIri()).isEqualTo(UPPER_IRI);
     }
 
     @Test
@@ -159,11 +155,11 @@ class AnnotatedFunctionProviderTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(descriptor.getParameters(), hasSize(1));
+        assertThat(descriptor.getParameters()).hasSize(1);
         var param = descriptor.getParameters().get(0);
-        assertThat(param.parameterIri(), is(INPUT_IRI));
-        assertThat(param.type(), is(String.class));
-        assertThat(param.required(), is(true));
+        assertThat(param.parameterIri()).isEqualTo(INPUT_IRI);
+        assertThat(param.type()).isEqualTo(String.class);
+        assertThat(param.required()).isTrue();
     }
 
     @Test
@@ -175,11 +171,11 @@ class AnnotatedFunctionProviderTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(descriptor.getParameters(), hasSize(1));
+        assertThat(descriptor.getParameters()).hasSize(1);
         var param = descriptor.getParameters().get(0);
-        assertThat(param.parameterIri(), is(INPUT_IRI));
-        assertThat(param.type(), is(String.class));
-        assertThat(param.required(), is(true));
+        assertThat(param.parameterIri()).isEqualTo(INPUT_IRI);
+        assertThat(param.type()).isEqualTo(String.class);
+        assertThat(param.required()).isTrue();
     }
 
     @Test
@@ -191,10 +187,10 @@ class AnnotatedFunctionProviderTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(descriptor.getReturns(), hasSize(1));
+        assertThat(descriptor.getReturns()).hasSize(1);
         var ret = descriptor.getReturns().get(0);
-        assertThat(ret.outputIri(), is(nullValue()));
-        assertThat(ret.type(), is(String.class));
+        assertThat(ret.outputIri()).isNull();
+        assertThat(ret.type()).isEqualTo(String.class);
     }
 
     @Test
@@ -208,7 +204,7 @@ class AnnotatedFunctionProviderTest {
 
         var result = descriptor.execute(Map.of(INPUT_IRI, "hello"));
 
-        assertThat(result, is("HELLO"));
+        assertThat(result).isEqualTo("HELLO");
     }
 
     @Test
@@ -222,7 +218,7 @@ class AnnotatedFunctionProviderTest {
 
         var result = descriptor.execute(Map.of(LEFT_IRI, "foo", RIGHT_IRI, "bar"));
 
-        assertThat(result, is("foobar"));
+        assertThat(result).isEqualTo("foobar");
     }
 
     @Test
@@ -234,11 +230,11 @@ class AnnotatedFunctionProviderTest {
                 .findFirst()
                 .orElseThrow();
 
-        assertThat(descriptor.getParameters(), is(empty()));
+        assertThat(descriptor.getParameters()).isEmpty();
 
         var result = descriptor.execute(Map.of());
 
-        assertThat(result, is(nullValue()));
+        assertThat(result).isNull();
     }
 
     @Test
@@ -253,7 +249,7 @@ class AnnotatedFunctionProviderTest {
 
         var descriptor = provider.getFunctions().stream().findFirst().orElseThrow();
 
-        assertThat(descriptor.getFunctionIri(), is(iri("http://example.org/rmlIri")));
+        assertThat(descriptor.getFunctionIri()).isEqualTo(iri("http://example.org/rmlIri"));
     }
 
     @Test
@@ -263,7 +259,7 @@ class AnnotatedFunctionProviderTest {
         var descriptor = provider.getFunctions().stream().findFirst().orElseThrow();
         var param = descriptor.getParameters().get(0);
 
-        assertThat(param.parameterIri(), is(iri("http://example.org/rmlParam")));
+        assertThat(param.parameterIri()).isEqualTo(iri("http://example.org/rmlParam"));
     }
 
     @Test
@@ -274,7 +270,7 @@ class AnnotatedFunctionProviderTest {
         var params = Map.<IRI, Object>of();
         var ex = assertThrows(FunctionInvocationException.class, () -> descriptor.execute(params));
 
-        assertThat(ex.getCause().getMessage(), is("user error"));
+        assertThat(ex.getCause().getMessage()).isEqualTo("user error");
     }
 
     @Test
@@ -282,6 +278,6 @@ class AnnotatedFunctionProviderTest {
         var provider = new AnnotatedFunctionProvider(new RmlAnnotatedFunctions(), new FnoAnnotatedFunctions());
 
         // RmlAnnotatedFunctions has 3, FnoAnnotatedFunctions has 1
-        assertThat(provider.getFunctions(), hasSize(4));
+        assertThat(provider.getFunctions()).hasSize(4);
     }
 }

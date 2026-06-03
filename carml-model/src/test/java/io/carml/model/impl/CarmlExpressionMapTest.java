@@ -1,7 +1,6 @@
 package io.carml.model.impl;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.model.impl.template.TemplateParser;
 import org.junit.jupiter.api.Test;
@@ -20,7 +19,7 @@ class CarmlExpressionMapTest {
         var adaptedExpressionMap = builder.build();
 
         // Then
-        assertThat(adaptedExpressionMap.getReference(), is("bar"));
+        assertThat(adaptedExpressionMap.getReference()).isEqualTo("bar");
     }
 
     @Test
@@ -37,7 +36,7 @@ class CarmlExpressionMapTest {
         var adaptedExpressionMap = builder.build();
 
         // Then
-        assertThat(adaptedExpressionMap.getTemplate().toTemplateString(), is("{foo-baz}-{bar-baz}"));
+        assertThat(adaptedExpressionMap.getTemplate().toTemplateString()).isEqualTo("{foo-baz}-{bar-baz}");
     }
 
     @Test
@@ -71,6 +70,6 @@ class CarmlExpressionMapTest {
                         .build())
                 .build();
 
-        assertThat(adaptedExpressionMap.getFunctionValue(), is(expected));
+        assertThat(adaptedExpressionMap.getFunctionValue()).isEqualTo(expected);
     }
 }

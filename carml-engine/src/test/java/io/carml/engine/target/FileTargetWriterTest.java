@@ -1,9 +1,7 @@
 package io.carml.engine.target;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -57,9 +55,10 @@ class FileTargetWriterTest {
 
         // Then
         var content = Files.readString(file);
-        assertThat(content, containsString("<http://example.org/subject>"));
-        assertThat(content, containsString(RDF.TYPE.stringValue()));
-        assertThat(content, containsString("<http://example.org/Type>"));
+        assertThat(content)
+                .contains("<http://example.org/subject>")
+                .contains(RDF.TYPE.stringValue())
+                .contains("<http://example.org/Type>");
     }
 
     @Test
@@ -75,7 +74,7 @@ class FileTargetWriterTest {
 
         // Then
         var content = Files.readString(file);
-        assertThat(content, containsString("<http://example.org/subject>"));
+        assertThat(content).contains("<http://example.org/subject>");
     }
 
     @Test
@@ -92,7 +91,7 @@ class FileTargetWriterTest {
 
         // Then
         var content = Files.readString(file);
-        assertThat(content, containsString("example.org"));
+        assertThat(content).contains("example.org");
     }
 
     @Test
@@ -115,7 +114,7 @@ class FileTargetWriterTest {
         assertTrue(Files.exists(file));
         try (InputStream is = new GZIPInputStream(Files.newInputStream(file))) {
             var content = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-            assertThat(content, containsString("<http://example.org/subject>"));
+            assertThat(content).contains("<http://example.org/subject>");
         }
     }
 
@@ -140,7 +139,7 @@ class FileTargetWriterTest {
         try (var zis = new ZipArchiveInputStream(Files.newInputStream(file))) {
             zis.getNextEntry();
             var content = new String(zis.readAllBytes(), StandardCharsets.UTF_8);
-            assertThat(content, containsString("<http://example.org/subject>"));
+            assertThat(content).contains("<http://example.org/subject>");
         }
     }
 
@@ -161,7 +160,7 @@ class FileTargetWriterTest {
 
         // Then
         var content = Files.readString(file, StandardCharsets.UTF_8);
-        assertThat(content, containsString("<http://example.org/subject>"));
+        assertThat(content).contains("<http://example.org/subject>");
     }
 
     @Test
@@ -181,14 +180,13 @@ class FileTargetWriterTest {
 
         // Then - reading with UTF-16 must recover the original RDF content
         var content = Files.readString(file, StandardCharsets.UTF_16);
-        assertThat(content, containsString("<http://example.org/subject>"));
-        assertThat(content, containsString("<http://example.org/Type>"));
+        assertThat(content).contains("<http://example.org/subject>").contains("<http://example.org/Type>");
 
         // And - raw bytes must differ from the UTF-8 encoding of the same content, proving
         // transcoding was actually applied (UTF-16 uses 2+ bytes per code unit plus a BOM)
         var rawBytes = Files.readAllBytes(file);
         var utf8Bytes = content.getBytes(StandardCharsets.UTF_8);
-        assertThat(rawBytes.length, not(equalTo(utf8Bytes.length)));
+        assertThat(rawBytes.length).isNotEqualTo(utf8Bytes.length);
     }
 
     @Test
@@ -205,7 +203,7 @@ class FileTargetWriterTest {
         // Then
         assertTrue(Files.exists(file));
         var content = Files.readString(file);
-        assertThat(content, containsString("<http://example.org/subject>"));
+        assertThat(content).contains("<http://example.org/subject>");
     }
 
     @Test
@@ -222,7 +220,7 @@ class FileTargetWriterTest {
 
         // Then - verify output is valid after flush + close
         var content = Files.readString(file);
-        assertThat(content, containsString("<http://example.org/subject>"));
+        assertThat(content).contains("<http://example.org/subject>");
     }
 
     @Test
@@ -243,7 +241,7 @@ class FileTargetWriterTest {
 
         // Then
         var content = Files.readString(file);
-        assertThat(content, containsString("<http://example.org/subject>"));
+        assertThat(content).contains("<http://example.org/subject>");
     }
 
     @ParameterizedTest
@@ -261,7 +259,7 @@ class FileTargetWriterTest {
                 .compression(compressionIri)
                 .build()) {
             var exception = assertThrows(UnsupportedOperationException.class, writer::open);
-            assertThat(exception.getMessage(), containsString("compression not supported for write"));
+            assertThat(exception.getMessage()).contains("compression not supported for write");
         }
     }
 
@@ -283,8 +281,7 @@ class FileTargetWriterTest {
 
         // Then - file is readable as plain UTF-8 text without any compression wrapper
         var content = Files.readString(file, StandardCharsets.UTF_8);
-        assertThat(content, containsString("<http://example.org/subject>"));
-        assertThat(content, containsString(RDF.TYPE.stringValue()));
+        assertThat(content).contains("<http://example.org/subject>").contains(RDF.TYPE.stringValue());
     }
 
     @Test
@@ -298,7 +295,7 @@ class FileTargetWriterTest {
             // When / Then - a second open() call must fail fast with IllegalStateException,
             // guarding the documented single-open lifecycle contract
             var exception = assertThrows(IllegalStateException.class, writer::open);
-            assertThat(exception.getMessage(), containsString("already open"));
+            assertThat(exception.getMessage()).contains("already open");
         }
     }
 
@@ -322,8 +319,7 @@ class FileTargetWriterTest {
 
         // Then
         var content = Files.readString(file);
-        assertThat(content, containsString("http://example.org/s1"));
-        assertThat(content, containsString("http://example.org/s2"));
+        assertThat(content).contains("http://example.org/s1").contains("http://example.org/s2");
     }
 
     @Test
@@ -334,7 +330,7 @@ class FileTargetWriterTest {
         // When/Then
         try (var writer = FileTargetWriter.builder().filePath(file).format("nt").build()) {
             var exception = assertThrows(UncheckedIOException.class, writer::open);
-            assertThat(exception.getMessage(), containsString("Failed to open file target"));
+            assertThat(exception.getMessage()).contains("Failed to open file target");
         }
     }
 
@@ -358,8 +354,8 @@ class FileTargetWriterTest {
         }
 
         // Then
-        assertThat(stub.events, equalTo(List.of("start", "write", "flush", "end", "close")));
-        assertThat(stub.namespaces, equalTo(Map.of("ex", "http://example.org/")));
+        assertThat(stub.events).isEqualTo(List.of("start", "write", "flush", "end", "close"));
+        assertThat(stub.namespaces).isEqualTo(Map.of("ex", "http://example.org/"));
     }
 
     @Test
@@ -369,7 +365,7 @@ class FileTargetWriterTest {
         var writer = FileTargetWriter.builder().filePath(file).format("nt").build();
 
         // When / Then - close without open must be safe (open may have failed mid-way)
-        writer.close();
+        assertDoesNotThrow(writer::close);
     }
 
     @Test
@@ -386,7 +382,7 @@ class FileTargetWriterTest {
 
         // Then - output is still valid and second close is a no-op
         var content = Files.readString(file);
-        assertThat(content, containsString("<http://example.org/subject>"));
+        assertThat(content).contains("<http://example.org/subject>");
     }
 
     @Test
@@ -396,7 +392,7 @@ class FileTargetWriterTest {
         try (var writer = FileTargetWriter.builder().filePath(file).format("nt").build()) {
             // When / Then
             var exception = assertThrows(IllegalStateException.class, () -> writer.write(TEST_STATEMENT));
-            assertThat(exception.getMessage(), containsString("not open or already closed"));
+            assertThat(exception.getMessage()).contains("not open or already closed");
         }
     }
 
@@ -420,7 +416,7 @@ class FileTargetWriterTest {
         try (var writer = FileTargetWriter.builder().filePath(file).format("nt").build()) {
             // When / Then - flush before open is a usage error, symmetric with write(Statement)
             var exception = assertThrows(IllegalStateException.class, writer::flush);
-            assertThat(exception.getMessage(), containsString("not open or already closed"));
+            assertThat(exception.getMessage()).contains("not open or already closed");
         }
     }
 
@@ -457,7 +453,7 @@ class FileTargetWriterTest {
 
         // When / Then - exception propagates
         var exception = assertThrows(RuntimeException.class, writer::close);
-        assertThat(exception.getMessage(), containsString("end-failure"));
+        assertThat(exception.getMessage()).contains("end-failure");
 
         // And - a second close must be a no-op (both fields are already nulled out)
         writer.close();
@@ -500,12 +496,12 @@ class FileTargetWriterTest {
         // When / Then - the end() exception propagates; the outputStream close IOException is
         // swallowed-and-logged
         var exception = assertThrows(RuntimeException.class, writer::close);
-        assertThat(exception.getMessage(), containsString("end-failure"));
+        assertThat(exception.getMessage()).contains("end-failure");
 
         // And - the primary exception's suppressed array is empty: the IOException from
         // outputStream.close() is logged rather than attached, per FileTargetWriter's documented
         // contract (see closeOutputStream)
-        assertThat(exception.getSuppressed().length, equalTo(0));
+        assertThat(exception.getSuppressed()).isEmpty();
 
         // And - a second close must be a no-op (serializer and outputStream nulled out)
         writer.close();

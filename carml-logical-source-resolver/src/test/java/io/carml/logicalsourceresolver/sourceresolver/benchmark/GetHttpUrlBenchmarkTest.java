@@ -1,8 +1,6 @@
 package io.carml.logicalsourceresolver.sourceresolver.benchmark;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpServer;
 import io.carml.logicalsourceresolver.sourceresolver.GetHttpUrl;
@@ -68,10 +66,10 @@ class GetHttpUrlBenchmarkTest {
         try (var inputStream = GetHttpUrl.getInstance()
                 .apply(serverUrl.toURI().resolve("/large").toURL())
                 .block()) {
-            assertThat(inputStream, is(notNullValue()));
+            assertThat(inputStream).isNotNull();
             var counter = new CountingOutputStream();
             inputStream.transferTo(counter);
-            assertThat(counter.bytes, is(totalBytes));
+            assertThat(counter.bytes).isEqualTo(totalBytes);
         }
     }
 
@@ -109,13 +107,13 @@ class GetHttpUrlBenchmarkTest {
             try (var inputStream = GetHttpUrl.getInstance()
                     .apply(serverUrl.toURI().resolve("/probe-" + totalBytes).toURL())
                     .block()) {
-                assertThat(inputStream, is(notNullValue()));
+                assertThat(inputStream).isNotNull();
                 var counter = new CountingOutputStream();
                 inputStream.transferTo(counter);
                 var elapsed = (System.nanoTime() - start) / 1_000_000;
                 System.out.printf(
                         "[probe] %s : OK, transferred=%d bytes, elapsed=%d ms%n", label, counter.bytes, elapsed);
-                assertThat(counter.bytes, is(totalBytes));
+                assertThat(counter.bytes).isEqualTo(totalBytes);
             }
             // Encourage GC between probes so the previous payload is reclaimed before the next.
             System.gc();

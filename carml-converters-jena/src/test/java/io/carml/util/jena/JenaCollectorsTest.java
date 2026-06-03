@@ -8,9 +8,7 @@ import static org.apache.jena.rdf.model.ResourceFactory.createPlainLiteral;
 import static org.apache.jena.rdf.model.ResourceFactory.createProperty;
 import static org.apache.jena.rdf.model.ResourceFactory.createResource;
 import static org.apache.jena.sparql.core.Quad.defaultGraphIRI;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.in;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -33,55 +31,48 @@ class JenaCollectorsTest {
         // Then
         datasetGraph
                 .listGraphNodes()
-                .forEachRemaining(node -> assertThat(
-                        node.getURI(),
-                        in(List.of(
-                                "http://example.org/graph1", "http://example.org/graph2", defaultGraphIRI.getURI()))));
+                .forEachRemaining(node -> assertThat(node.getURI())
+                        .isIn(List.of(
+                                "http://example.org/graph1", "http://example.org/graph2", defaultGraphIRI.getURI())));
 
         var graph1 = datasetGraph.getGraph(createURI("http://example.org/graph1"));
-        assertThat(graph1.stream().count(), is(2L));
-        assertThat(
-                graph1.contains(
+        assertThat(graph1.stream().count()).isEqualTo(2L);
+        assertThat(graph1.contains(
                         createURI("http://example.org/subject1"),
                         createURI(RDF.TYPE.stringValue()),
-                        createURI(RDFS.RESOURCE.stringValue())),
-                is(true));
-        assertThat(
-                graph1.contains(
+                        createURI(RDFS.RESOURCE.stringValue())))
+                .isTrue();
+        assertThat(graph1.contains(
                         createURI("http://example.org/subject1"),
                         createURI(RDFS.LABEL.stringValue()),
-                        createLiteralString("subject1")),
-                is(true));
+                        createLiteralString("subject1")))
+                .isTrue();
 
         var graph2 = datasetGraph.getGraph(createURI("http://example.org/graph2"));
-        assertThat(graph2.stream().count(), is(2L));
-        assertThat(
-                graph2.contains(
+        assertThat(graph2.stream().count()).isEqualTo(2L);
+        assertThat(graph2.contains(
                         createURI("http://example.org/subject2"),
                         createURI(RDF.TYPE.stringValue()),
-                        createURI(RDFS.RESOURCE.stringValue())),
-                is(true));
-        assertThat(
-                graph2.contains(
+                        createURI(RDFS.RESOURCE.stringValue())))
+                .isTrue();
+        assertThat(graph2.contains(
                         createURI("http://example.org/subject2"),
                         createURI(RDFS.LABEL.stringValue()),
-                        createLiteralString("subject2")),
-                is(true));
+                        createLiteralString("subject2")))
+                .isTrue();
 
         var defaultGraph = datasetGraph.getDefaultGraph();
-        assertThat(defaultGraph.stream().count(), is(2L));
-        assertThat(
-                defaultGraph.contains(
+        assertThat(defaultGraph.stream().count()).isEqualTo(2L);
+        assertThat(defaultGraph.contains(
                         createURI("http://example.org/subject"),
                         createURI(RDF.TYPE.stringValue()),
-                        createURI(RDFS.RESOURCE.stringValue())),
-                is(true));
-        assertThat(
-                defaultGraph.contains(
+                        createURI(RDFS.RESOURCE.stringValue())))
+                .isTrue();
+        assertThat(defaultGraph.contains(
                         createURI("http://example.org/subject"),
                         createURI(RDFS.LABEL.stringValue()),
-                        createLiteralString("subject")),
-                is(true));
+                        createLiteralString("subject")))
+                .isTrue();
     }
 
     @Test
@@ -94,55 +85,48 @@ class JenaCollectorsTest {
 
         // Then
         dataset.listModelNames()
-                .forEachRemaining(node -> assertThat(
-                        node.getURI(),
-                        in(List.of(
-                                "http://example.org/graph1", "http://example.org/graph2", defaultGraphIRI.getURI()))));
+                .forEachRemaining(node -> assertThat(node.getURI())
+                        .isIn(List.of(
+                                "http://example.org/graph1", "http://example.org/graph2", defaultGraphIRI.getURI())));
 
         var model1 = dataset.getNamedModel("http://example.org/graph1");
-        assertThat(model1.size(), is(2L));
-        assertThat(
-                model1.contains(
+        assertThat(model1.size()).isEqualTo(2L);
+        assertThat(model1.contains(
                         createResource("http://example.org/subject1"),
                         createProperty(RDF.TYPE.stringValue()),
-                        createResource(RDFS.RESOURCE.stringValue())),
-                is(true));
-        assertThat(
-                model1.contains(
+                        createResource(RDFS.RESOURCE.stringValue())))
+                .isTrue();
+        assertThat(model1.contains(
                         createResource("http://example.org/subject1"),
                         createProperty(RDFS.LABEL.stringValue()),
-                        createPlainLiteral("subject1")),
-                is(true));
+                        createPlainLiteral("subject1")))
+                .isTrue();
 
         var model2 = dataset.getNamedModel("http://example.org/graph2");
-        assertThat(model2.size(), is(2L));
-        assertThat(
-                model2.contains(
+        assertThat(model2.size()).isEqualTo(2L);
+        assertThat(model2.contains(
                         createResource("http://example.org/subject2"),
                         createProperty(RDF.TYPE.stringValue()),
-                        createResource(RDFS.RESOURCE.stringValue())),
-                is(true));
-        assertThat(
-                model2.contains(
+                        createResource(RDFS.RESOURCE.stringValue())))
+                .isTrue();
+        assertThat(model2.contains(
                         createResource("http://example.org/subject2"),
                         createProperty(RDFS.LABEL.stringValue()),
-                        createPlainLiteral("subject2")),
-                is(true));
+                        createPlainLiteral("subject2")))
+                .isTrue();
 
         var defaultModel = dataset.getDefaultModel();
-        assertThat(defaultModel.size(), is(2L));
-        assertThat(
-                defaultModel.contains(
+        assertThat(defaultModel.size()).isEqualTo(2L);
+        assertThat(defaultModel.contains(
                         createResource("http://example.org/subject"),
                         createProperty(RDF.TYPE.stringValue()),
-                        createResource(RDFS.RESOURCE.stringValue())),
-                is(true));
-        assertThat(
-                defaultModel.contains(
+                        createResource(RDFS.RESOURCE.stringValue())))
+                .isTrue();
+        assertThat(defaultModel.contains(
                         createResource("http://example.org/subject"),
                         createProperty(RDFS.LABEL.stringValue()),
-                        createPlainLiteral("subject")),
-                is(true));
+                        createPlainLiteral("subject")))
+                .isTrue();
     }
 
     private Stream<Quad> getTestQuads() {

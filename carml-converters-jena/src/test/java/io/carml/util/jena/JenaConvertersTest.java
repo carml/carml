@@ -1,12 +1,10 @@
 package io.carml.util.jena;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.eclipse.rdf4j.model.util.Values.iri;
 import static org.eclipse.rdf4j.model.util.Values.literal;
 import static org.eclipse.rdf4j.model.util.Values.triple;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Map;
@@ -78,8 +76,9 @@ class JenaConvertersTest {
         var node = JenaConverters.toNode(value);
 
         // Then
-        assertThat(nodeTypeChecker.test(node), is(true));
-        valueCheckers.forEach((valueChecker, expectedValue) -> assertThat(valueChecker.apply(node), is(expectedValue)));
+        assertThat(nodeTypeChecker.test(node)).isTrue();
+        valueCheckers.forEach((valueChecker, expectedValue) ->
+                assertThat(valueChecker.apply(node)).isEqualTo(expectedValue));
     }
 
     @Test
@@ -96,7 +95,7 @@ class JenaConvertersTest {
         var illegalArgumentException = assertThrows(IllegalArgumentException.class, () -> JenaConverters.toNode(value));
 
         // Then
-        assertThat(illegalArgumentException.getMessage(), startsWith("Unsupported value type"));
+        assertThat(illegalArgumentException.getMessage()).startsWith("Unsupported value type");
     }
 
     @Test
@@ -109,14 +108,14 @@ class JenaConvertersTest {
         var quad = JenaConverters.toQuad(statement);
 
         // Then
-        assertThat(quad.getSubject().getURI(), is("http://example.org/resource"));
+        assertThat(quad.getSubject().getURI()).isEqualTo("http://example.org/resource");
 
-        assertThat(quad.getPredicate().getURI(), is("http://www.w3.org/2000/01/rdf-schema#label"));
+        assertThat(quad.getPredicate().getURI()).isEqualTo("http://www.w3.org/2000/01/rdf-schema#label");
 
-        assertThat(quad.getObject().getLiteralLexicalForm(), is("bar"));
+        assertThat(quad.getObject().getLiteralLexicalForm()).isEqualTo("bar");
 
-        assertThat(quad.getObject().getLiteralLanguage(), is("nl"));
+        assertThat(quad.getObject().getLiteralLanguage()).isEqualTo("nl");
 
-        assertThat(quad.getGraph().getURI(), is("http://example.org/graph"));
+        assertThat(quad.getGraph().getURI()).isEqualTo("http://example.org/graph");
     }
 }

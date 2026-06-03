@@ -1,9 +1,6 @@
 package io.carml.engine;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -24,7 +21,7 @@ class CompositeObserverTest {
     void of_givenEmptyList_returnsNoOpObserver() {
         var result = CompositeObserver.of(List.of());
 
-        assertThat(result, is(instanceOf(NoOpObserver.class)));
+        assertThat(result).isInstanceOf(NoOpObserver.class);
     }
 
     @Test
@@ -33,7 +30,7 @@ class CompositeObserverTest {
 
         var result = CompositeObserver.of(List.of(single));
 
-        assertThat(result, is(sameInstance(single)));
+        assertThat(result).isSameAs(single);
     }
 
     @Test
@@ -43,7 +40,7 @@ class CompositeObserverTest {
 
         var result = CompositeObserver.of(List.of(first, second));
 
-        assertThat(result, is(instanceOf(CompositeObserver.class)));
+        assertThat(result).isInstanceOf(CompositeObserver.class);
     }
 
     @Test

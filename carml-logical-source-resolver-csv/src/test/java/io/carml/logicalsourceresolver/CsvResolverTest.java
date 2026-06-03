@@ -1,8 +1,6 @@
 package io.carml.logicalsourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import de.siegmar.fastcsv.reader.CsvParseException;
@@ -133,8 +131,7 @@ class CsvResolverTest {
         var evaluationResult = evaluation.apply(expression);
 
         // Then
-        assertThat(evaluationResult.isPresent(), is(true));
-        assertThat(evaluationResult.get(), is("1997"));
+        assertThat(evaluationResult).isPresent().contains("1997");
     }
 
     @Test
@@ -150,7 +147,7 @@ class CsvResolverTest {
         var evaluationResult = evaluation.apply("DoesNotExist");
 
         // Then
-        assertThat(evaluationResult.isPresent(), is(false));
+        assertThat(evaluationResult).isNotPresent();
     }
 
     @Test
@@ -180,11 +177,11 @@ class CsvResolverTest {
 
         var result = parser.apply("name,age\nalice,30\nbob,25");
 
-        assertThat(result.size(), is(2));
-        assertThat(result.get(0).getField("name"), is("alice"));
-        assertThat(result.get(0).getField("age"), is("30"));
-        assertThat(result.get(1).getField("name"), is("bob"));
-        assertThat(result.get(1).getField("age"), is("25"));
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getField("name")).isEqualTo("alice");
+        assertThat(result.get(0).getField("age")).isEqualTo("30");
+        assertThat(result.get(1).getField("name")).isEqualTo("bob");
+        assertThat(result.get(1).getField("age")).isEqualTo("25");
     }
 
     @Test
@@ -194,9 +191,9 @@ class CsvResolverTest {
 
         var result = parser.apply("item,price\nsword,1500");
 
-        assertThat(result.size(), is(1));
-        assertThat(result.get(0).getField("item"), is("sword"));
-        assertThat(result.get(0).getField("price"), is("1500"));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getField("item")).isEqualTo("sword");
+        assertThat(result.get(0).getField("price")).isEqualTo("1500");
     }
 
     @Test
@@ -262,7 +259,7 @@ class CsvResolverTest {
         recordResolver.apply(resolvedSource).blockLast();
 
         // Then
-        assertThat(customFactoryUsed.get(), is(true));
+        assertThat(customFactoryUsed.get()).isTrue();
     }
 
     @Test
@@ -273,7 +270,7 @@ class CsvResolverTest {
 
         // When / Then
         var exception = assertThrows(LogicalSourceResolverException.class, () -> parser.apply("id,name,age\n6,Phoebe"));
-        assertThat(exception.getMessage(), containsString("has 2 field(s), but the header has 3"));
+        assertThat(exception.getMessage()).contains("has 2 field(s), but the header has 3");
     }
 
     @Test

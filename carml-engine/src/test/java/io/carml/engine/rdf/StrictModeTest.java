@@ -1,9 +1,6 @@
 package io.carml.engine.rdf;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -34,8 +31,8 @@ class StrictModeTest {
                 .collect(ModelCollector.toTreeModel());
         var exception = assertThrows(NonExistentReferenceException.class, resultMono::block);
 
-        assertThat(exception.getMessage(), containsString("$.THIS_VALUE_DOES_NOT_EXIST"));
-        assertThat(exception.getMessage(), containsString("never produced a non-null result"));
+        assertThat(exception.getMessage()).contains("$.THIS_VALUE_DOES_NOT_EXIST");
+        assertThat(exception.getMessage()).contains("never produced a non-null result");
     }
 
     @Test
@@ -51,7 +48,7 @@ class StrictModeTest {
                 .collect(ModelCollector.toTreeModel())
                 .block());
 
-        assertThat(model, is(notNullValue()));
+        assertThat(model).isNotNull();
     }
 
     @Test
@@ -80,8 +77,7 @@ class StrictModeTest {
                 .collect(ModelCollector.toTreeModel())
                 .block());
 
-        assertThat(model, is(notNullValue()));
-        assertThat(model.size(), is(21));
+        assertThat(model).isNotNull().hasSize(21);
     }
 
     @Test

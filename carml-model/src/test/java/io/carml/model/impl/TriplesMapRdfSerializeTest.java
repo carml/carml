@@ -1,7 +1,6 @@
 package io.carml.model.impl;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.model.Resource;
 import io.carml.model.TriplesMap;
@@ -38,7 +37,7 @@ class TriplesMapRdfSerializeTest {
                 .flatMap(Model::stream)
                 .collect(ModelCollector.toModel());
 
-        assertThat(model, is(modelReloaded));
+        assertThat(model).isEqualTo(modelReloaded);
     }
 
     @Test
@@ -56,7 +55,7 @@ class TriplesMapRdfSerializeTest {
                 .flatMap(Model::stream)
                 .collect(ModelCollector.toModel());
 
-        assertThat(model, is(modelReloaded));
+        assertThat(model).isEqualTo(modelReloaded);
     }
 
     @Test
@@ -74,7 +73,7 @@ class TriplesMapRdfSerializeTest {
                 .flatMap(Model::stream)
                 .collect(ModelCollector.toModel());
 
-        assertThat(model, is(modelReloaded));
+        assertThat(model).isEqualTo(modelReloaded);
     }
 
     @Test
@@ -92,6 +91,6 @@ class TriplesMapRdfSerializeTest {
                 .flatMap(Model::stream)
                 .collect(ModelCollector.toModel());
 
-        assertThat(model, is(modelReloaded));
+        assertThat(model).isEqualTo(modelReloaded);
     }
 }

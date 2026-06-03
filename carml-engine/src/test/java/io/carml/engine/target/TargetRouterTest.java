@@ -1,10 +1,6 @@
 package io.carml.engine.target;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.emptyArray;
-import static org.hamcrest.Matchers.hasItemInArray;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -63,7 +59,7 @@ class TargetRouterTest {
             // Then
             verify(targetWriter).write(statement);
             verifyNoInteractions(defaultWriter);
-            assertThat(router.getWrittenCount(), is(1L));
+            assertThat(router.getWrittenCount()).isEqualTo(1L);
         }
     }
 
@@ -88,7 +84,7 @@ class TargetRouterTest {
             router.onStatementGenerated(mapping, viewIteration, statement, Set.of());
 
             // Then - no writers to interact with, statement is silently dropped
-            assertThat(router.hasDefaultWriter(), is(false));
+            assertThat(router.hasDefaultWriter()).isFalse();
         }
     }
 
@@ -109,7 +105,7 @@ class TargetRouterTest {
             verify(writer2).write(statement);
             // Pin the "once per invocation, not per writer write" contract: a statement routed
             // to N targets is written N times to writers but counted once at the router.
-            assertThat(router.getWrittenCount(), is(1L));
+            assertThat(router.getWrittenCount()).isEqualTo(1L);
         }
     }
 
@@ -124,9 +120,10 @@ class TargetRouterTest {
             // When / Then - missing writer is a configuration bug that must surface as error, not
             // be silently dropped. This avoids producing incomplete RDF output for a misconfigured
             // mapping.
+            var declaredTargets = Set.of(declaredTarget);
             assertThrows(
                     IllegalStateException.class,
-                    () -> router.onStatementGenerated(mapping, viewIteration, statement, Set.of(declaredTarget)));
+                    () -> router.onStatementGenerated(mapping, viewIteration, statement, declaredTargets));
             verifyNoInteractions(unrelatedWriter);
         }
     }
@@ -211,10 +208,10 @@ class TargetRouterTest {
             }
 
             startGate.countDown();
-            assertThat(finishGate.await(5, TimeUnit.SECONDS), is(true));
+            assertThat(finishGate.await(5, TimeUnit.SECONDS)).isTrue();
 
             // Then
-            assertThat(failures.get(), is(0));
+            assertThat(failures.get()).isZero();
             verify(targetWriter, times(1)).open();
         } finally {
             executor.shutdownNow();
@@ -239,7 +236,7 @@ class TargetRouterTest {
             var thrown = assertThrows(RuntimeException.class, router::open);
 
             // Then - the failing writer's exception is rethrown as-is
-            assertThat(thrown, sameInstance(boom));
+            assertThat(thrown).isSameAs(boom);
 
             // The target writer was opened; rollback must have closed it.
             verify(targetWriter).open();
@@ -251,7 +248,7 @@ class TargetRouterTest {
             verify(defaultWriter, never()).close();
 
             // No suppressed exceptions since rollback succeeded cleanly
-            assertThat(thrown.getSuppressed(), is(emptyArray()));
+            assertThat(thrown.getSuppressed()).isEmpty();
         }
     }
 
@@ -275,8 +272,8 @@ class TargetRouterTest {
             var thrown = assertThrows(RuntimeException.class, router::open);
 
             // Then
-            assertThat(thrown, sameInstance(openFailure));
-            assertThat(thrown.getSuppressed(), hasItemInArray(closeFailure));
+            assertThat(thrown).isSameAs(openFailure);
+            assertThat(thrown.getSuppressed()).contains(closeFailure);
         }
     }
 
@@ -358,7 +355,7 @@ class TargetRouterTest {
         // block so there is no explicit close() call on the auto-closeable resource.
         try (var router = new TargetRouter(Map.of(target, targetWriter), defaultWriter)) {
             // no-op body; close is invoked via try-with-resources
-            assertThat(router.hasDefaultWriter(), is(true));
+            assertThat(router.hasDefaultWriter()).isTrue();
         }
 
         // Then
@@ -497,21 +494,21 @@ class TargetRouterTest {
         try (var router =
                 new TargetRouter(Map.of(target1, mock(TargetWriter.class), target2, mock(TargetWriter.class)), null)) {
             // Then
-            assertThat(router.getLogicalTargets(), is(Set.of(target1, target2)));
+            assertThat(router.getLogicalTargets()).isEqualTo(Set.of(target1, target2));
         }
     }
 
     @Test
     void hasDefaultWriter_withDefault_returnsTrue() {
         try (var router = new TargetRouter(Map.of(), mock(TargetWriter.class))) {
-            assertThat(router.hasDefaultWriter(), is(true));
+            assertThat(router.hasDefaultWriter()).isTrue();
         }
     }
 
     @Test
     void hasDefaultWriter_withoutDefault_returnsFalse() {
         try (var router = new TargetRouter(Map.of(), null)) {
-            assertThat(router.hasDefaultWriter(), is(false));
+            assertThat(router.hasDefaultWriter()).isFalse();
         }
     }
 
@@ -566,7 +563,7 @@ class TargetRouterTest {
 
         try (var router = new TargetRouter(Map.of(logicalTarget, targetWriter), defaultWriter)) {
             // Then
-            assertThat(router.getTargetWriterCount(), is(2));
+            assertThat(router.getTargetWriterCount()).isEqualTo(2);
         }
     }
 
@@ -578,7 +575,7 @@ class TargetRouterTest {
 
         try (var router = new TargetRouter(Map.of(logicalTarget, targetWriter), null)) {
             // Then - the count reflects only registered writers when there is no default.
-            assertThat(router.getTargetWriterCount(), is(1));
+            assertThat(router.getTargetWriterCount()).isEqualTo(1);
         }
     }
 
@@ -590,7 +587,7 @@ class TargetRouterTest {
 
         try (var router = new TargetRouter(Map.of(logicalTarget, targetWriter), null)) {
             // Then
-            assertThat(router.getWrittenCount(), is(0L));
+            assertThat(router.getWrittenCount()).isZero();
         }
     }
 
@@ -606,7 +603,7 @@ class TargetRouterTest {
 
             // Then
             verify(defaultWriter).write(statement);
-            assertThat(router.getWrittenCount(), is(1L));
+            assertThat(router.getWrittenCount()).isEqualTo(1L);
         }
     }
 
@@ -620,7 +617,7 @@ class TargetRouterTest {
             router.onStatementGenerated(mapping, viewIteration, statement, Set.of());
 
             // Then - statement was dropped; nothing was "written".
-            assertThat(router.getWrittenCount(), is(0L));
+            assertThat(router.getWrittenCount()).isZero();
         }
     }
 
@@ -642,9 +639,10 @@ class TargetRouterTest {
         router.close();
 
         // When / Then
+        var logicalTargets = Set.of(logicalTarget);
         var exception = assertThrows(
                 IllegalStateException.class,
-                () -> router.onStatementGenerated(mapping, viewIteration, statement, Set.of(logicalTarget)));
-        assertThat(exception.getMessage(), is("writer already closed"));
+                () -> router.onStatementGenerated(mapping, viewIteration, statement, logicalTargets));
+        assertThat(exception.getMessage()).isEqualTo("writer already closed");
     }
 }

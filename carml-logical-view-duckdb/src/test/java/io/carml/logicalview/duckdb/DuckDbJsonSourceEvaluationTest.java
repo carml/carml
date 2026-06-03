@@ -1,7 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,7 +18,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.name");
 
-            assertThat(result, is(Optional.of("Alice")));
+            assertThat(result).isEqualTo(Optional.of("Alice"));
         }
 
         @Test
@@ -28,7 +27,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.age");
 
-            assertThat(result, is(Optional.of("30")));
+            assertThat(result).isEqualTo(Optional.of("30"));
         }
 
         @Test
@@ -37,7 +36,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.active");
 
-            assertThat(result, is(Optional.of("true")));
+            assertThat(result).isEqualTo(Optional.of("true"));
         }
 
         @Test
@@ -46,7 +45,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.name");
 
-            assertThat(result, is(Optional.empty()));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -55,7 +54,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.missing");
 
-            assertThat(result, is(Optional.empty()));
+            assertThat(result).isEmpty();
         }
     }
 
@@ -68,7 +67,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.values[*]");
 
-            assertThat(result, is(Optional.of(List.of("a", "b", "c"))));
+            assertThat(result).isEqualTo(Optional.of(List.of("a", "b", "c")));
         }
 
         @Test
@@ -77,7 +76,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.values.*");
 
-            assertThat(result, is(Optional.of(List.of("1", "2", "3"))));
+            assertThat(result).isEqualTo(Optional.of(List.of("1", "2", "3")));
         }
 
         @Test
@@ -86,7 +85,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.values[*]");
 
-            assertThat(result, is(Optional.empty()));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -95,7 +94,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.values[*]");
 
-            assertThat(result, is(Optional.empty()));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -104,7 +103,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.values[*]");
 
-            assertThat(result, is(Optional.of(List.of("a", "c"))));
+            assertThat(result).isEqualTo(Optional.of(List.of("a", "c")));
         }
 
         @Test
@@ -113,7 +112,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.values[*]");
 
-            assertThat(result, is(Optional.of(List.of("1", "2", "3"))));
+            assertThat(result).isEqualTo(Optional.of(List.of("1", "2", "3")));
         }
     }
 
@@ -126,7 +125,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.items[*]");
 
-            assertThat(result, is(Optional.empty()));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -135,7 +134,7 @@ class DuckDbJsonSourceEvaluationTest {
 
             var result = eval.apply("$.items[*].name");
 
-            assertThat(result, is(Optional.of(List.of("a", "b"))));
+            assertThat(result).isEqualTo(Optional.of(List.of("a", "b")));
         }
     }
 
@@ -146,9 +145,9 @@ class DuckDbJsonSourceEvaluationTest {
         void apply_calledMultipleTimes_returnCorrectResults() {
             var eval = new DuckDbJsonSourceEvaluation("{\"id\": \"x\", \"values\": [\"1\", \"2\"]}");
 
-            assertThat(eval.apply("$.id"), is(Optional.of("x")));
-            assertThat(eval.apply("$.values[*]"), is(Optional.of(List.of("1", "2"))));
-            assertThat(eval.apply("$.missing"), is(Optional.empty()));
+            assertThat(eval.apply("$.id")).isEqualTo(Optional.of("x"));
+            assertThat(eval.apply("$.values[*]")).isEqualTo(Optional.of(List.of("1", "2")));
+            assertThat(eval.apply("$.missing")).isEmpty();
         }
     }
 }

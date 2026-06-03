@@ -1,9 +1,7 @@
 package io.carml.engine.rdf;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Models.isomorphic;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.greaterThan;
-import static org.hamcrest.Matchers.is;
 
 import io.carml.output.FastNTriplesSerializer;
 import io.carml.util.RmlMappingLoader;
@@ -104,14 +102,13 @@ class BytePipelineEquivalenceTest {
 
         // Sanity check: both models should have the expected number of triples
         // 3 persons x (1 rdf:type + 1 ex:name + 1 ex:age) = 9 triples
-        assertThat(statementModel.size(), is(9));
-        assertThat(byteModel.size(), is(9));
+        assertThat(statementModel).hasSize(9);
+        assertThat(byteModel).hasSize(9);
 
         // Core assertion: the two models must be isomorphic
-        assertThat(
-                "Byte pipeline output must be isomorphic to Statement pipeline output",
-                isomorphic(byteModel, statementModel),
-                is(true));
+        assertThat(isomorphic(byteModel, statementModel))
+                .as("Byte pipeline output must be isomorphic to Statement pipeline output")
+                .isTrue();
     }
 
     @Test
@@ -133,7 +130,7 @@ class BytePipelineEquivalenceTest {
         });
 
         var nquadBytes = output.toByteArray();
-        assertThat("NQuads output should not be empty", nquadBytes.length, greaterThan(0));
+        assertThat(nquadBytes).as("NQuads output should not be empty").hasSizeGreaterThan(0);
 
         // For a mapping with no graph maps, N-Quads output has no graph field per line,
         // which means it is valid N-Triples too. Parse as N-Quads to verify validity.
@@ -142,11 +139,10 @@ class BytePipelineEquivalenceTest {
         // Also parse as N-Triples (no-graph lines are valid NT)
         var ntModel = parseNTriples(nquadBytes);
 
-        assertThat(nquadModel.size(), is(9));
-        assertThat(
-                "N-Quads and N-Triples parse should produce isomorphic models for graph-less mapping",
-                isomorphic(nquadModel, ntModel),
-                is(true));
+        assertThat(nquadModel).hasSize(9);
+        assertThat(isomorphic(nquadModel, ntModel))
+                .as("N-Quads and N-Triples parse should produce isomorphic models for graph-less mapping")
+                .isTrue();
     }
 
     @Test
@@ -176,7 +172,9 @@ class BytePipelineEquivalenceTest {
         FastNTriplesSerializer.withDefaults().serialize(Flux.fromIterable(model1), reserializedOutput);
         var model2 = parseNTriples(reserializedOutput.toByteArray());
 
-        assertThat("Round-tripped model must be isomorphic to original", isomorphic(model1, model2), is(true));
+        assertThat(isomorphic(model1, model2))
+                .as("Round-tripped model must be isomorphic to original")
+                .isTrue();
     }
 
     private static Model parseNTriples(byte[] data) throws IOException {

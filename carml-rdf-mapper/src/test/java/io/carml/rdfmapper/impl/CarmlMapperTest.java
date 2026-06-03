@@ -1,7 +1,6 @@
 package io.carml.rdfmapper.impl;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.collection.IsCollectionWithSize.hasSize;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -39,7 +38,7 @@ class CarmlMapperTest {
 
         // Then
         var acquaintances = manu.getKnows();
-        assertThat(acquaintances, hasSize(6));
+        assertThat(acquaintances).hasSize(6);
     }
 
     @Test
@@ -53,7 +52,7 @@ class CarmlMapperTest {
 
         // Then
         var friends = manu.getFriends();
-        assertThat(friends, hasSize(3));
+        assertThat(friends).hasSize(3);
     }
 
     void mapper_ifContainsCachedMappings_UsesThem() {

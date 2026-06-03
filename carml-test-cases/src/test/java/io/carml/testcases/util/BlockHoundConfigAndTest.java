@@ -1,6 +1,6 @@
 package io.carml.testcases.util;
 
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.auto.service.AutoService;
 import java.util.concurrent.ExecutionException;
@@ -35,9 +35,9 @@ class BlockHoundConfigAndTest {
             Schedulers.parallel().schedule(task);
 
             task.get(10, TimeUnit.SECONDS);
-            assertThat("should fail", false);
+            assertThat(Boolean.FALSE).as("should fail").isTrue();
         } catch (ExecutionException | InterruptedException | TimeoutException e) {
-            assertThat("detected", e.getCause() instanceof BlockingOperationError);
+            assertThat(e.getCause()).as("detected").isInstanceOf(BlockingOperationError.class);
         }
     }
 }

@@ -1,7 +1,6 @@
 package io.carml.logicalview.duckdb.benchmark;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.greaterThan;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.logicalview.DefaultLogicalViewEvaluatorFactory;
@@ -112,14 +111,12 @@ class EvaluatorBenchmarkTest {
             LOG.info("");
 
             // Sanity check: both evaluators produce the same number of triples
-            assertThat(
-                    "DuckDB should produce triples for JSON %d records".formatted(count),
-                    duckDbResult.tripleCount,
-                    greaterThan(0L));
-            assertThat(
-                    "Reactive should produce triples for JSON %d records".formatted(count),
-                    reactiveResult.tripleCount,
-                    greaterThan(0L));
+            assertThat(duckDbResult.tripleCount)
+                    .as("DuckDB should produce triples for JSON %d records".formatted(count))
+                    .isGreaterThan(0L);
+            assertThat(reactiveResult.tripleCount)
+                    .as("Reactive should produce triples for JSON %d records".formatted(count))
+                    .isGreaterThan(0L);
         }
     }
 
@@ -150,14 +147,12 @@ class EvaluatorBenchmarkTest {
             LOG.info("{}", formatSpeedupRow("CSV", count, duckDbResult.durationMs, reactiveResult.durationMs));
             LOG.info("");
 
-            assertThat(
-                    "DuckDB should produce triples for CSV %d records".formatted(count),
-                    duckDbResult.tripleCount,
-                    greaterThan(0L));
-            assertThat(
-                    "Reactive should produce triples for CSV %d records".formatted(count),
-                    reactiveResult.tripleCount,
-                    greaterThan(0L));
+            assertThat(duckDbResult.tripleCount)
+                    .as("DuckDB should produce triples for CSV %d records".formatted(count))
+                    .isGreaterThan(0L);
+            assertThat(reactiveResult.tripleCount)
+                    .as("Reactive should produce triples for CSV %d records".formatted(count))
+                    .isGreaterThan(0L);
         }
     }
 
@@ -241,8 +236,8 @@ class EvaluatorBenchmarkTest {
             LOG.info("{}", formatSpeedupRow("JSON 2TM", count, duckDbResult.durationMs, reactiveResult.durationMs));
             LOG.info("");
 
-            assertThat(duckDbResult.tripleCount(), greaterThan(0L));
-            assertThat(reactiveResult.tripleCount(), greaterThan(0L));
+            assertThat(duckDbResult.tripleCount()).isGreaterThan(0L);
+            assertThat(reactiveResult.tripleCount()).isGreaterThan(0L);
         }
     }
 
@@ -273,10 +268,9 @@ class EvaluatorBenchmarkTest {
             LOG.info("{}", formatRow("Nested JSON", count, "DuckDB", duckDbResult));
             LOG.info("");
 
-            assertThat(
-                    "DuckDB should produce triples for nested JSON %d records".formatted(count),
-                    duckDbResult.tripleCount,
-                    greaterThan(0L));
+            assertThat(duckDbResult.tripleCount)
+                    .as("DuckDB should produce triples for nested JSON %d records".formatted(count))
+                    .isGreaterThan(0L);
         }
     }
 
@@ -459,8 +453,8 @@ class EvaluatorBenchmarkTest {
             }
             LOG.info("");
 
-            assertThat(duckBytes.tripleCount(), greaterThan(0L));
-            assertThat(reactBytes.tripleCount(), greaterThan(0L));
+            assertThat(duckBytes.tripleCount()).isGreaterThan(0L);
+            assertThat(reactBytes.tripleCount()).isGreaterThan(0L);
         }
     }
 

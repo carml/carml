@@ -1,9 +1,6 @@
 package io.carml.output;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
@@ -25,7 +22,7 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(result, is("<http://example.org/s> <http://example.org/p> <http://example.org/o> .\n"));
+        assertThat(result).isEqualTo("<http://example.org/s> <http://example.org/p> <http://example.org/o> .\n");
     }
 
     @Test
@@ -36,8 +33,8 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(
-                result, is("_:node1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Thing> .\n"));
+        assertThat(result)
+                .isEqualTo("_:node1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Thing> .\n");
     }
 
     @Test
@@ -48,7 +45,7 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(result, is("<http://example.org/s> <http://example.org/name> \"Hello World\" .\n"));
+        assertThat(result).isEqualTo("<http://example.org/s> <http://example.org/name> \"Hello World\" .\n");
     }
 
     @Test
@@ -59,7 +56,7 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(result, is("<http://example.org/s> <http://example.org/label> \"Bonjour\"@fr .\n"));
+        assertThat(result).isEqualTo("<http://example.org/s> <http://example.org/label> \"Bonjour\"@fr .\n");
     }
 
     @Test
@@ -70,10 +67,9 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://example.org/age>"
-                        + " \"42\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://example.org/age>"
+                        + " \"42\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n");
     }
 
     @Test
@@ -84,8 +80,9 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(result, is("<http://example.org/s> <http://example.org/name> \"Alice\" .\n"));
-        assertThat(result, not(containsString("^^")));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://example.org/name> \"Alice\" .\n")
+                .doesNotContain("^^");
     }
 
     @Test
@@ -96,9 +93,9 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://example.org/desc>" + " \"say \\\"hello\\\"\\nand\\t\\\\done\" .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://example.org/desc>"
+                        + " \"say \\\"hello\\\"\\nand\\t\\\\done\" .\n");
     }
 
     @Test
@@ -110,7 +107,7 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(result, containsString("<http://example.org/résumé>"));
+        assertThat(result).contains("<http://example.org/résumé>");
     }
 
     @Test
@@ -122,10 +119,9 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNQuad(subject, predicate, object, graph), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://example.org/p>"
-                        + " <http://example.org/o> <http://example.org/g> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://example.org/p>"
+                        + " <http://example.org/o> <http://example.org/g> .\n");
     }
 
     @Test
@@ -137,7 +133,7 @@ class NTriplesTermEncoderTest {
         var nquad = new String(encoder.encodeNQuad(subject, predicate, object, null), StandardCharsets.UTF_8);
         var ntriple = new String(encoder.encodeNTriple(subject, predicate, object), StandardCharsets.UTF_8);
 
-        assertThat(nquad, is(ntriple));
+        assertThat(nquad).isEqualTo(ntriple);
     }
 
     @Test
@@ -149,16 +145,15 @@ class NTriplesTermEncoderTest {
 
         var result = new String(encoder.encodeNQuad(subject, predicate, object, graph), StandardCharsets.UTF_8);
 
-        assertThat(result, is("<http://example.org/s> <http://example.org/p> <http://example.org/o> _:g1 .\n"));
+        assertThat(result).isEqualTo("<http://example.org/s> <http://example.org/p> <http://example.org/o> _:g1 .\n");
     }
 
     @Test
     void builder_zeroCacheSize_throws() {
         try {
             NTriplesTermEncoder.builder().cacheMaxSize(0);
-            assertThat("Expected exception", is(not("Expected exception")));
         } catch (IllegalArgumentException expected) {
-            assertThat(expected.getMessage(), is("Cache max size must be positive, got 0"));
+            assertThat(expected.getMessage()).isEqualTo("Cache max size must be positive, got 0");
         }
     }
 
@@ -166,9 +161,8 @@ class NTriplesTermEncoderTest {
     void builder_negativeCacheSize_throws() {
         try {
             NTriplesTermEncoder.builder().cacheMaxSize(-5);
-            assertThat("Expected exception", is(not("Expected exception")));
         } catch (IllegalArgumentException expected) {
-            assertThat(expected.getMessage(), is("Cache max size must be positive, got -5"));
+            assertThat(expected.getMessage()).isEqualTo("Cache max size must be positive, got -5");
         }
     }
 
@@ -189,8 +183,8 @@ class NTriplesTermEncoderTest {
         // Re-encode with pred1 after eviction
         var result3 = new String(smallEncoder.encodeNTriple(subject, pred1, object), StandardCharsets.UTF_8);
 
-        assertThat(result1, containsString("<http://example.org/pred1>"));
-        assertThat(result2, containsString("<http://example.org/pred2>"));
-        assertThat(result3, is(result1));
+        assertThat(result1).contains("<http://example.org/pred1>");
+        assertThat(result2).contains("<http://example.org/pred2>");
+        assertThat(result3).isEqualTo(result1);
     }
 }

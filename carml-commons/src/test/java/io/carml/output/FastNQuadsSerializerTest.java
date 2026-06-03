@@ -1,10 +1,7 @@
 package io.carml.output;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Models.isomorphic;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -42,9 +39,9 @@ class FastNQuadsSerializerTest {
 
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/subject> <http://example.org/predicate> <http://example.org/object> .\n"));
+        assertThat(result)
+                .isEqualTo(
+                        "<http://example.org/subject> <http://example.org/predicate> <http://example.org/object> .\n");
     }
 
     // --- Statement with IRI graph ---
@@ -59,10 +56,9 @@ class FastNQuadsSerializerTest {
 
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/subject> <http://example.org/predicate>"
-                        + " <http://example.org/object> <http://example.org/graph> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/subject> <http://example.org/predicate>"
+                        + " <http://example.org/object> <http://example.org/graph> .\n");
     }
 
     // --- Statement with BNode graph ---
@@ -77,10 +73,9 @@ class FastNQuadsSerializerTest {
 
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
 
-        assertThat(
-                result,
-                is("<http://example.org/subject> <http://example.org/predicate>"
-                        + " <http://example.org/object> _:g1 .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/subject> <http://example.org/predicate>"
+                        + " <http://example.org/object> _:g1 .\n");
     }
 
     // --- Parameterized term type cases with graph ---
@@ -151,7 +146,7 @@ class FastNQuadsSerializerTest {
     @MethodSource("termTypesWithGraphCases")
     void serializeStatement_termTypesWithGraph(String name, Statement statement, String expected) {
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
-        assertThat(result, is(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     // --- Literal escaping with graph context ---
@@ -174,8 +169,7 @@ class FastNQuadsSerializerTest {
                 VF.createLiteral(input),
                 VF.createIRI("http://example.org/g"));
         var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
-        assertThat(result, containsString("\"" + expectedLiteral + "\""));
-        assertThat(result, containsString("<http://example.org/g>"));
+        assertThat(result).contains("\"" + expectedLiteral + "\"").contains("<http://example.org/g>");
     }
 
     // --- Multiple statements mixing default and named graphs ---
@@ -195,18 +189,17 @@ class FastNQuadsSerializerTest {
 
         var count = serializer.serialize(Flux.just(defaultGraphStmt, namedGraphStmt, bnodeGraphStmt), output);
 
-        assertThat(count, is(3L));
+        assertThat(count).isEqualTo(3L);
         var lines = output.toString(StandardCharsets.UTF_8).split("\n");
-        assertThat(lines.length, is(3));
+        assertThat(lines).hasSize(3);
         // Default graph line should not contain a 4th field before the dot
-        assertThat(
-                lines[0],
-                is("<http://example.org/s1>"
-                        + " <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Thing> ."));
+        assertThat(lines[0])
+                .isEqualTo("<http://example.org/s1>"
+                        + " <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Thing> .");
         // Named IRI graph line should contain the graph IRI
-        assertThat(lines[1], containsString("<http://example.org/graph1>"));
+        assertThat(lines[1]).contains("<http://example.org/graph1>");
         // BNode graph line should contain the bnode graph
-        assertThat(lines[2], containsString("_:g1"));
+        assertThat(lines[2]).contains("_:g1");
     }
 
     // --- Flux-level tests ---
@@ -217,8 +210,8 @@ class FastNQuadsSerializerTest {
 
         var count = serializer.serialize(Flux.empty(), output);
 
-        assertThat(count, is(0L));
-        assertThat(output.size(), is(0));
+        assertThat(count).isZero();
+        assertThat(output.size()).isZero();
     }
 
     @Test
@@ -232,12 +225,11 @@ class FastNQuadsSerializerTest {
 
         var count = serializer.serialize(Flux.just(statement), output);
 
-        assertThat(count, is(1L));
+        assertThat(count).isEqualTo(1L);
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(
-                result,
-                is("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing> <http://example.org/g> .\n"));
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> <http://example.org/g> .\n");
     }
 
     @Test
@@ -254,10 +246,10 @@ class FastNQuadsSerializerTest {
 
         var count = serializer.serialize(statements, output);
 
-        assertThat(count, is((long) statementCount));
+        assertThat(count).isEqualTo(statementCount);
         var result = output.toString(StandardCharsets.UTF_8);
         var lines = result.split("\n");
-        assertThat(lines.length, is(statementCount));
+        assertThat(lines).hasSize(statementCount);
     }
 
     // --- Builder validation ---
@@ -266,9 +258,8 @@ class FastNQuadsSerializerTest {
     void builder_invalidCacheMaxSize_throwsException() {
         try {
             FastNQuadsSerializer.builder().cacheMaxSize(-1);
-            assertThat("Expected exception", is(not("Expected exception")));
         } catch (IllegalArgumentException expected) {
-            assertThat(expected.getMessage(), is("Cache max size must be positive, got -1"));
+            assertThat(expected.getMessage()).isEqualTo("Cache max size must be positive, got -1");
         }
     }
 
@@ -307,8 +298,8 @@ class FastNQuadsSerializerTest {
         referenceModel.addAll(statements);
 
         // Use isomorphic comparison to handle blank node label differences
-        assertThat(fastModel.size(), is(statements.size()));
-        assertThat(isomorphic(fastModel, referenceModel), is(true));
+        assertThat(fastModel).hasSameSizeAs(statements);
+        assertThat(isomorphic(fastModel, referenceModel)).isTrue();
     }
 
     // --- Statement order preservation ---
@@ -327,10 +318,10 @@ class FastNQuadsSerializerTest {
         serializer.serialize(Flux.fromIterable(stmts), output);
 
         var lines = output.toString(StandardCharsets.UTF_8).split("\n");
-        assertThat(lines.length, is(5));
+        assertThat(lines).hasSize(5);
         for (int i = 0; i < 5; i++) {
-            assertThat(lines[i], containsString("http://example.org/s" + i));
-            assertThat(lines[i], containsString("http://example.org/g" + i));
+            assertThat(lines[i]).contains("http://example.org/s" + i);
+            assertThat(lines[i]).contains("http://example.org/g" + i);
         }
     }
 
@@ -347,9 +338,9 @@ class FastNQuadsSerializerTest {
 
         var count = serializer.serialize(Flux.just(stmt1, stmt2), output);
 
-        assertThat(count, is(2L));
+        assertThat(count).isEqualTo(2L);
         var result = output.toString(StandardCharsets.UTF_8);
         var occurrences = result.split("<http://example.org/shared-graph>").length - 1;
-        assertThat(occurrences, is(2));
+        assertThat(occurrences).isEqualTo(2);
     }
 }

@@ -1,8 +1,7 @@
 package io.carml.model.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.literal;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
 
 import io.carml.model.impl.template.TemplateParser;
 import org.junit.jupiter.api.Test;
@@ -18,7 +17,7 @@ class CarmlGraphMapTest {
         var adaptedGraphMap = graphMap.applyExpressionAdapter(ref -> "bar");
 
         // Then
-        assertThat(adaptedGraphMap, is(graphMap));
+        assertThat(adaptedGraphMap).isEqualTo(graphMap);
     }
 
     @Test
@@ -32,7 +31,7 @@ class CarmlGraphMapTest {
         // Then
         var expected = CarmlGraphMap.builder().reference("bar").build();
 
-        assertThat(adaptedGraphMap, is(expected));
+        assertThat(adaptedGraphMap).isEqualTo(expected);
     }
 
     @Test
@@ -50,7 +49,7 @@ class CarmlGraphMapTest {
                 .template(TemplateParser.getInstance().parse("{foo-baz}-{bar-baz}"))
                 .build();
 
-        assertThat(adaptedGraphMap, is(expected));
+        assertThat(adaptedGraphMap).isEqualTo(expected);
     }
 
     @Test
@@ -81,6 +80,6 @@ class CarmlGraphMapTest {
                         .build())
                 .build();
 
-        assertThat(adaptedGraphMap.getFunctionValue(), is(expected));
+        assertThat(adaptedGraphMap.getFunctionValue()).isEqualTo(expected);
     }
 }

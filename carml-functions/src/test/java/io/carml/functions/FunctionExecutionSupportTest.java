@@ -1,7 +1,6 @@
 package io.carml.functions;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.logicalsourceresolver.DatatypeMapper;
@@ -58,10 +57,10 @@ class FunctionExecutionSupportTest {
                 registry,
                 FunctionExecutionSupportTest::evaluate,
                 expressionEvaluation,
-                (DatatypeMapper) null,
+                null,
                 UnaryOperator.identity());
 
-        assertThat(result, contains(false));
+        assertThat(result).containsExactly(false);
     }
 
     @Test
@@ -77,10 +76,10 @@ class FunctionExecutionSupportTest {
                 registry,
                 FunctionExecutionSupportTest::evaluate,
                 expressionEvaluation,
-                (DatatypeMapper) null,
+                null,
                 UnaryOperator.identity());
 
-        assertThat(result, contains(true));
+        assertThat(result).containsExactly(true);
     }
 
     @Test
@@ -105,7 +104,7 @@ class FunctionExecutionSupportTest {
                         registry,
                         FunctionExecutionSupportTest::evaluate,
                         expressionEvaluation,
-                        (DatatypeMapper) null,
+                        null,
                         identity));
     }
 

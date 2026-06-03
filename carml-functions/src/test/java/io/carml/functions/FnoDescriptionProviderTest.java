@@ -1,11 +1,6 @@
 package io.carml.functions;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.vocab.Rdf.Fno;
 import io.carml.vocab.Rdf.Fnoi;
@@ -93,14 +88,14 @@ class FnoDescriptionProviderTest {
         var provider = new FnoDescriptionProvider(model);
         var functions = provider.getFunctions();
 
-        assertThat(functions, hasSize(1));
+        assertThat(functions).hasSize(1);
 
         var descriptor = functions.iterator().next();
-        assertThat(descriptor.getFunctionIri(), is(TO_UPPER_IRI));
-        assertThat(descriptor.getParameters(), hasSize(1));
-        assertThat(descriptor.getParameters().get(0).parameterIri(), is(VALUE_PARAM_IRI));
-        assertThat(descriptor.getParameters().get(0).type(), is(String.class));
-        assertThat(descriptor.getParameters().get(0).required(), is(true));
+        assertThat(descriptor.getFunctionIri()).isEqualTo(TO_UPPER_IRI);
+        assertThat(descriptor.getParameters()).hasSize(1);
+        assertThat(descriptor.getParameters().get(0).parameterIri()).isEqualTo(VALUE_PARAM_IRI);
+        assertThat(descriptor.getParameters().get(0).type()).isEqualTo(String.class);
+        assertThat(descriptor.getParameters().get(0).required()).isTrue();
     }
 
     @Test
@@ -110,12 +105,12 @@ class FnoDescriptionProviderTest {
         var provider = new FnoDescriptionProvider(model);
         var functions = provider.getFunctions();
 
-        assertThat(functions, hasSize(1));
+        assertThat(functions).hasSize(1);
 
         var descriptor = functions.iterator().next();
-        assertThat(descriptor.getParameters(), hasSize(2));
-        assertThat(descriptor.getParameters().get(0).parameterIri(), is(LEFT_PARAM_IRI));
-        assertThat(descriptor.getParameters().get(1).parameterIri(), is(RIGHT_PARAM_IRI));
+        assertThat(descriptor.getParameters()).hasSize(2);
+        assertThat(descriptor.getParameters().get(0).parameterIri()).isEqualTo(LEFT_PARAM_IRI);
+        assertThat(descriptor.getParameters().get(1).parameterIri()).isEqualTo(RIGHT_PARAM_IRI);
     }
 
     @Test
@@ -125,10 +120,10 @@ class FnoDescriptionProviderTest {
         var provider = new FnoDescriptionProvider(model);
         var descriptor = provider.getFunctions().iterator().next();
 
-        assertThat(descriptor.getReturns(), hasSize(1));
+        assertThat(descriptor.getReturns()).hasSize(1);
         var ret = descriptor.getReturns().get(0);
-        assertThat(ret.outputIri(), is(STRING_OUT_RESOURCE_IRI));
-        assertThat(ret.type(), is(String.class));
+        assertThat(ret.outputIri()).isEqualTo(STRING_OUT_RESOURCE_IRI);
+        assertThat(ret.type()).isEqualTo(String.class);
     }
 
     @Test
@@ -138,8 +133,8 @@ class FnoDescriptionProviderTest {
         var provider = new FnoDescriptionProvider(model);
         var descriptor = provider.getFunctions().iterator().next();
 
-        assertThat(descriptor.getParameters(), hasSize(1));
-        assertThat(descriptor.getParameters().get(0).required(), is(false));
+        assertThat(descriptor.getParameters()).hasSize(1);
+        assertThat(descriptor.getParameters().get(0).required()).isFalse();
     }
 
     @Test
@@ -151,7 +146,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -161,7 +156,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -170,7 +165,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -182,7 +177,7 @@ class FnoDescriptionProviderTest {
 
         var result = descriptor.execute(Map.of(VALUE_PARAM_IRI, "hello"));
 
-        assertThat(result, is("HELLO"));
+        assertThat(result).isEqualTo("HELLO");
     }
 
     @Test
@@ -191,7 +186,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -203,63 +198,65 @@ class FnoDescriptionProviderTest {
 
         var result = descriptor.execute(Map.of(LEFT_PARAM_IRI, "foo", RIGHT_PARAM_IRI, "bar"));
 
-        assertThat(result, is("foobar"));
+        assertThat(result).isEqualTo("foobar");
     }
 
     @Test
     void mapXsdType_returnsCorrectJavaType_givenXsdString() {
-        assertThat(FnoDescriptionProvider.mapXsdType(XSD.STRING), is(String.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(XSD.STRING)).isEqualTo(String.class);
     }
 
     @Test
     void mapXsdType_returnsCorrectJavaType_givenXsdInteger() {
-        assertThat(FnoDescriptionProvider.mapXsdType(XSD.INTEGER), is(Integer.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(XSD.INTEGER)).isEqualTo(Integer.class);
     }
 
     @Test
     void mapXsdType_returnsCorrectJavaType_givenXsdInt() {
-        assertThat(FnoDescriptionProvider.mapXsdType(XSD.INT), is(Integer.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(XSD.INT)).isEqualTo(Integer.class);
     }
 
     @Test
     void mapXsdType_returnsCorrectJavaType_givenXsdBoolean() {
-        assertThat(FnoDescriptionProvider.mapXsdType(XSD.BOOLEAN), is(Boolean.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(XSD.BOOLEAN)).isEqualTo(Boolean.class);
     }
 
     @Test
     void mapXsdType_returnsCorrectJavaType_givenXsdDouble() {
-        assertThat(FnoDescriptionProvider.mapXsdType(XSD.DOUBLE), is(Double.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(XSD.DOUBLE)).isEqualTo(Double.class);
     }
 
     @Test
     void mapXsdType_returnsCorrectJavaType_givenXsdFloat() {
-        assertThat(FnoDescriptionProvider.mapXsdType(XSD.FLOAT), is(Float.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(XSD.FLOAT)).isEqualTo(Float.class);
     }
 
     @Test
     void mapXsdType_returnsCorrectJavaType_givenXsdLong() {
-        assertThat(FnoDescriptionProvider.mapXsdType(XSD.LONG), is(Long.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(XSD.LONG)).isEqualTo(Long.class);
     }
 
     @Test
     void mapXsdType_returnsCorrectJavaType_givenXsdDecimal() {
-        assertThat(FnoDescriptionProvider.mapXsdType(XSD.DECIMAL), is(Double.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(XSD.DECIMAL)).isEqualTo(Double.class);
     }
 
     @Test
     void mapXsdType_returnsObjectClass_givenUnknownType() {
-        assertThat(FnoDescriptionProvider.mapXsdType(VF.createIRI("http://example.org/unknown")), is(Object.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(VF.createIRI("http://example.org/unknown")))
+                .isEqualTo(Object.class);
     }
 
     @Test
     void mapXsdType_returnsListClass_givenRdfList() {
-        assertThat(FnoDescriptionProvider.mapXsdType(RDF.LIST), is(List.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(RDF.LIST)).isEqualTo(List.class);
     }
 
     @Test
     void mapXsdType_returnsObjectClass_givenXsdAny() {
         // xsd:any is not a standard XSD type; verify it falls through to the default Object.class
-        assertThat(FnoDescriptionProvider.mapXsdType(VF.createIRI(XSD.NAMESPACE + "any")), is(Object.class));
+        assertThat(FnoDescriptionProvider.mapXsdType(VF.createIRI(XSD.NAMESPACE + "any")))
+                .isEqualTo(Object.class);
     }
 
     @Test
@@ -269,7 +266,7 @@ class FnoDescriptionProviderTest {
         var provider = new FnoDescriptionProvider(model);
         var functions = provider.getFunctions();
 
-        assertThat(functions, hasSize(2));
+        assertThat(functions).hasSize(2);
     }
 
     @Test
@@ -280,7 +277,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -290,10 +287,10 @@ class FnoDescriptionProviderTest {
         var provider = new FnoDescriptionProvider(model);
         var descriptor = provider.getFunctions().iterator().next();
 
-        assertThat(descriptor, is(notNullValue()));
-        assertThat(descriptor.getReturns(), hasSize(1));
-        assertThat(descriptor.getReturns().get(0).outputIri(), is(nullValue()));
-        assertThat(descriptor.getReturns().get(0).type(), is(Object.class));
+        assertThat(descriptor).isNotNull();
+        assertThat(descriptor.getReturns()).hasSize(1);
+        assertThat(descriptor.getReturns().get(0).outputIri()).isNull();
+        assertThat(descriptor.getReturns().get(0).type()).isEqualTo(Object.class);
     }
 
     @Test
@@ -305,10 +302,10 @@ class FnoDescriptionProviderTest {
         var descriptor = provider.getFunctions().iterator().next();
 
         var paramDesc = descriptor.getParameters().get(0);
-        assertThat(paramDesc.parameterIri(), is(VALUE_PARAM_IRI));
-        assertThat(paramDesc.predicateIri(), is(predicateIri));
-        assertThat(paramDesc.matches(predicateIri), is(true));
-        assertThat(paramDesc.matches(VALUE_PARAM_IRI), is(true));
+        assertThat(paramDesc.parameterIri()).isEqualTo(VALUE_PARAM_IRI);
+        assertThat(paramDesc.predicateIri()).isEqualTo(predicateIri);
+        assertThat(paramDesc.matches(predicateIri)).isTrue();
+        assertThat(paramDesc.matches(VALUE_PARAM_IRI)).isTrue();
     }
 
     @Test
@@ -322,7 +319,7 @@ class FnoDescriptionProviderTest {
 
         var result = descriptor.execute(Map.of(LEFT_PARAM_IRI, "A", RIGHT_PARAM_IRI, "B"));
 
-        assertThat(result, is("BA"));
+        assertThat(result).isEqualTo("BA");
     }
 
     @Test
@@ -334,7 +331,7 @@ class FnoDescriptionProviderTest {
 
         var result = descriptor.execute(Map.of(VALUE_PARAM_IRI, "hello"));
 
-        assertThat(result, is("HELLO!"));
+        assertThat(result).isEqualTo("HELLO!");
     }
 
     @Test
@@ -345,16 +342,16 @@ class FnoDescriptionProviderTest {
         var descriptor = provider.getFunctions().iterator().next();
 
         // No fno:Function declaration: parameters are synthesized from the Java method signature.
-        assertThat(descriptor.getParameters(), hasSize(1));
+        assertThat(descriptor.getParameters()).hasSize(1);
         var paramDesc = descriptor.getParameters().get(0);
-        assertThat(paramDesc.type(), is(String.class));
-        assertThat(paramDesc.parameterIri().stringValue(), is(TO_UPPER_IRI.stringValue() + "#param-0"));
-        assertThat(descriptor.getReturns(), hasSize(1));
-        assertThat(descriptor.getReturns().get(0).type(), is(String.class));
+        assertThat(paramDesc.type()).isEqualTo(String.class);
+        assertThat(paramDesc.parameterIri().stringValue()).isEqualTo(TO_UPPER_IRI.stringValue() + "#param-0");
+        assertThat(descriptor.getReturns()).hasSize(1);
+        assertThat(descriptor.getReturns().get(0).type()).isEqualTo(String.class);
 
         var result = descriptor.execute(Map.of(paramDesc.parameterIri(), "hi"));
 
-        assertThat(result, is("HI"));
+        assertThat(result).isEqualTo("HI");
     }
 
     @Test
@@ -365,8 +362,8 @@ class FnoDescriptionProviderTest {
         var provider = new FnoDescriptionProvider(model);
         var descriptor = provider.getFunctions().iterator().next();
 
-        assertThat(descriptor.getReturns(), hasSize(1));
-        assertThat(descriptor.getReturns().get(0).outputIri(), is(stringOutputIri));
+        assertThat(descriptor.getReturns()).hasSize(1);
+        assertThat(descriptor.getReturns().get(0).outputIri()).isEqualTo(stringOutputIri);
     }
 
     // -- Negative-path tests for fno:Mapping validation --
@@ -378,7 +375,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -388,7 +385,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -406,7 +403,7 @@ class FnoDescriptionProviderTest {
 
         // Only position 0 is given for a 2-arg method; contiguity check rejects (n=1, slot 0 only)
         // and the upstream method-arity filter then can't match — descriptor skipped.
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -421,7 +418,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -436,7 +433,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -458,7 +455,7 @@ class FnoDescriptionProviderTest {
 
         var provider = new FnoDescriptionProvider(model);
 
-        assertThat(provider.getFunctions(), is(empty()));
+        assertThat(provider.getFunctions()).isEmpty();
     }
 
     @Test
@@ -473,14 +470,14 @@ class FnoDescriptionProviderTest {
         var provider = new FnoDescriptionProvider(model);
         var descriptor = provider.getFunctions().iterator().next();
 
-        assertThat(descriptor.getReturns(), hasSize(1));
-        assertThat(descriptor.getReturns().get(0).outputIri(), is(stringOutputIri));
+        assertThat(descriptor.getReturns()).hasSize(1);
+        assertThat(descriptor.getReturns().get(0).outputIri()).isEqualTo(stringOutputIri);
 
         // Position map says left -> slot 1, right -> slot 0; static join concatenates with a dash:
         // join(slot0, slot1) = join(rightValue, leftValue) -> "B-A".
         var result = descriptor.execute(Map.of(leftParam, "A", rightParam, "B"));
 
-        assertThat(result, is("B-A"));
+        assertThat(result).isEqualTo("B-A");
     }
 
     // -- Model builders --

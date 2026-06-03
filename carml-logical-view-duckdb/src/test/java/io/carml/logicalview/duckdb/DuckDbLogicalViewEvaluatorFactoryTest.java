@@ -1,10 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -65,9 +61,9 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
-            assertThat(result.get().getLogicalViewEvaluator(), instanceOf(DuckDbLogicalViewEvaluator.class));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
+            assertThat(result.get().getLogicalViewEvaluator()).isInstanceOf(DuckDbLogicalViewEvaluator.class);
         }
 
         @Test
@@ -77,8 +73,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -88,8 +84,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -99,8 +95,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -110,8 +106,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -121,8 +117,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -132,8 +128,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -154,7 +150,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
+            assertThat(result).isPresent();
         }
 
         @Test
@@ -175,7 +171,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
+            assertThat(result).isPresent();
         }
     }
 
@@ -191,7 +187,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -201,7 +197,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -213,7 +209,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -228,7 +224,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -247,7 +243,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -266,7 +262,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -279,7 +275,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
     }
 
@@ -305,8 +301,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(outerView);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -319,8 +315,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -333,8 +329,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -347,7 +343,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -360,7 +356,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -375,8 +371,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -427,7 +423,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
     }
 
@@ -446,7 +442,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -459,7 +455,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -473,8 +469,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
     }
 
@@ -490,8 +486,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
                 var result = factory.match(view);
 
-                assertThat(result.isPresent(), is(true));
-                assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+                assertThat(result).isPresent();
+                assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
             }
         }
     }
@@ -508,8 +504,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
                 var result = factory.match(view);
 
-                assertThat(result.isPresent(), is(true));
-                assertThat(result.get().getLogicalViewEvaluator(), instanceOf(DuckDbLogicalViewEvaluator.class));
+                assertThat(result).isPresent();
+                assertThat(result.get().getLogicalViewEvaluator()).isInstanceOf(DuckDbLogicalViewEvaluator.class);
             }
         }
 
@@ -520,8 +516,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
                 var result = factory.match(view);
 
-                assertThat(result.isPresent(), is(true));
-                assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+                assertThat(result).isPresent();
+                assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
             }
         }
 
@@ -531,19 +527,27 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var dbFile = factory.getDatabasePath();
             var tempDir = dbFile.getParent();
-            assertThat("Database file should exist before close", Files.exists(dbFile), is(true));
+            assertThat(Files.exists(dbFile))
+                    .as("Database file should exist before close")
+                    .isTrue();
 
             factory.close();
 
-            assertThat("Database file should be deleted after close", Files.exists(dbFile), is(false));
-            assertThat("Temp directory should be deleted after close", Files.exists(tempDir), is(false));
+            assertThat(Files.exists(dbFile))
+                    .as("Database file should be deleted after close")
+                    .isFalse();
+            assertThat(Files.exists(tempDir))
+                    .as("Temp directory should be deleted after close")
+                    .isFalse();
         }
 
         @Test
         void createOnDisk_setsMemoryLimit() throws SQLException {
             try (var factory = DuckDbLogicalViewEvaluatorFactory.createOnDisk()) {
                 var dbPath = factory.getDatabasePath();
-                assertThat("On-disk factory should have a database path", dbPath, is(not(nullValue())));
+                assertThat(dbPath)
+                        .as("On-disk factory should have a database path")
+                        .isNotNull();
 
                 // Connect to the same on-disk database and verify memory_limit was reduced
                 try (var conn = DriverManager.getConnection("jdbc:duckdb:" + dbPath);
@@ -552,10 +556,10 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
                     rs.next();
                     var memLimit = rs.getString(1);
                     // memory_limit should be set (non-null, non-empty)
-                    assertThat("memory_limit should be configured", memLimit, is(not(nullValue())));
+                    assertThat(memLimit).as("memory_limit should be configured").isNotNull();
                     // Should not be the DuckDB default (80% of system memory).
                     // The exact value depends on system memory, but it should not be "0 bytes".
-                    assertThat("memory_limit should not be zero", memLimit, is(not("0 bytes")));
+                    assertThat(memLimit).as("memory_limit should not be zero").isNotEqualTo("0 bytes");
                 }
             }
         }
@@ -565,7 +569,9 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
             var factory = new DuckDbLogicalViewEvaluatorFactory();
             factory.close();
 
-            assertThat("Database path should be null for in-memory mode", factory.getDatabasePath(), is(nullValue()));
+            assertThat(factory.getDatabasePath())
+                    .as("Database path should be null for in-memory mode")
+                    .isNull();
         }
 
         @Test
@@ -577,7 +583,9 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
             // Second close must not throw
             factory.close();
 
-            assertThat("Database file should be deleted", Files.exists(dbFile), is(false));
+            assertThat(Files.exists(dbFile))
+                    .as("Database file should be deleted")
+                    .isFalse();
         }
     }
 
@@ -593,7 +601,9 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             factory.close();
 
-            assertThat("Scheduler should be disposed after factory close", scheduler.isDisposed(), is(true));
+            assertThat(scheduler.isDisposed())
+                    .as("Scheduler should be disposed after factory close")
+                    .isTrue();
         }
 
         @Test
@@ -603,7 +613,9 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             factory.close();
 
-            assertThat("Scheduler should be disposed after factory close", scheduler.isDisposed(), is(true));
+            assertThat(scheduler.isDisposed())
+                    .as("Scheduler should be disposed after factory close")
+                    .isTrue();
         }
 
         @Test
@@ -614,10 +626,9 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
             var factory = new DuckDbLogicalViewEvaluatorFactory(dedicatedConn);
             factory.close();
 
-            assertThat(
-                    "Shared boundedElastic must not be disposed",
-                    reactor.core.scheduler.Schedulers.boundedElastic().isDisposed(),
-                    is(false));
+            assertThat(reactor.core.scheduler.Schedulers.boundedElastic().isDisposed())
+                    .as("Shared boundedElastic must not be disposed")
+                    .isFalse();
         }
 
         @Test
@@ -628,8 +639,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
                 var result = factory.match(view);
 
-                assertThat(result.isPresent(), is(true));
-                assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+                assertThat(result).isPresent();
+                assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
             }
         }
     }
@@ -658,8 +669,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get().getMatchScore().getScore(), is(strongScore()));
+            assertThat(result).isPresent();
+            assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
         }
 
         @Test
@@ -679,7 +690,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -699,7 +710,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -719,7 +730,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -740,7 +751,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -761,7 +772,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
 
             var result = factory.match(view);
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
 
         private LogicalViewJoin viewJoinWithCondition(Join join) {
@@ -820,8 +831,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
             var duckDbResult = duckDbFactory.match(view);
             var defaultResult = defaultFactory.match(view);
 
-            assertThat(duckDbResult.isEmpty(), is(true));
-            assertThat(defaultResult.isPresent(), is(true));
+            assertThat(duckDbResult).isEmpty();
+            assertThat(defaultResult).isPresent();
             // The default factory always matches with a weak score; the DuckDB factory's strong
             // match would normally win, but it has declined here. Mirror the selection logic the
             // engine uses to confirm the reactive evaluator is the one that gets picked.
@@ -830,8 +841,8 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
                     .toList();
             var selected = io.carml.logicalview.MatchedLogicalViewEvaluator.select(matches);
 
-            assertThat(selected.isPresent(), is(true));
-            assertThat(selected.get(), instanceOf(io.carml.logicalview.DefaultLogicalViewEvaluator.class));
+            assertThat(selected).isPresent();
+            assertThat(selected.get()).isInstanceOf(io.carml.logicalview.DefaultLogicalViewEvaluator.class);
         }
 
         @Test
@@ -856,16 +867,16 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
             var duckDbResult = duckDbFactory.match(view);
             var defaultResult = defaultFactory.match(view);
 
-            assertThat(duckDbResult.isEmpty(), is(true));
-            assertThat(defaultResult.isPresent(), is(true));
+            assertThat(duckDbResult).isEmpty();
+            assertThat(defaultResult).isPresent();
 
             var matches = java.util.stream.Stream.of(duckDbResult, defaultResult)
                     .flatMap(java.util.Optional::stream)
                     .toList();
             var selected = io.carml.logicalview.MatchedLogicalViewEvaluator.select(matches);
 
-            assertThat(selected.isPresent(), is(true));
-            assertThat(selected.get(), instanceOf(io.carml.logicalview.DefaultLogicalViewEvaluator.class));
+            assertThat(selected).isPresent();
+            assertThat(selected.get()).isInstanceOf(io.carml.logicalview.DefaultLogicalViewEvaluator.class);
         }
 
         @Test
@@ -888,16 +899,16 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
             var duckDbResult = duckDbFactory.match(view);
             var defaultResult = defaultFactory.match(view);
 
-            assertThat(duckDbResult.isPresent(), is(true));
-            assertThat(defaultResult.isPresent(), is(true));
+            assertThat(duckDbResult).isPresent();
+            assertThat(defaultResult).isPresent();
 
             var matches = java.util.stream.Stream.of(duckDbResult, defaultResult)
                     .flatMap(java.util.Optional::stream)
                     .toList();
             var selected = io.carml.logicalview.MatchedLogicalViewEvaluator.select(matches);
 
-            assertThat(selected.isPresent(), is(true));
-            assertThat(selected.get(), instanceOf(DuckDbLogicalViewEvaluator.class));
+            assertThat(selected).isPresent();
+            assertThat(selected.get()).isInstanceOf(DuckDbLogicalViewEvaluator.class);
         }
 
         private LogicalView viewWithSingleJoinCondition(Join join) {

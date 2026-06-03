@@ -1,12 +1,6 @@
 package io.carml.engine.rdf;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.sameInstance;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.eq;
@@ -68,7 +62,7 @@ class RdfRmlMapperTest {
         var rmlMapperException = assertThrows(RmlMapperException.class, builder::build);
 
         // Then
-        assertThat(rmlMapperException.getMessage(), is("No executable triples maps found."));
+        assertThat(rmlMapperException.getMessage()).isEqualTo("No executable triples maps found.");
     }
 
     @Test
@@ -79,9 +73,8 @@ class RdfRmlMapperTest {
                 () -> Mapping.of(RDFFormat.TURTLE, RdfRmlMapperTest.class, "unsupported-ref-formulation.rml.ttl"));
 
         // Then
-        assertThat(
-                exception.getMessage(),
-                is("Encountered unsupported reference formulation: http://semweb.mmlab.be/ns/ql#Foo"));
+        assertThat(exception.getMessage())
+                .isEqualTo("Encountered unsupported reference formulation: http://semweb.mmlab.be/ns/ql#Foo");
     }
 
     @Test
@@ -104,7 +97,7 @@ class RdfRmlMapperTest {
         var rmlMapper = builder.build();
 
         // Then
-        assertThat(rmlMapper.getTriplesMaps(), is(mapping));
+        assertThat(rmlMapper.getTriplesMaps()).isEqualTo(mapping);
     }
 
     @Test
@@ -118,9 +111,8 @@ class RdfRmlMapperTest {
         var rmlMapperException = assertThrows(RmlMapperException.class, rmlMapper::mapToModel);
 
         // Then
-        assertThat(
-                rmlMapperException.getMessage(),
-                is("Could not resolve input stream with name DEFAULT for logical view source"));
+        assertThat(rmlMapperException.getMessage())
+                .isEqualTo("Could not resolve input stream with name DEFAULT for logical view source");
     }
 
     @Test
@@ -154,7 +146,7 @@ class RdfRmlMapperTest {
         var model = rmlMapper.mapToModel(sourceInputStream);
 
         // Then
-        assertThat(model.size(), is(21));
+        assertThat(model).hasSize(21);
     }
 
     @Test
@@ -178,7 +170,7 @@ class RdfRmlMapperTest {
         assertNotNull(sourceInputStream);
 
         // Then
-        assertThat(model.size(), is(3));
+        assertThat(model).hasSize(3);
     }
 
     @Test
@@ -195,7 +187,7 @@ class RdfRmlMapperTest {
         var model = rmlMapper.mapRecordToModel(Mono.just(sourceInputStream), new TypeRef<>() {});
 
         // Then
-        assertThat(model.size(), is(21));
+        assertThat(model).hasSize(21);
     }
 
     @Test
@@ -215,7 +207,7 @@ class RdfRmlMapperTest {
         var model = rmlMapper.mapRecordToModel(Mono.just(sourceInputStream), new TypeRef<>() {}, Set.of(makeMapping));
 
         // Then
-        assertThat(model.size(), is(3));
+        assertThat(model).hasSize(3);
     }
 
     @Test
@@ -232,7 +224,7 @@ class RdfRmlMapperTest {
         var model = rmlMapper.mapToModel(namedInputStream);
 
         // Then
-        assertThat(model.size(), is(21));
+        assertThat(model).hasSize(21);
     }
 
     @Test
@@ -249,9 +241,8 @@ class RdfRmlMapperTest {
         var rmlMapperException = assertThrows(RmlMapperException.class, () -> rmlMapper.mapToModel(namedInputStream));
 
         // Then
-        assertThat(
-                rmlMapperException.getMessage(),
-                is("Could not resolve input stream with name cars for logical view source"));
+        assertThat(rmlMapperException.getMessage())
+                .isEqualTo("Could not resolve input stream with name cars for logical view source");
     }
 
     @Test
@@ -272,7 +263,7 @@ class RdfRmlMapperTest {
         var model = rmlMapper.mapToModel(namedInputStream, Set.of(makeMapping));
 
         // Then
-        assertThat(model.size(), is(3));
+        assertThat(model).hasSize(3);
     }
 
     @Test
@@ -287,7 +278,7 @@ class RdfRmlMapperTest {
         var model = rmlMapper.mapToModel();
 
         // Then
-        assertThat(model.size(), is(21));
+        assertThat(model).hasSize(21);
     }
 
     @Test
@@ -307,7 +298,7 @@ class RdfRmlMapperTest {
         var model = rmlMapper.mapToModel(Set.of(makeMapping));
 
         // Then
-        assertThat(model.size(), is(3));
+        assertThat(model).hasSize(3);
     }
 
     @Test
@@ -325,7 +316,7 @@ class RdfRmlMapperTest {
         var rmlMapperException = assertThrows(SourceResolverException.class, rmlMapper::mapToModel);
 
         // Then
-        assertThat(rmlMapperException.getMessage(), startsWith("File does not exist at path bar/cars.csv for source"));
+        assertThat(rmlMapperException.getMessage()).startsWith("File does not exist at path bar/cars.csv for source");
     }
 
     // -- addFunctionDescriptions --
@@ -340,7 +331,7 @@ class RdfRmlMapperTest {
                 .addFunctionDescriptions(fnoModel)
                 .build();
 
-        assertThat(rmlMapper, is(notNullValue()));
+        assertThat(rmlMapper).isNotNull();
     }
 
     @Test
@@ -375,7 +366,7 @@ class RdfRmlMapperTest {
                 .addFunctionDescriptions(inputStream, RDFFormat.TURTLE)
                 .build();
 
-        assertThat(rmlMapper, is(notNullValue()));
+        assertThat(rmlMapper).isNotNull();
     }
 
     @Test
@@ -397,7 +388,7 @@ class RdfRmlMapperTest {
                 .addFunctionClasses("io.carml.engine.iotests.RmlFunctions")
                 .build();
 
-        assertThat(rmlMapper, is(notNullValue()));
+        assertThat(rmlMapper).isNotNull();
     }
 
     @Test
@@ -416,7 +407,7 @@ class RdfRmlMapperTest {
                 .addFunctionClasses()
                 .build();
 
-        assertThat(rmlMapper, is(notNullValue()));
+        assertThat(rmlMapper).isNotNull();
     }
 
     // -- function() fluent chain --
@@ -433,7 +424,7 @@ class RdfRmlMapperTest {
                 .execute(params -> "ok")
                 .build();
 
-        assertThat(rmlMapper, is(notNullValue()));
+        assertThat(rmlMapper).isNotNull();
     }
 
     @Test
@@ -449,7 +440,7 @@ class RdfRmlMapperTest {
                 .execute(params -> "ok")
                 .build();
 
-        assertThat(rmlMapper, is(notNullValue()));
+        assertThat(rmlMapper).isNotNull();
     }
 
     @Test
@@ -471,8 +462,8 @@ class RdfRmlMapperTest {
 
         var descriptor = registry.getFunction(vf.createIRI(fnIri)).orElseThrow();
         var declaredReturns = descriptor.getReturns();
-        assertThat(declaredReturns.size(), is(1));
-        assertThat(declaredReturns.get(0).matches(vf.createIRI(outputIri)), is(true));
+        assertThat(declaredReturns).hasSize(1);
+        assertThat(declaredReturns.get(0).matches(vf.createIRI(outputIri))).isTrue();
     }
 
     @Test
@@ -493,8 +484,9 @@ class RdfRmlMapperTest {
 
         var descriptor = registry.getFunction(vf.createIRI(fnIri)).orElseThrow();
         var declaredReturns = descriptor.getReturns();
-        assertThat(declaredReturns.size(), is(1));
-        assertThat(declaredReturns.get(0).matches(vf.createIRI("http://example.org/any-output")), is(false));
+        assertThat(declaredReturns).hasSize(1);
+        assertThat(declaredReturns.get(0).matches(vf.createIRI("http://example.org/any-output")))
+                .isFalse();
     }
 
     @Test
@@ -537,7 +529,7 @@ class RdfRmlMapperTest {
 
         // rml:return points at an IRI that the descriptor does not advertise as an fno:Output
         var exception = assertThrows(FunctionEvaluationException.class, () -> rmlMapper.mapToModel(inputs));
-        assertThat(exception.getMessage(), startsWith("rml:returnMap IRI [http://example.com/undeclaredOutput]"));
+        assertThat(exception.getMessage()).startsWith("rml:returnMap IRI [http://example.com/undeclaredOutput]");
     }
 
     private Set<TriplesMap> loadMapping(String resourceName) {
@@ -617,21 +609,21 @@ class RdfRmlMapperTest {
     void givenBuilderWithZeroLimit_whenLimit_thenThrowIllegalArgumentException() {
         var builder = RdfRmlMapper.builder();
         var exception = assertThrows(IllegalArgumentException.class, () -> builder.limit(0));
-        assertThat(exception.getMessage(), startsWith("limit must be positive"));
+        assertThat(exception.getMessage()).startsWith("limit must be positive");
     }
 
     @Test
     void givenBuilderWithNegativeLimit_whenLimit_thenThrowIllegalArgumentException() {
         var builder = RdfRmlMapper.builder();
         var exception = assertThrows(IllegalArgumentException.class, () -> builder.limit(-5));
-        assertThat(exception.getMessage(), startsWith("limit must be positive"));
+        assertThat(exception.getMessage()).startsWith("limit must be positive");
     }
 
     @Test
     void givenBuilderWithPositiveLimit_whenLimit_thenReturnsBuilder() {
         var builder = RdfRmlMapper.builder();
         var result = builder.limit(10);
-        assertThat(result, is(notNullValue()));
+        assertThat(result).isNotNull();
     }
 
     // --- start() ---
@@ -648,8 +640,7 @@ class RdfRmlMapperTest {
         var execution = rmlMapper.start();
 
         // Then
-        assertThat(execution, is(notNullValue()));
-        assertThat(execution, is(instanceOf(MappingExecution.class)));
+        assertThat(execution).isNotNull().isInstanceOf(MappingExecution.class);
     }
 
     @Test
@@ -685,8 +676,8 @@ class RdfRmlMapperTest {
         var metrics = execution.currentMetrics();
 
         // Then
-        assertThat(metrics.statementsProduced(), is(22L));
-        assertThat(metrics.errorsEncountered(), is(0L));
+        assertThat(metrics.statementsProduced()).isEqualTo(22L);
+        assertThat(metrics.errorsEncountered()).isZero();
     }
 
     @Test
@@ -721,7 +712,7 @@ class RdfRmlMapperTest {
                 .build();
 
         // Then
-        assertThat(rmlMapper.getObserver(), is(instanceOf(NoOpObserver.class)));
+        assertThat(rmlMapper.getObserver()).isInstanceOf(NoOpObserver.class);
     }
 
     @Test
@@ -739,7 +730,7 @@ class RdfRmlMapperTest {
                 .build();
 
         // Then
-        assertThat(rmlMapper.getObserver(), is(sameInstance(observer)));
+        assertThat(rmlMapper.getObserver()).isSameAs(observer);
     }
 
     @Test
@@ -759,7 +750,7 @@ class RdfRmlMapperTest {
                 .build();
 
         // Then
-        assertThat(rmlMapper.getObserver(), is(instanceOf(CompositeObserver.class)));
+        assertThat(rmlMapper.getObserver()).isInstanceOf(CompositeObserver.class);
     }
 
     // --- Post-merge observer wrap ---
@@ -775,7 +766,7 @@ class RdfRmlMapperTest {
                 .allowMultipleSubjectMaps(true)
                 .build();
 
-        assertThat(rmlMapper.getObserver(), is(instanceOf(NoOpObserver.class)));
+        assertThat(rmlMapper.getObserver()).isInstanceOf(NoOpObserver.class);
 
         @SuppressWarnings("unchecked")
         MappingResult<Statement> merged = mock(MappingResult.class);
@@ -784,7 +775,7 @@ class RdfRmlMapperTest {
         var result = rmlMapper.wrapMergedForObserver(merged);
 
         // Then
-        assertThat(result, is(sameInstance(merged)));
+        assertThat(result).isSameAs(merged);
     }
 
     @Test
@@ -817,7 +808,7 @@ class RdfRmlMapperTest {
         var result = rmlMapper.wrapMergedForObserver(merged);
 
         // Then — a decorator is returned, not the original instance.
-        assertThat(result, is(not(sameInstance(merged))));
+        assertThat(result).isNotSameAs(merged);
 
         // And — subscribing the result fires onStatementGenerated exactly once with the merged
         // logical targets and null mapping/source.

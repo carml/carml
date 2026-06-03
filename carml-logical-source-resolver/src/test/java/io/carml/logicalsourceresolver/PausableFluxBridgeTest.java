@@ -1,7 +1,6 @@
 package io.carml.logicalsourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -64,7 +63,7 @@ class PausableFluxBridgeTest {
                 .expectNext(4)
                 .verifyComplete();
 
-        assertThat(pauseCount.get() > 0, is(true));
+        assertThat(pauseCount.get()).isGreaterThan(0);
     }
 
     @Test
@@ -172,7 +171,7 @@ class PausableFluxBridgeTest {
         StepVerifier.create(flux).expectNext(1).verifyComplete();
 
         // Then
-        assertThat(disposed.await(1, TimeUnit.SECONDS), is(true));
+        assertThat(disposed.await(1, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test
@@ -217,7 +216,7 @@ class PausableFluxBridgeTest {
 
         // When / Then
         var exception = assertThrows(IllegalStateException.class, builder::flux);
-        assertThat(exception.getMessage(), is("sourceFactory must be set"));
+        assertThat(exception.getMessage()).isEqualTo("sourceFactory must be set");
     }
 
     @Test
@@ -303,16 +302,16 @@ class PausableFluxBridgeTest {
                 .start();
 
         // Wait until start() is blocked
-        assertThat(startBlocked.await(5, TimeUnit.SECONDS), is(true));
+        assertThat(startBlocked.await(5, TimeUnit.SECONDS)).isTrue();
 
         // Release start() — it returns, startCompleted becomes true, and the post-start
         // re-check sees isPaused=true + outstanding >= 0 → calls resume().
         allowStartReturn.countDown();
 
         // Then
-        assertThat(completed.await(5, TimeUnit.SECONDS), is(true));
-        assertThat(resumed.get(), is(true));
-        assertThat(receivedItems, is(List.of(1, 2)));
+        assertThat(completed.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(resumed.get()).isTrue();
+        assertThat(receivedItems).isEqualTo(List.of(1, 2));
     }
 
     @Test
@@ -357,7 +356,7 @@ class PausableFluxBridgeTest {
         // When / Then — request more after source has already completed
         StepVerifier.create(flux, 1).expectNext(1).thenRequest(5).verifyComplete();
 
-        assertThat(resumeCount.get(), is(0));
+        assertThat(resumeCount.get()).isZero();
     }
 
     @Test
@@ -417,7 +416,7 @@ class PausableFluxBridgeTest {
         // When / Then — 500 items expanded to 1000
         var items = flux.collectList().block(Duration.ofSeconds(5));
         assertNotNull(items);
-        assertThat(items.size(), is(1000));
+        assertThat(items).hasSize(1000);
     }
 
     @Test
@@ -457,7 +456,7 @@ class PausableFluxBridgeTest {
         StepVerifier.create(flux, 3).expectNextCount(3).thenCancel().verify(Duration.ofSeconds(5));
 
         // Then — producer thread must exit within a reasonable time
-        assertThat(producerFinished.await(5, TimeUnit.SECONDS), is(true));
+        assertThat(producerFinished.await(5, TimeUnit.SECONDS)).isTrue();
     }
 
     /**

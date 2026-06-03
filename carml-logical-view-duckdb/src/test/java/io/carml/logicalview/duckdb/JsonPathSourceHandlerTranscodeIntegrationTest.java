@@ -1,10 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -87,17 +83,17 @@ class JsonPathSourceHandlerTranscodeIntegrationTest {
                         .evaluate(view, source -> null, EvaluationContext.defaults())
                         .collectList())
                 .assertNext(iterations -> {
-                    assertThat(iterations, hasSize(recordCount));
-                    assertThat(iterations.get(0).getValue("name"), is(Optional.of("name_0")));
-                    assertThat(iterations.get(recordCount - 1).getValue("name"), is(Optional.of("name_99")));
+                    assertThat(iterations).hasSize(recordCount);
+                    assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("name_0"));
+                    assertThat(iterations.get(recordCount - 1).getValue("name")).isEqualTo(Optional.of("name_99"));
                 })
                 .verifyComplete();
 
-        assertThat(cache.size(), is(greaterThanOrEqualTo(1)));
+        assertThat(cache.size()).isGreaterThanOrEqualTo(1);
         try (Stream<Path> entries = Files.list(cacheDir)) {
             var ndjsonFiles = entries.filter(p -> p.getFileName().toString().endsWith(".ndjson"))
                     .toList();
-            assertThat(ndjsonFiles, hasSize(1));
+            assertThat(ndjsonFiles).hasSize(1);
         }
     }
 
@@ -120,11 +116,11 @@ class JsonPathSourceHandlerTranscodeIntegrationTest {
         StepVerifier.create(evaluator
                         .evaluate(view, source -> null, EvaluationContext.defaults())
                         .collectList())
-                .assertNext(iterations -> assertThat(iterations, hasSize(2)))
+                .assertNext(iterations -> assertThat(iterations).hasSize(2))
                 .verifyComplete();
 
         try (Stream<Path> entries = Files.list(cacheDir)) {
-            assertThat(entries.toList(), is(empty()));
+            assertThat(entries.toList()).isEmpty();
         }
     }
 
@@ -138,8 +134,8 @@ class JsonPathSourceHandlerTranscodeIntegrationTest {
                 if (i > 0) {
                     out.write(',');
                 }
-                var record = "{\"id\":%d,\"name\":\"name_%d\",\"pad\":\"%s\"}".formatted(i, i, padding);
-                out.write(record.getBytes(StandardCharsets.UTF_8));
+                var rec = "{\"id\":%d,\"name\":\"name_%d\",\"pad\":\"%s\"}".formatted(i, i, padding);
+                out.write(rec.getBytes(StandardCharsets.UTF_8));
             }
             out.write(']');
         }

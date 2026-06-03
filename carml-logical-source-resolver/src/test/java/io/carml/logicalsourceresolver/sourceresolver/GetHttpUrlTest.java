@@ -1,9 +1,6 @@
 package io.carml.logicalsourceresolver.sourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -50,8 +47,8 @@ class GetHttpUrlTest {
         try (var inputStream = GetHttpUrl.getInstance()
                 .apply(serverUrl.toURI().resolve("/hello").toURL())
                 .block()) {
-            assertThat(inputStream, is(notNullValue()));
-            assertThat(inputStream.readAllBytes(), is(equalTo(payload)));
+            assertThat(inputStream).isNotNull();
+            assertThat(inputStream.readAllBytes()).isEqualTo(payload);
         }
     }
 }

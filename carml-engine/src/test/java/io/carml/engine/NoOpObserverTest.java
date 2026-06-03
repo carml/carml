@@ -1,8 +1,7 @@
 package io.carml.engine;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +12,7 @@ class NoOpObserverTest {
         var first = NoOpObserver.getInstance();
         var second = NoOpObserver.getInstance();
 
-        assertThat(first, is(sameInstance(second)));
+        assertThat(first).isSameAs(second);
     }
 
     @Test
@@ -21,14 +20,16 @@ class NoOpObserverTest {
         var observer = NoOpObserver.getInstance();
 
         // All default methods are no-ops; calling them with null should not throw
-        observer.onMappingStart(null);
-        observer.onMappingComplete(null, null);
-        observer.onCheckpoint(null, null);
-        observer.onViewEvaluationStart(null, null);
-        observer.onViewIteration(null, null);
-        observer.onViewEvaluationComplete(null, 0, null);
-        observer.onStatementGenerated(null, null, null, java.util.Set.of());
-        observer.onIterationDeduplicated(null, null);
-        observer.onError(null, null, null);
+        assertThatNoException().isThrownBy(() -> {
+            observer.onMappingStart(null);
+            observer.onMappingComplete(null, null);
+            observer.onCheckpoint(null, null);
+            observer.onViewEvaluationStart(null, null);
+            observer.onViewIteration(null, null);
+            observer.onViewEvaluationComplete(null, 0, null);
+            observer.onStatementGenerated(null, null, null, java.util.Set.of());
+            observer.onIterationDeduplicated(null, null);
+            observer.onError(null, null, null);
+        });
     }
 }

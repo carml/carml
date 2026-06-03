@@ -1,8 +1,6 @@
 package io.carml.output;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -85,7 +83,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_turtle_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("ttl", RDFFormat.TURTLE, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -94,7 +92,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_ntriples_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("nt", RDFFormat.NTRIPLES, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -103,7 +101,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_rdfxml_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("rdfxml", RDFFormat.RDFXML, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -112,7 +110,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_jsonld_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("jsonld", RDFFormat.JSONLD, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -121,7 +119,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_ndjsonld_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("ndjsonld", RDFFormat.NDJSONLD, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -130,7 +128,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_turtleStar_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("ttls", RDFFormat.TURTLESTAR, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -139,7 +137,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_trix_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("trix", RDFFormat.TRIX, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -148,7 +146,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_binary_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("brf", RDFFormat.BINARY, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     @ParameterizedTest
@@ -157,7 +155,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_rdfjson_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("rj", RDFFormat.RDFJSON, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
     }
 
     // ---- quad formats round-trip in both modes ----
@@ -193,7 +191,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_nquads_isIsomorphic(SerializerMode mode) {
         var parsed = quadFormatsStreamingAndParseBack("nq", RDFFormat.NQUADS, mode);
-        assertThat(Models.isomorphic(parsed, sampleQuads()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleQuads())).isTrue();
     }
 
     @ParameterizedTest
@@ -202,7 +200,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_trig_isIsomorphic(SerializerMode mode) {
         var parsed = quadFormatsStreamingAndParseBack("trig", RDFFormat.TRIG, mode);
-        assertThat(Models.isomorphic(parsed, sampleQuads()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleQuads())).isTrue();
     }
 
     @ParameterizedTest
@@ -211,7 +209,7 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_trigStar_isIsomorphic(SerializerMode mode) {
         var parsed = quadFormatsStreamingAndParseBack("trigs", RDFFormat.TRIGSTAR, mode);
-        assertThat(Models.isomorphic(parsed, sampleQuads()), is(true));
+        assertThat(Models.isomorphic(parsed, sampleQuads())).isTrue();
     }
 
     // ---- namespace handling in pretty mode ----
@@ -228,7 +226,6 @@ class RioSerializerRoundTripTest {
         }
 
         var result = output.toString();
-        assertThat(result, containsString("@prefix ex:"));
-        assertThat(result, containsString("@prefix rdfs:"));
+        assertThat(result).contains("@prefix ex:").contains("@prefix rdfs:");
     }
 }

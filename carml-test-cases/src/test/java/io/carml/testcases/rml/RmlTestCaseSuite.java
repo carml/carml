@@ -1,7 +1,5 @@
 package io.carml.testcases.rml;
 
-import static io.carml.testcases.matcher.IsIsomorphic.isIsomorphicTo;
-import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -11,6 +9,7 @@ import io.carml.logicalview.DefaultLogicalViewEvaluatorFactory;
 import io.carml.model.TriplesMap;
 import io.carml.rdfmapper.util.RdfObjectLoader;
 import io.carml.testcases.model.TestCase;
+import io.carml.testing.assertion.ModelAssert;
 import io.carml.util.Compressions;
 import io.carml.util.Models;
 import io.carml.util.RmlMappingLoader;
@@ -131,7 +130,7 @@ public abstract class RmlTestCaseSuite {
                             .stream())
                     .collect(ModelCollector.toTreeModel());
 
-            assertThat("[%s]".formatted(testCaseIdentifier), result, isIsomorphicTo(expected));
+            ModelAssert.assertThat(result).as("[%s]", testCaseIdentifier).isIsomorphicWith(expected);
         }
     }
 

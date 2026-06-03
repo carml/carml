@@ -1,8 +1,6 @@
 package io.carml.jsonpath;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -22,7 +20,8 @@ class JsonPathValidatorTest {
         void validate_withNullOrEmpty_throwsException(String expression) {
             var exception =
                     assertThrows(JsonPathValidationException.class, () -> JsonPathValidator.validate(expression));
-            assertThat(exception.getMessage(), is("Invalid JSONPath expression: expression must not be null or empty"));
+            assertThat(exception.getMessage())
+                    .isEqualTo("Invalid JSONPath expression: expression must not be null or empty");
         }
 
         @ParameterizedTest
@@ -41,20 +40,20 @@ class JsonPathValidatorTest {
         void validate_withGibberishContainingSemicolons_throwsException() {
             var exception = assertThrows(
                     JsonPathValidationException.class, () -> JsonPathValidator.validate("Dhkef;esfkdleshfjdls;fk"));
-            assertThat(exception.getMessage(), startsWith("Invalid JSONPath expression: Dhkef;esfkdleshfjdls;fk"));
+            assertThat(exception.getMessage()).startsWith("Invalid JSONPath expression: Dhkef;esfkdleshfjdls;fk");
         }
 
         @Test
         void validate_withInvalidDollarPrefixed_throwsException() {
             var exception = assertThrows(JsonPathValidationException.class, () -> JsonPathValidator.validate("$$$$"));
-            assertThat(exception.getMessage(), startsWith("Invalid JSONPath expression: $$$$"));
+            assertThat(exception.getMessage()).startsWith("Invalid JSONPath expression: $$$$");
         }
 
         @Test
         void validate_withInvalidBracketSyntax_throwsException() {
             var exception =
                     assertThrows(JsonPathValidationException.class, () -> JsonPathValidator.validate("$.foo[invalid]"));
-            assertThat(exception.getMessage(), startsWith("Invalid JSONPath expression: $.foo[invalid]"));
+            assertThat(exception.getMessage()).startsWith("Invalid JSONPath expression: $.foo[invalid]");
         }
     }
 
@@ -66,7 +65,8 @@ class JsonPathValidatorTest {
         void validateStrict_withNullOrEmpty_throwsException(String expression) {
             var exception =
                     assertThrows(JsonPathValidationException.class, () -> JsonPathValidator.validateStrict(expression));
-            assertThat(exception.getMessage(), is("Invalid JSONPath expression: expression must not be null or empty"));
+            assertThat(exception.getMessage())
+                    .isEqualTo("Invalid JSONPath expression: expression must not be null or empty");
         }
 
         @ParameterizedTest
@@ -86,9 +86,9 @@ class JsonPathValidatorTest {
             var exception = assertThrows(
                     JsonPathValidationException.class,
                     () -> JsonPathValidator.validateStrict("Dhkef;esfkdleshfjdls;fk"));
-            assertThat(
-                    exception.getMessage(),
-                    is("Invalid JSONPath reference expression 'Dhkef;esfkdleshfjdls;fk': contains invalid characters"));
+            assertThat(exception.getMessage())
+                    .isEqualTo(
+                            "Invalid JSONPath reference expression 'Dhkef;esfkdleshfjdls;fk': contains invalid characters");
         }
     }
 }

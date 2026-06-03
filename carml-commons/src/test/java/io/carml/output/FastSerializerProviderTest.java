@@ -1,8 +1,6 @@
 package io.carml.output;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ServiceLoader;
@@ -29,7 +27,7 @@ class FastSerializerProviderTest {
     @ParameterizedTest(name = "supports({0}, {1}) = {2}")
     @MethodSource("supportedCombinations")
     void supports_supportedCombinations_returnsTrue(String format, SerializerMode mode, boolean expected) {
-        assertThat(provider.supports(format, mode), is(expected));
+        assertThat(provider.supports(format, mode)).isEqualTo(expected);
     }
 
     static Stream<Arguments> unsupportedCombinations() {
@@ -45,14 +43,14 @@ class FastSerializerProviderTest {
     @ParameterizedTest(name = "supports({0}, {1}) = false")
     @MethodSource("unsupportedCombinations")
     void supports_unsupportedCombinations_returnsFalse(String format, SerializerMode mode) {
-        assertThat(provider.supports(format, mode), is(false));
+        assertThat(provider.supports(format, mode)).isFalse();
     }
 
     // ---- priority() ----
 
     @Test
     void priority_returns100() {
-        assertThat(provider.priority(), is(100));
+        assertThat(provider.priority()).isEqualTo(100);
     }
 
     // ---- createSerializer() ----
@@ -60,28 +58,28 @@ class FastSerializerProviderTest {
     @Test
     void createSerializer_nt_streaming_returnsFastNTriplesSerializer() {
         try (var serializer = provider.createSerializer("nt", SerializerMode.STREAMING)) {
-            assertThat(serializer, is(instanceOf(FastNTriplesSerializer.class)));
+            assertThat(serializer).isInstanceOf(FastNTriplesSerializer.class);
         }
     }
 
     @Test
     void createSerializer_nt_byteLevel_returnsFastNTriplesSerializer() {
         try (var serializer = provider.createSerializer("nt", SerializerMode.BYTE_LEVEL)) {
-            assertThat(serializer, is(instanceOf(FastNTriplesSerializer.class)));
+            assertThat(serializer).isInstanceOf(FastNTriplesSerializer.class);
         }
     }
 
     @Test
     void createSerializer_nq_streaming_returnsFastNQuadsSerializer() {
         try (var serializer = provider.createSerializer("nq", SerializerMode.STREAMING)) {
-            assertThat(serializer, is(instanceOf(FastNQuadsSerializer.class)));
+            assertThat(serializer).isInstanceOf(FastNQuadsSerializer.class);
         }
     }
 
     @Test
     void createSerializer_nq_byteLevel_returnsFastNQuadsSerializer() {
         try (var serializer = provider.createSerializer("nq", SerializerMode.BYTE_LEVEL)) {
-            assertThat(serializer, is(instanceOf(FastNQuadsSerializer.class)));
+            assertThat(serializer).isInstanceOf(FastNQuadsSerializer.class);
         }
     }
 
@@ -91,7 +89,7 @@ class FastSerializerProviderTest {
         // The lambda is expected to throw; no serializer is returned to close.
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> provider.createSerializer("ttl", SerializerMode.STREAMING));
-        assertThat(thrown.getMessage(), is("Unsupported format/mode combination: ttl/STREAMING"));
+        assertThat(thrown.getMessage()).isEqualTo("Unsupported format/mode combination: ttl/STREAMING");
     }
 
     @Test
@@ -100,7 +98,7 @@ class FastSerializerProviderTest {
         // The lambda is expected to throw; no serializer is returned to close.
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> provider.createSerializer("nt", SerializerMode.PRETTY));
-        assertThat(thrown.getMessage(), is("Unsupported format/mode combination: nt/PRETTY"));
+        assertThat(thrown.getMessage()).isEqualTo("Unsupported format/mode combination: nt/PRETTY");
     }
 
     // ---- ServiceLoader discovery ----
@@ -109,9 +107,9 @@ class FastSerializerProviderTest {
     void serviceLoader_discoversFastSerializerProvider() {
         var providers = ServiceLoader.load(RdfSerializerProvider.class).stream()
                 .map(ServiceLoader.Provider::get)
-                .filter(p -> p instanceof FastSerializerProvider)
+                .filter(FastSerializerProvider.class::isInstance)
                 .toList();
 
-        assertThat(providers.size(), is(1));
+        assertThat(providers).hasSize(1);
     }
 }

@@ -1,9 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -74,64 +71,66 @@ class DuckDbSourceStrategyTest {
 
         @Test
         void isMultiValuedReference_alwaysReturnsFalse() {
-            assertThat(strategy.isMultiValuedReference("items"), is(false));
-            assertThat(strategy.isMultiValuedReference("$.items[*]"), is(false));
-            assertThat(strategy.isMultiValuedReference(null), is(false));
+            assertThat(strategy.isMultiValuedReference("items")).isFalse();
+            assertThat(strategy.isMultiValuedReference("$.items[*]")).isFalse();
+            assertThat(strategy.isMultiValuedReference(null)).isFalse();
         }
 
         @Test
         void compileFieldReference_producesQualifiedColumnRef() {
             var result = strategy.compileFieldReference("name", DSL.name("name"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("\"view_source\".\"name\" \"name\""));
+            assertThat(sql).contains("\"view_source\".\"name\" \"name\"");
         }
 
         @Test
         void compileTemplateReference_producesQualifiedColumnRef() {
             var result = strategy.compileTemplateReference("id");
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("\"view_source\".\"id\""));
+            assertThat(sql).contains("\"view_source\".\"id\"");
         }
 
         @Test
         void compileNestedFieldReference_producesUnnestAliasQualifiedRef() {
             var result = strategy.compileNestedFieldReference("item", "type", DSL.quotedName("item.item_type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("\"item\".\"type\" \"item.item_type\""));
+            assertThat(sql).contains("\"item\".\"type\" \"item.item_type\"");
         }
 
         @Test
         void compileUnnestTable_rootLevel_producesLateralUnnestWithOrdinal() {
             var result = strategy.compileUnnestTable("items", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(\"view_source\".\"items\")"));
-            assertThat(sql, containsString("range(len(\"view_source\".\"items\"))"));
-            assertThat(sql, containsString("\"__ord\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(\"view_source\".\"items\")")
+                    .contains("range(len(\"view_source\".\"items\"))")
+                    .contains("\"__ord\"");
         }
 
         @Test
         void compileUnnestTable_nestedLevel_producesLateralUnnestWithOrdinal() {
             var result = strategy.compileUnnestTable("details", "item", false, "detail");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(\"item\".\"details\")"));
-            assertThat(sql, containsString("range(len(\"item\".\"details\"))"));
-            assertThat(sql, containsString("\"__ord\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(\"item\".\"details\")")
+                    .contains("range(len(\"item\".\"details\"))")
+                    .contains("\"__ord\"");
         }
 
         @Test
         void resolveJoinChildExpression_referenceChildMap_producesQualifiedColumnRef() {
             var result = strategy.resolveJoinChildExpression(referenceChildMap("dept_id"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("\"view_source\".\"dept_id\""));
+            assertThat(sql).contains("\"view_source\".\"dept_id\"");
         }
 
         @Test
         void resolveJoinChildExpression_constantChildMap_producesStringLiteral() {
             var result = strategy.resolveJoinChildExpression(constantChildMap("human"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("'human'"));
+            assertThat(sql).contains("'human'");
         }
 
         @Test
@@ -140,9 +139,10 @@ class DuckDbSourceStrategyTest {
                     new CarmlTemplate.TextSegment("prefix-"), new CarmlTemplate.ExpressionSegment(0, "id"));
             var result = strategy.resolveJoinChildExpression(template);
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("'prefix-'"));
-            assertThat(sql, containsString("\"view_source\".\"id\""));
-            assertThat(sql, containsString("||"));
+            assertThat(sql)
+                    .contains("'prefix-'")
+                    .contains("\"view_source\".\"id\"")
+                    .contains("||");
         }
 
         @Test
@@ -155,7 +155,7 @@ class DuckDbSourceStrategyTest {
         void compileFieldTypeReference_withoutTypeCompanions_producesCastNull() {
             var result = strategy.compileFieldTypeReference("name", DSL.quotedName("name.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("cast(null as varchar) \"name.__type\""));
+            assertThat(sql).contains("cast(null as varchar) \"name.__type\"");
         }
 
         @Test
@@ -164,14 +164,14 @@ class DuckDbSourceStrategyTest {
                     new ColumnSourceStrategy(CTE_ALIAS, ColumnSourceStrategy.TypeCompanionMode.INNER_VIEW);
             var result = viewOnViewStrategy.compileFieldTypeReference("name", DSL.quotedName("name.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("\"view_source\".\"name.__type\" \"name.__type\""));
+            assertThat(sql).contains("\"view_source\".\"name.__type\" \"name.__type\"");
         }
 
         @Test
         void compileNestedFieldTypeReference_withoutTypeCompanions_producesCastNull() {
             var result = strategy.compileNestedFieldTypeReference("item", "type", DSL.quotedName("item.type.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("cast(null as varchar) \"item.type.__type\""));
+            assertThat(sql).contains("cast(null as varchar) \"item.type.__type\"");
         }
 
         @Test
@@ -181,7 +181,7 @@ class DuckDbSourceStrategyTest {
             var result = viewOnViewStrategy.compileNestedFieldTypeReference(
                     "item", "type", DSL.quotedName("item.type.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("\"item\".\"type.__type\" \"item.type.__type\""));
+            assertThat(sql).contains("\"item\".\"type.__type\" \"item.type.__type\"");
         }
 
         @Test
@@ -189,7 +189,7 @@ class DuckDbSourceStrategyTest {
             var sqlStrategy = new ColumnSourceStrategy(CTE_ALIAS, ColumnSourceStrategy.TypeCompanionMode.SQL_TYPEOF);
             var result = sqlStrategy.compileFieldTypeReference("age", DSL.quotedName("age.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("typeof(\"view_source\".\"age\") \"age.__type\""));
+            assertThat(sql).contains("typeof(\"view_source\".\"age\") \"age.__type\"");
         }
 
         @Test
@@ -198,7 +198,7 @@ class DuckDbSourceStrategyTest {
             var result =
                     sqlStrategy.compileNestedFieldTypeReference("item", "price", DSL.quotedName("item.price.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("typeof(\"item\".\"price\") \"item.price.__type\""));
+            assertThat(sql).contains("typeof(\"item\".\"price\") \"item.price.__type\"");
         }
     }
 
@@ -221,74 +221,75 @@ class DuckDbSourceStrategyTest {
         @Test
         void isMultiValuedReference_withTerminalArrayWildcard_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.items[*]"), is(true));
+            assertThat(strategy.isMultiValuedReference("$.items[*]")).isTrue();
         }
 
         @Test
         void isMultiValuedReference_withMidPathArrayWildcard_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.people[*].name"), is(true));
+            assertThat(strategy.isMultiValuedReference("$.people[*].name")).isTrue();
         }
 
         @Test
         void isMultiValuedReference_withDoubleMidPathWildcard_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.departments[*].employees[*].name"), is(true));
+            assertThat(strategy.isMultiValuedReference("$.departments[*].employees[*].name"))
+                    .isTrue();
         }
 
         @Test
         void isMultiValuedReference_withFilterExpression_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.people[?(@.age>18)]"), is(true));
+            assertThat(strategy.isMultiValuedReference("$.people[?(@.age>18)]")).isTrue();
         }
 
         @Test
         void isMultiValuedReference_withDeepScan_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$..name"), is(true));
+            assertThat(strategy.isMultiValuedReference("$..name")).isTrue();
         }
 
         @Test
         void isMultiValuedReference_withChildWildcard_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.*"), is(true));
+            assertThat(strategy.isMultiValuedReference("$.*")).isTrue();
         }
 
         @Test
         void isMultiValuedReference_withSlice_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.items[0:3]"), is(true));
+            assertThat(strategy.isMultiValuedReference("$.items[0:3]")).isTrue();
         }
 
         @Test
         void isMultiValuedReference_withIndexUnion_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.items[0,2]"), is(true));
+            assertThat(strategy.isMultiValuedReference("$.items[0,2]")).isTrue();
         }
 
         @Test
         void isMultiValuedReference_withNameUnion_returnsTrue() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$['name','age']"), is(true));
+            assertThat(strategy.isMultiValuedReference("$['name','age']")).isTrue();
         }
 
         @Test
         void isMultiValuedReference_withoutArrayWildcard_returnsFalse() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.name"), is(false));
-            assertThat(strategy.isMultiValuedReference("name"), is(false));
+            assertThat(strategy.isMultiValuedReference("$.name")).isFalse();
+            assertThat(strategy.isMultiValuedReference("name")).isFalse();
         }
 
         @Test
         void isMultiValuedReference_withNull_returnsFalse() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference(null), is(false));
+            assertThat(strategy.isMultiValuedReference(null)).isFalse();
         }
 
         @Test
         void isMultiValuedReference_withInvalidJsonPathSyntax_returnsFalse() {
             var strategy = createStrategy(Set.of());
-            assertThat(strategy.isMultiValuedReference("$.students[*]]"), is(false));
+            assertThat(strategy.isMultiValuedReference("$.students[*]]")).isFalse();
         }
 
         @Test
@@ -305,7 +306,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileFieldReference("name", DSL.name("name"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\""));
+            assertThat(sql).contains("json_extract_string(\"view_source\".\"__iter\", 'name') \"name\"");
         }
 
         @Test
@@ -313,7 +314,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileTemplateReference("id");
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'id')"));
+            assertThat(sql).contains("json_extract_string(\"view_source\".\"__iter\", 'id')");
         }
 
         @Test
@@ -321,7 +322,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileNestedFieldReference("item", "type", DSL.quotedName("item.item_type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("json_extract_string(\"item\".\"unnest\", 'type') \"item.item_type\""));
+            assertThat(sql).contains("json_extract_string(\"item\".\"unnest\", 'type') \"item.item_type\"");
         }
 
         @Test
@@ -329,11 +330,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.address", CTE_ALIAS, true, "addr");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(
-                    sql, containsString("unnest(list_value(json_extract(\"view_source\".\"__iter\", '$.address')))"));
-            assertThat(sql, containsString("list_value(0)"));
-            assertThat(sql, containsString("\"__ord\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(list_value(json_extract(\"view_source\".\"__iter\", '$.address')))")
+                    .contains("list_value(0)")
+                    .contains("\"__ord\"");
         }
 
         @Test
@@ -341,10 +342,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.details[*]", "item", false, "detail");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"item\".\"unnest\", '$.details[*]'))"));
-            assertThat(sql, containsString("range(len(json_extract(\"item\".\"unnest\", '$.details[*]')))"));
-            assertThat(sql, containsString("\"__ord\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"item\".\"unnest\", '$.details[*]'))")
+                    .contains("range(len(json_extract(\"item\".\"unnest\", '$.details[*]')))")
+                    .contains("\"__ord\"");
         }
 
         @Test
@@ -352,10 +354,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.address", "item", false, "addr");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(list_value(json_extract(\"item\".\"unnest\", '$.address')))"));
-            assertThat(sql, containsString("list_value(0)"));
-            assertThat(sql, containsString("\"__ord\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(list_value(json_extract(\"item\".\"unnest\", '$.address')))")
+                    .contains("list_value(0)")
+                    .contains("\"__ord\"");
         }
 
         @Test
@@ -363,15 +366,13 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.departments[*].name", CTE_ALIAS, true, "dept_name");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(
-                    sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.departments[*].name'))"));
-            assertThat(
-                    sql,
-                    containsString("range(len(json_extract(\"view_source\".\"__iter\", '$.departments[*].name')))"));
-            assertThat(sql, containsString("\"__ord\""));
-            // Must NOT fall through to the single-value list_value branch
-            assertThat(sql, not(containsString("list_value")));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.departments[*].name'))")
+                    .contains("range(len(json_extract(\"view_source\".\"__iter\", '$.departments[*].name')))")
+                    .contains("\"__ord\"")
+                    // Must NOT fall through to the single-value list_value branch
+                    .doesNotContain("list_value");
         }
 
         @Test
@@ -379,10 +380,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.obj.*.label", CTE_ALIAS, true, "label");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("json_extract(\"view_source\".\"__iter\", '$.obj.*.label')"));
-            assertThat(sql, containsString("\"__ord\""));
-            assertThat(sql, not(containsString("list_value")));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("json_extract(\"view_source\".\"__iter\", '$.obj.*.label')")
+                    .contains("\"__ord\"")
+                    .doesNotContain("list_value");
         }
 
         @Test
@@ -390,9 +392,10 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$..name", CTE_ALIAS, true, "names");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("json_extract(\"view_source\".\"__iter\", '$..name')"));
-            assertThat(sql, containsString("\"__ord\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("json_extract(\"view_source\".\"__iter\", '$..name')")
+                    .contains("\"__ord\"");
         }
 
         @ParameterizedTest
@@ -402,9 +405,10 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable(iterator, CTE_ALIAS, true, fieldName);
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("json_extract(\"view_source\".\"__iter\", '%s')".formatted(expectedPath)));
-            assertThat(sql, containsString("\"__ord\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("json_extract(\"view_source\".\"__iter\", '%s')".formatted(expectedPath))
+                    .contains("\"__ord\"");
         }
 
         @Test
@@ -412,10 +416,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[0:3]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            assertThat(sql, containsString("\"__ord\" >= 0 AND \"__ord\" < 3"));
-            assertThat(sql, containsString("row_number() over() - 1"));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    .contains("\"__ord\" >= 0 AND \"__ord\" < 3")
+                    .contains("row_number() over() - 1");
         }
 
         @Test
@@ -423,10 +428,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[1:]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("\"__ord\" >= 1"));
-            assertThat(sql, not(containsString("\"__ord\" <")));
-            assertThat(sql, containsString("row_number() over() - 1"));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("\"__ord\" >= 1")
+                    .doesNotContain("\"__ord\" <")
+                    .contains("row_number() over() - 1");
         }
 
         @Test
@@ -434,10 +440,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[:2]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("\"__ord\" < 2"));
-            assertThat(sql, not(containsString("\"__ord\" >=")));
-            assertThat(sql, containsString("row_number() over() - 1"));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("\"__ord\" < 2")
+                    .doesNotContain("\"__ord\" >=")
+                    .contains("row_number() over() - 1");
         }
 
         @Test
@@ -447,7 +454,7 @@ class DuckDbSourceStrategyTest {
             var withWildcard = strategy.compileUnnestTable("$.items[*]", CTE_ALIAS, true, "item");
             var sliceSql = CTX.selectFrom(withSlice).getSQL();
             var wildcardSql = CTX.selectFrom(withWildcard).getSQL();
-            assertThat(sliceSql, is(wildcardSql));
+            assertThat(sliceSql).isEqualTo(wildcardSql);
         }
 
         @Test
@@ -455,9 +462,10 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[0:5:2]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("\"__ord\" >= 0 AND \"__ord\" < 5"));
-            assertThat(sql, containsString("(\"__ord\" - 0) % 2 = 0"));
-            assertThat(sql, containsString("row_number() over() - 1"));
+            assertThat(sql)
+                    .contains("\"__ord\" >= 0 AND \"__ord\" < 5")
+                    .contains("(\"__ord\" - 0) % 2 = 0")
+                    .contains("row_number() over() - 1");
         }
 
         @Test
@@ -465,11 +473,12 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[::2]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("(\"__ord\" - 0) % 2 = 0"));
-            assertThat(sql, containsString("row_number() over() - 1"));
-            // No start/end bounds
-            assertThat(sql, not(containsString("\"__ord\" >=")));
-            assertThat(sql, not(containsString("\"__ord\" <")));
+            assertThat(sql)
+                    .contains("(\"__ord\" - 0) % 2 = 0")
+                    .contains("row_number() over() - 1")
+                    // No start/end bounds
+                    .doesNotContain("\"__ord\" >=")
+                    .doesNotContain("\"__ord\" <");
         }
 
         @Test
@@ -477,9 +486,10 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[1::3]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("\"__ord\" >= 1"));
-            assertThat(sql, containsString("(\"__ord\" - 1) % 3 = 0"));
-            assertThat(sql, not(containsString("\"__ord\" <")));
+            assertThat(sql)
+                    .contains("\"__ord\" >= 1")
+                    .contains("(\"__ord\" - 1) % 3 = 0")
+                    .doesNotContain("\"__ord\" <");
         }
 
         @Test
@@ -487,12 +497,13 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[-2:]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("len(json_extract("));
-            assertThat(sql, containsString("\"__ord\" >= len(json_extract("));
-            assertThat(sql, containsString("+ -2"));
-            assertThat(sql, containsString("row_number() over() - 1"));
-            assertThat(sql, not(containsString("\"__ord\" <")));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("len(json_extract(")
+                    .contains("\"__ord\" >= len(json_extract(")
+                    .contains("+ -2")
+                    .contains("row_number() over() - 1")
+                    .doesNotContain("\"__ord\" <");
         }
 
         @Test
@@ -500,11 +511,12 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[:-1]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("\"__ord\" < len(json_extract("));
-            assertThat(sql, containsString("+ -1"));
-            assertThat(sql, containsString("row_number() over() - 1"));
-            assertThat(sql, not(containsString("\"__ord\" >=")));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("\"__ord\" < len(json_extract(")
+                    .contains("+ -1")
+                    .contains("row_number() over() - 1")
+                    .doesNotContain("\"__ord\" >=");
         }
 
         @Test
@@ -512,10 +524,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[-3:-1]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("\"__ord\" >= len(json_extract("));
-            assertThat(sql, containsString("+ -3"));
-            assertThat(sql, containsString("\"__ord\" < len(json_extract("));
-            assertThat(sql, containsString("+ -1"));
+            assertThat(sql)
+                    .contains("\"__ord\" >= len(json_extract(")
+                    .contains("+ -3")
+                    .contains("\"__ord\" < len(json_extract(")
+                    .contains("+ -1");
         }
 
         @Test
@@ -523,10 +536,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[0,2,5]", CTE_ALIAS, true, "item");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))"));
-            assertThat(sql, containsString("IN (0, 2, 5)"));
-            assertThat(sql, containsString("row_number() over() - 1"));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("unnest(json_extract(\"view_source\".\"__iter\", '$.items[*]'))")
+                    .contains("IN (0, 2, 5)")
+                    .contains("row_number() over() - 1");
         }
 
         @Test
@@ -534,11 +548,12 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.obj['name','age']", CTE_ALIAS, true, "field");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            assertThat(sql, containsString("json_extract(\"view_source\".\"__iter\", '$.obj.name')"));
-            assertThat(sql, containsString("json_extract(\"view_source\".\"__iter\", '$.obj.age')"));
-            assertThat(sql, containsString("list_value("));
-            assertThat(sql, containsString("range(2)"));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    .contains("json_extract(\"view_source\".\"__iter\", '$.obj.name')")
+                    .contains("json_extract(\"view_source\".\"__iter\", '$.obj.age')")
+                    .contains("list_value(")
+                    .contains("range(2)");
         }
 
         @Test
@@ -546,10 +561,11 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileUnnestTable("$.items[?(@.active==true)]", CTE_ALIAS, true, "items");
             var sql = CTX.selectFrom(result).getSQL();
-            assertThat(sql, containsString("LATERAL"));
-            // Raw JSONPath with filter is passed through so DuckDB applies the filter natively
-            assertThat(sql, containsString("json_extract(\"view_source\".\"__iter\", '$.items[?(@.active==true)]')"));
-            assertThat(sql, containsString("\"__ord\""));
+            assertThat(sql)
+                    .contains("LATERAL")
+                    // Raw JSONPath with filter is passed through so DuckDB applies the filter natively
+                    .contains("json_extract(\"view_source\".\"__iter\", '$.items[?(@.active==true)]')")
+                    .contains("\"__ord\"");
         }
 
         @Test
@@ -557,7 +573,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileFieldTypeReference("name", DSL.quotedName("name.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("json_type(\"view_source\".\"__iter\", 'name') \"name.__type\""));
+            assertThat(sql).contains("json_type(\"view_source\".\"__iter\", 'name') \"name.__type\"");
         }
 
         @Test
@@ -566,7 +582,7 @@ class DuckDbSourceStrategyTest {
             var result =
                     strategy.compileNestedFieldTypeReference("item", "type", DSL.quotedName("item.item_type.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("json_type(\"item\".\"unnest\", 'type') \"item.item_type.__type\""));
+            assertThat(sql).contains("json_type(\"item\".\"unnest\", 'type') \"item.item_type.__type\"");
         }
 
         @Test
@@ -574,7 +590,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of(expressionField("dept_id", "department_id")));
             var result = strategy.resolveJoinChildExpression(referenceChildMap("dept_id"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", 'department_id')"));
+            assertThat(sql).contains("json_extract_string(\"view_source\".\"__iter\", 'department_id')");
         }
 
         @Test
@@ -582,7 +598,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of(expressionField("other_field", "other_ref")));
             var result = strategy.resolveJoinChildExpression(referenceChildMap("dept_id"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("\"view_source\".\"dept_id\""));
+            assertThat(sql).contains("\"view_source\".\"dept_id\"");
         }
 
         @Test
@@ -590,8 +606,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of(expressionField("code", "$['Country Code']")));
             var result = strategy.resolveJoinChildExpression(referenceChildMap("code"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("$.\"Country Code\""));
-            assertThat(sql, not(containsString("$['Country Code']")));
+            assertThat(sql).contains("$.\"Country Code\"").doesNotContain("$['Country Code']");
         }
 
         @Test
@@ -599,7 +614,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.resolveJoinChildExpression(constantChildMap("human"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("'human'"));
+            assertThat(sql).contains("'human'");
         }
 
         @Test
@@ -609,9 +624,10 @@ class DuckDbSourceStrategyTest {
                     new CarmlTemplate.TextSegment("prefix-"), new CarmlTemplate.ExpressionSegment(0, "$.id"));
             var result = strategy.resolveJoinChildExpression(template);
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("'prefix-'"));
-            assertThat(sql, containsString("json_extract_string(\"view_source\".\"__iter\", '$.id')"));
-            assertThat(sql, containsString("||"));
+            assertThat(sql)
+                    .contains("'prefix-'")
+                    .contains("json_extract_string(\"view_source\".\"__iter\", '$.id')")
+                    .contains("||");
         }
 
         @Test
@@ -626,8 +642,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileFieldReference("$['Country Code']", DSL.name("code"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("$.\"Country Code\""));
-            assertThat(sql, not(containsString("$['Country Code']")));
+            assertThat(sql).contains("$.\"Country Code\"").doesNotContain("$['Country Code']");
         }
 
         @Test
@@ -635,8 +650,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileTemplateReference("$['Country Code']");
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("$.\"Country Code\""));
-            assertThat(sql, not(containsString("$['Country Code']")));
+            assertThat(sql).contains("$.\"Country Code\"").doesNotContain("$['Country Code']");
         }
 
         @Test
@@ -644,8 +658,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileNestedFieldReference("item", "$['Country Code']", DSL.quotedName("item.code"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("$.\"Country Code\""));
-            assertThat(sql, not(containsString("$['Country Code']")));
+            assertThat(sql).contains("$.\"Country Code\"").doesNotContain("$['Country Code']");
         }
 
         @Test
@@ -653,8 +666,7 @@ class DuckDbSourceStrategyTest {
             var strategy = createStrategy(Set.of());
             var result = strategy.compileFieldTypeReference("$['Country Code']", DSL.quotedName("code.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("$.\"Country Code\""));
-            assertThat(sql, not(containsString("$['Country Code']")));
+            assertThat(sql).contains("$.\"Country Code\"").doesNotContain("$['Country Code']");
         }
 
         @Test
@@ -663,8 +675,7 @@ class DuckDbSourceStrategyTest {
             var result = strategy.compileNestedFieldTypeReference(
                     "item", "$['Country Code']", DSL.quotedName("item.code.__type"));
             var sql = CTX.select(result).getSQL();
-            assertThat(sql, containsString("$.\"Country Code\""));
-            assertThat(sql, not(containsString("$['Country Code']")));
+            assertThat(sql).contains("$.\"Country Code\"").doesNotContain("$['Country Code']");
         }
     }
 
@@ -673,35 +684,38 @@ class DuckDbSourceStrategyTest {
 
         @Test
         void normalizeBracketNotation_simpleBracket_convertsToQuotedDot() {
-            assertThat(
-                    JsonIteratorSourceStrategy.normalizeBracketNotation("$['Country Code']"), is("$.\"Country Code\""));
+            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$['Country Code']"))
+                    .isEqualTo("$.\"Country Code\"");
         }
 
         @Test
         void normalizeBracketNotation_chainedBrackets_convertsAll() {
-            assertThat(
-                    JsonIteratorSourceStrategy.normalizeBracketNotation("$['key1']['key2']"),
-                    is("$.\"key1\".\"key2\""));
+            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$['key1']['key2']"))
+                    .isEqualTo("$.\"key1\".\"key2\"");
         }
 
         @Test
         void normalizeBracketNotation_mixedDotAndBracket_convertsBracketOnly() {
-            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$.foo['bar']"), is("$.foo.\"bar\""));
+            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$.foo['bar']"))
+                    .isEqualTo("$.foo.\"bar\"");
         }
 
         @Test
         void normalizeBracketNotation_escapedBraces_unescapesRmlSequences() {
-            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$['\\{Name\\}']"), is("$.\"{Name}\""));
+            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$['\\{Name\\}']"))
+                    .isEqualTo("$.\"{Name}\"");
         }
 
         @Test
         void normalizeBracketNotation_noBrackets_passesThrough() {
-            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$.simple"), is("$.simple"));
+            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$.simple"))
+                    .isEqualTo("$.simple");
         }
 
         @Test
         void normalizeBracketNotation_mixedBracketAndDotWithSpaces_convertsCorrectly() {
-            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$['ISO 3166']"), is("$.\"ISO 3166\""));
+            assertThat(JsonIteratorSourceStrategy.normalizeBracketNotation("$['ISO 3166']"))
+                    .isEqualTo("$.\"ISO 3166\"");
         }
     }
 }

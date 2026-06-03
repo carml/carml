@@ -1,11 +1,6 @@
 package io.carml.engine.target;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -60,10 +55,9 @@ class TargetWriterFactoryTest {
         writer.close();
 
         // Then
-        assertThat(writer, instanceOf(FileTargetWriter.class));
+        assertThat(writer).isInstanceOf(FileTargetWriter.class);
         var content = Files.readString(tempDir.resolve("output.nt"));
-        assertThat(content, containsString("<http://example.org/s>"));
-        assertThat(content, containsString(RDF.TYPE.stringValue()));
+        assertThat(content).contains("<http://example.org/s>").contains(RDF.TYPE.stringValue());
     }
 
     @Test
@@ -82,7 +76,7 @@ class TargetWriterFactoryTest {
 
         // Then
         var content = Files.readString(tempDir.resolve("output.nt"));
-        assertThat(content, containsString("<http://example.org/s>"));
+        assertThat(content).contains("<http://example.org/s>");
     }
 
     @Test
@@ -104,7 +98,7 @@ class TargetWriterFactoryTest {
 
         // Then
         var content = Files.readString(tempDir.resolve("output.nq"));
-        assertThat(content, containsString("<http://example.org/s>"));
+        assertThat(content).contains("<http://example.org/s>");
     }
 
     @Test
@@ -128,8 +122,8 @@ class TargetWriterFactoryTest {
         var content = Files.readString(tempDir.resolve("output.ttl"));
         try (var input = new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8))) {
             var parsedModel = Rio.parse(input, "", RDFFormat.TURTLE);
-            assertThat(parsedModel.size(), equalTo(1));
-            assertThat(parsedModel.contains(TEST_STATEMENT), is(true));
+            assertThat(parsedModel).hasSize(1);
+            assertThat(parsedModel).contains(TEST_STATEMENT);
         }
     }
 
@@ -152,7 +146,7 @@ class TargetWriterFactoryTest {
 
         // Then
         var content = Files.readString(tempDir.resolve("output.nt"));
-        assertThat(content, containsString("<http://example.org/s>"));
+        assertThat(content).contains("<http://example.org/s>");
     }
 
     @Test
@@ -180,7 +174,7 @@ class TargetWriterFactoryTest {
 
         // Then
         var content = Files.readString(mappingDir.resolve("output.nt"));
-        assertThat(content, containsString("<http://example.org/s>"));
+        assertThat(content).contains("<http://example.org/s>");
     }
 
     @Test
@@ -207,8 +201,8 @@ class TargetWriterFactoryTest {
         assertTrue(Files.exists(compressedFile));
         try (InputStream input = new GZIPInputStream(Files.newInputStream(compressedFile))) {
             var content = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-            assertThat(content, containsString("<http://example.org/s>"));
-            assertThat(content, containsString(RDF.TYPE.stringValue()));
+            assertThat(content).contains("<http://example.org/s>");
+            assertThat(content).contains(RDF.TYPE.stringValue());
         }
     }
 
@@ -234,13 +228,13 @@ class TargetWriterFactoryTest {
         // Then - reading with UTF-16 recovers the RDF content
         var outputFile = tempDir.resolve("output.nt");
         var utf16Content = Files.readString(outputFile, StandardCharsets.UTF_16);
-        assertThat(utf16Content, containsString("<http://example.org/s>"));
+        assertThat(utf16Content).contains("<http://example.org/s>");
 
         // And - raw bytes differ from the UTF-8 encoding of the same string, proving the charset
         // wrapper was actually applied (UTF-16 uses 2+ bytes per code unit plus a BOM)
         var rawBytes = Files.readAllBytes(outputFile);
         var utf8Bytes = utf16Content.getBytes(StandardCharsets.UTF_8);
-        assertThat(rawBytes.length, not(equalTo(utf8Bytes.length)));
+        assertThat(rawBytes.length).isNotEqualTo(utf8Bytes.length);
     }
 
     @Test
@@ -265,7 +259,7 @@ class TargetWriterFactoryTest {
         assertTrue(Files.exists(outputFile));
         try (var input = Files.newInputStream(outputFile)) {
             var parsedModel = Rio.parse(input, "", RDFFormat.NQUADS);
-            assertThat(parsedModel.size(), is(1));
+            assertThat(parsedModel).hasSize(1);
         }
     }
 
@@ -282,14 +276,15 @@ class TargetWriterFactoryTest {
         var factory = TargetWriterFactory.builder().basePath(tempDir).build();
 
         // When / Then
+        var encoding = filePath.getEncoding();
+        var compression = filePath.getCompression();
         var exception = assertThrows(IllegalArgumentException.class, () -> {
-            try (var writer = factory.createFileWriter(
-                    filePath, serialization, filePath.getEncoding(), filePath.getCompression())) {
+            try (var writer = factory.createFileWriter(filePath, serialization, encoding, compression)) {
                 fail("Expected IllegalArgumentException but createFileWriter returned: " + writer);
             }
         });
-        assertThat(exception.getMessage(), containsString(FORMATS_NS + "UnknownFormat"));
-        assertThat(exception.getMessage(), containsString("no serializer format token mapping"));
+        assertThat(exception.getMessage()).contains(FORMATS_NS + "UnknownFormat");
+        assertThat(exception.getMessage()).contains("no serializer format token mapping");
     }
 
     @Test
@@ -305,14 +300,15 @@ class TargetWriterFactoryTest {
         var factory = TargetWriterFactory.builder().basePath(tempDir).build();
 
         // When / Then
+        var encoding = filePath.getEncoding();
+        var compression = filePath.getCompression();
         var exception = assertThrows(IllegalArgumentException.class, () -> {
-            try (var writer = factory.createFileWriter(
-                    filePath, serialization, filePath.getEncoding(), filePath.getCompression())) {
+            try (var writer = factory.createFileWriter(filePath, serialization, encoding, compression)) {
                 fail("Expected IllegalArgumentException but createFileWriter returned: " + writer);
             }
         });
-        assertThat(exception.getMessage(), containsString(FORMATS_NS + "RDF_JSON"));
-        assertThat(exception.getMessage(), containsString("no serializer format token mapping"));
+        assertThat(exception.getMessage()).contains(FORMATS_NS + "RDF_JSON");
+        assertThat(exception.getMessage()).contains("no serializer format token mapping");
     }
 
     @Test
@@ -327,14 +323,15 @@ class TargetWriterFactoryTest {
         var factory = TargetWriterFactory.builder().basePath(tempDir).build();
 
         // When / Then
+        var encoding = filePath.getEncoding();
+        var compression = filePath.getCompression();
         var exception = assertThrows(IllegalArgumentException.class, () -> {
-            try (var writer = factory.createFileWriter(
-                    filePath, serialization, filePath.getEncoding(), filePath.getCompression())) {
+            try (var writer = factory.createFileWriter(filePath, serialization, encoding, compression)) {
                 fail("Expected IllegalArgumentException but createFileWriter returned: " + writer);
             }
         });
-        assertThat(exception.getMessage(), containsString("http://example.org/SomeFormat"));
-        assertThat(exception.getMessage(), containsString("W3C Formats namespace"));
+        assertThat(exception.getMessage()).contains("http://example.org/SomeFormat");
+        assertThat(exception.getMessage()).contains("W3C Formats namespace");
     }
 
     @Test
@@ -355,15 +352,16 @@ class TargetWriterFactoryTest {
                 .build();
 
         // When / Then
+        var encoding = filePath.getEncoding();
+        var compression = filePath.getCompression();
         var exception = assertThrows(IllegalArgumentException.class, () -> {
-            try (var writer = factory.createFileWriter(
-                    filePath, serialization, filePath.getEncoding(), filePath.getCompression())) {
+            try (var writer = factory.createFileWriter(filePath, serialization, encoding, compression)) {
                 fail("Expected IllegalArgumentException but createFileWriter returned: " + writer);
             }
         });
-        assertThat(exception.getMessage(), containsString("No RdfSerializerProvider"));
-        assertThat(exception.getMessage(), containsString("nt"));
-        assertThat(exception.getMessage(), containsString("STREAMING"));
+        assertThat(exception.getMessage()).contains("No RdfSerializerProvider");
+        assertThat(exception.getMessage()).contains("nt");
+        assertThat(exception.getMessage()).contains("STREAMING");
     }
 
     @Test
@@ -389,15 +387,14 @@ class TargetWriterFactoryTest {
         writer.close();
 
         // Then - the file contains the named-graph block that is specific to TriG
-        var content = Files.readString(tempDir.resolve("output.trig"));
-        assertThat(content, containsString("<http://example.org/g1>"));
-        assertThat(content, containsString("{"));
-        assertThat(content, containsString("}"));
+        var resolved = tempDir.resolve("output.trig");
+        var content = Files.readString(resolved);
+        assertThat(content).contains("<http://example.org/g1>").contains("{").contains("}");
 
         // And - Rio can parse the output as TriG without error
         try (var input = new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8))) {
             var parsedModel = Rio.parse(input, "", RDFFormat.TRIG);
-            assertThat(parsedModel.size(), is(1));
+            assertThat(parsedModel).hasSize(1);
         }
     }
 
@@ -424,7 +421,7 @@ class TargetWriterFactoryTest {
         assertTrue(Files.exists(outputFile));
         try (var input = Files.newInputStream(outputFile)) {
             var parsedModel = Rio.parse(input, "", RDFFormat.N3);
-            assertThat(parsedModel.size(), is(1));
+            assertThat(parsedModel).hasSize(1);
         }
     }
 
@@ -450,7 +447,7 @@ class TargetWriterFactoryTest {
         assertTrue(Files.exists(outputFile));
         try (var input = Files.newInputStream(outputFile)) {
             var parsedModel = Rio.parse(input, "", RDFFormat.JSONLD);
-            assertThat(parsedModel.size(), is(1));
+            assertThat(parsedModel).hasSize(1);
         }
     }
 
@@ -476,7 +473,7 @@ class TargetWriterFactoryTest {
         assertTrue(Files.exists(outputFile));
         try (var input = Files.newInputStream(outputFile)) {
             var parsedModel = Rio.parse(input, "", RDFFormat.RDFXML);
-            assertThat(parsedModel.size(), is(1));
+            assertThat(parsedModel).hasSize(1);
         }
     }
 
@@ -503,7 +500,7 @@ class TargetWriterFactoryTest {
         var outputFile = tempDir.resolve("output.nt");
         assertTrue(Files.exists(outputFile));
         var content = Files.readString(outputFile);
-        assertThat(content, containsString("<http://example.org/s>"));
+        assertThat(content).contains("<http://example.org/s>");
     }
 
     @Test
@@ -530,11 +527,11 @@ class TargetWriterFactoryTest {
         // one applied, not the file-path's UTF-8 declaration
         var outputFile = tempDir.resolve("output.nt");
         var utf16Content = Files.readString(outputFile, StandardCharsets.UTF_16);
-        assertThat(utf16Content, containsString("<http://example.org/s>"));
+        assertThat(utf16Content).contains("<http://example.org/s>");
 
         var rawBytes = Files.readAllBytes(outputFile);
         var utf8Bytes = utf16Content.getBytes(StandardCharsets.UTF_8);
-        assertThat(rawBytes.length, not(equalTo(utf8Bytes.length)));
+        assertThat(rawBytes.length).isNotEqualTo(utf8Bytes.length);
     }
 
     @Test
@@ -561,7 +558,7 @@ class TargetWriterFactoryTest {
         assertTrue(Files.exists(compressedFile));
         try (InputStream input = new GZIPInputStream(Files.newInputStream(compressedFile))) {
             var content = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-            assertThat(content, containsString("<http://example.org/s>"));
+            assertThat(content).contains("<http://example.org/s>");
         }
     }
 
@@ -590,7 +587,7 @@ class TargetWriterFactoryTest {
         // was applied; and the bytes are plain N-Triples, not GZIP-framed
         var outputFile = tempDir.resolve("output.nt");
         var content = Files.readString(outputFile, StandardCharsets.UTF_8);
-        assertThat(content, containsString("<http://example.org/s>"));
+        assertThat(content).contains("<http://example.org/s>");
     }
 
     @Test
@@ -616,6 +613,6 @@ class TargetWriterFactoryTest {
         var outputFile = tempDir.resolve("output.nt");
         assertTrue(Files.exists(outputFile));
         var content = Files.readString(outputFile);
-        assertThat(content, containsString("<http://example.org/s>"));
+        assertThat(content).contains("<http://example.org/s>");
     }
 }

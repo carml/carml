@@ -1,10 +1,7 @@
 package io.carml.model.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
 
 import io.carml.model.LogicalTarget;
 import java.util.Set;
@@ -47,7 +44,7 @@ class CarmlTriplesMapLogicalTargetTest {
         var collected = triplesMap.getAllLogicalTargets();
 
         // Then
-        assertThat(collected, containsInAnyOrder(target));
+        assertThat(collected).containsExactlyInAnyOrder(target);
     }
 
     @Test
@@ -66,7 +63,7 @@ class CarmlTriplesMapLogicalTargetTest {
         var collected = triplesMap.getAllLogicalTargets();
 
         // Then
-        assertThat(collected, containsInAnyOrder(target));
+        assertThat(collected).containsExactlyInAnyOrder(target);
     }
 
     @Test
@@ -92,7 +89,7 @@ class CarmlTriplesMapLogicalTargetTest {
         var collected = triplesMap.getAllLogicalTargets();
 
         // Then
-        assertThat(collected, containsInAnyOrder(target));
+        assertThat(collected).containsExactlyInAnyOrder(target);
     }
 
     @Test
@@ -120,7 +117,7 @@ class CarmlTriplesMapLogicalTargetTest {
         var collected = triplesMap.getAllLogicalTargets();
 
         // Then
-        assertThat(collected, containsInAnyOrder(target));
+        assertThat(collected).containsExactlyInAnyOrder(target);
     }
 
     @Test
@@ -150,7 +147,7 @@ class CarmlTriplesMapLogicalTargetTest {
         var collected = triplesMap.getAllLogicalTargets();
 
         // Then
-        assertThat(collected, containsInAnyOrder(target));
+        assertThat(collected).containsExactlyInAnyOrder(target);
     }
 
     @Test
@@ -200,9 +197,9 @@ class CarmlTriplesMapLogicalTargetTest {
         var collected = triplesMap.getAllLogicalTargets();
 
         // Then
-        assertThat(
-                collected,
-                containsInAnyOrder(subjectTarget, subjectGraphTarget, predicateTarget, objectTarget, pomGraphTarget));
+        assertThat(collected)
+                .containsExactlyInAnyOrder(
+                        subjectTarget, subjectGraphTarget, predicateTarget, objectTarget, pomGraphTarget);
     }
 
     @Test
@@ -215,7 +212,7 @@ class CarmlTriplesMapLogicalTargetTest {
         var collected = triplesMap.getAllLogicalTargets();
 
         // Then
-        assertThat(collected, empty());
+        assertThat(collected).isEmpty();
     }
 
     @Test
@@ -251,7 +248,6 @@ class CarmlTriplesMapLogicalTargetTest {
         var collected = triplesMap.getAllLogicalTargets();
 
         // Then - the shared target appears exactly once in the union.
-        assertThat(collected, hasSize(1));
-        assertThat(collected, containsInAnyOrder(sharedTarget));
+        assertThat(collected).hasSize(1).containsExactlyInAnyOrder(sharedTarget);
     }
 }

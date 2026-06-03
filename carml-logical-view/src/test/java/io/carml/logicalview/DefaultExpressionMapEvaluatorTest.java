@@ -1,10 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -21,7 +17,6 @@ import io.carml.model.FunctionMap;
 import io.carml.model.Input;
 import io.carml.model.ObjectMap;
 import io.carml.model.ParameterMap;
-import io.carml.model.Template.Segment;
 import io.carml.model.impl.CarmlObjectMap;
 import io.carml.model.impl.CarmlTemplate;
 import io.carml.model.impl.CarmlTemplate.ExpressionSegment;
@@ -83,20 +78,20 @@ class DefaultExpressionMapEvaluatorTest {
 
         var result = evaluator.evaluate(expressionMap, exprEval, datatypeMapper);
 
-        assertThat(result, contains("ada"));
+        assertThat(result).containsExactly("ada");
     }
 
     @Test
     void evaluate_templateExpressionMap_returnsRenderedTemplate() {
-        var template = CarmlTemplate.of(
-                List.<Segment>of(new TextSegment("http://example.org/"), new ExpressionSegment(0, "id")));
+        var template =
+                CarmlTemplate.of(List.of(new TextSegment("http://example.org/"), new ExpressionSegment(0, "id")));
         var expressionMap = CarmlObjectMap.builder().template(template).build();
         ExpressionEvaluation exprEval = expression -> "id".equals(expression) ? Optional.of("42") : Optional.empty();
         DatatypeMapper datatypeMapper = field -> Optional.empty();
 
         var result = evaluator.evaluate(expressionMap, exprEval, datatypeMapper);
 
-        assertThat(result, contains("http://example.org/42"));
+        assertThat(result).containsExactly("http://example.org/42");
     }
 
     @Test
@@ -107,7 +102,7 @@ class DefaultExpressionMapEvaluatorTest {
 
         var result = evaluator.evaluate(expressionMap, exprEval, datatypeMapper);
 
-        assertThat(result, is(empty()));
+        assertThat(result).isEmpty();
     }
 
     @Test
@@ -118,7 +113,7 @@ class DefaultExpressionMapEvaluatorTest {
 
         var result = evaluator.evaluate(expressionMap, exprEval, datatypeMapper);
 
-        assertThat(result, contains("ADA"));
+        assertThat(result).containsExactly("ADA");
     }
 
     @Test
@@ -131,8 +126,8 @@ class DefaultExpressionMapEvaluatorTest {
 
         var result = evaluator.evaluate(expressionMap, exprEval, datatypeMapper);
 
-        assertThat(result, contains("human"));
-        assertThat(result.get(0), is(instanceOf(String.class)));
+        assertThat(result).containsExactly("human");
+        assertThat(result.get(0)).isInstanceOf(String.class);
     }
 
     /**

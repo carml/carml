@@ -1,10 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.logicalsourceresolver.sourceresolver.SourceResolverException;
@@ -55,10 +51,10 @@ class DuckDbHttpSourceCacheTest {
         try (var cache = new DuckDbHttpSourceCache(cacheDir, recordingFetcher(fetchCount))) {
             var result = cache.getOrFetchPath(dcatSource(DOWNLOAD_URL));
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(fetchCount.get(), is(1));
-            assertThat(Files.readAllBytes(result.orElseThrow()), is(PAYLOAD));
-            assertThat(cache.size(), is(1));
+            assertThat(result).isPresent();
+            assertThat(fetchCount.get()).isEqualTo(1);
+            assertThat(Files.readAllBytes(result.orElseThrow())).containsExactly(PAYLOAD);
+            assertThat(cache.size()).isEqualTo(1);
         }
     }
 
@@ -69,9 +65,9 @@ class DuckDbHttpSourceCacheTest {
             var first = cache.getOrFetchPath(dcatSource(DOWNLOAD_URL)).orElseThrow();
             var second = cache.getOrFetchPath(dcatSource(DOWNLOAD_URL)).orElseThrow();
 
-            assertThat(first, is(second));
-            assertThat(fetchCount.get(), is(1));
-            assertThat(cache.size(), is(1));
+            assertThat(first).isEqualTo(second);
+            assertThat(fetchCount.get()).isEqualTo(1);
+            assertThat(cache.size()).isEqualTo(1);
         }
     }
 
@@ -107,10 +103,10 @@ class DuckDbHttpSourceCacheTest {
                     .toList();
             var paths = futures.stream().map(CompletableFuture::join).toList();
 
-            assertThat(fetchCount.get(), is(1));
-            assertThat(cache.size(), is(1));
-            assertThat(paths, hasSize(concurrency));
-            assertThat(paths.stream().distinct().toList(), hasSize(1));
+            assertThat(fetchCount.get()).isEqualTo(1);
+            assertThat(cache.size()).isEqualTo(1);
+            assertThat(paths).hasSize(concurrency);
+            assertThat(paths.stream().distinct().toList()).hasSize(1);
         } finally {
             shutdown(executor);
         }
@@ -122,9 +118,9 @@ class DuckDbHttpSourceCacheTest {
         try (var cache = new DuckDbHttpSourceCache(cacheDir, recordingFetcher(fetchCount))) {
             var result = cache.getOrFetchPath(Mockito.mock(Source.class));
 
-            assertThat(result.isPresent(), is(false));
-            assertThat(fetchCount.get(), is(0));
-            assertThat(cache.size(), is(0));
+            assertThat(result).isNotPresent();
+            assertThat(fetchCount.get()).isZero();
+            assertThat(cache.size()).isZero();
         }
     }
 
@@ -134,9 +130,9 @@ class DuckDbHttpSourceCacheTest {
         try (var cache = new DuckDbHttpSourceCache(cacheDir, recordingFetcher(fetchCount))) {
             var result = cache.getOrFetchPath(CarmlDcatDistribution.builder().build());
 
-            assertThat(result.isPresent(), is(false));
-            assertThat(fetchCount.get(), is(0));
-            assertThat(cache.size(), is(0));
+            assertThat(result).isNotPresent();
+            assertThat(fetchCount.get()).isZero();
+            assertThat(cache.size()).isZero();
         }
     }
 
@@ -148,8 +144,8 @@ class DuckDbHttpSourceCacheTest {
         var source = dcatSource(DOWNLOAD_URL);
         try (var cache = new DuckDbHttpSourceCache(cacheDir, failingFetcher)) {
             var exception = assertThrows(SourceResolverException.class, () -> cache.getOrFetchPath(source));
-            assertThat(exception.getMessage(), containsString("network down"));
-            assertThat(cache.size(), is(0));
+            assertThat(exception.getMessage()).contains("network down");
+            assertThat(cache.size()).isZero();
         }
     }
 
@@ -165,11 +161,11 @@ class DuckDbHttpSourceCacheTest {
         var source = dcatSource(DOWNLOAD_URL);
         try (var cache = new DuckDbHttpSourceCache(cacheDir, failingStreamFetcher)) {
             var exception = assertThrows(SourceResolverException.class, () -> cache.getOrFetchPath(source));
-            assertThat(exception.getMessage(), containsString("produced no content"));
-            assertThat(cache.size(), is(0));
+            assertThat(exception.getMessage()).contains("produced no content");
+            assertThat(cache.size()).isZero();
             // A retry must repeat the fetch — null returns from computeIfAbsent must not poison.
             var retry = assertThrows(SourceResolverException.class, () -> cache.getOrFetchPath(source));
-            assertThat(retry.getMessage(), containsString("produced no content"));
+            assertThat(retry.getMessage()).contains("produced no content");
         }
     }
 
@@ -179,8 +175,8 @@ class DuckDbHttpSourceCacheTest {
         var source = dcatSource(DOWNLOAD_URL);
         try (var cache = new DuckDbHttpSourceCache(cacheDir, decliningFetcher)) {
             var exception = assertThrows(SourceResolverException.class, () -> cache.getOrFetchPath(source));
-            assertThat(exception.getMessage(), containsString("produced no content"));
-            assertThat(cache.size(), is(0));
+            assertThat(exception.getMessage()).contains("produced no content");
+            assertThat(cache.size()).isZero();
         }
     }
 
@@ -190,7 +186,7 @@ class DuckDbHttpSourceCacheTest {
         try (var cache = new DuckDbHttpSourceCache(cacheDir, recordingFetcher(fetchCount))) {
             var result = cache.getOrFetchPath(dcatSource(DOWNLOAD_URL)).orElseThrow();
 
-            assertThat(result.getFileName().toString().endsWith(".json"), is(true));
+            assertThat(result.getFileName().toString()).endsWith(".json");
         }
     }
 
@@ -201,7 +197,7 @@ class DuckDbHttpSourceCacheTest {
         try (var cache = new DuckDbHttpSourceCache(cacheDir, recordingFetcher(fetchCount))) {
             var result = cache.getOrFetchPath(dcatSource(noExtensionUrl)).orElseThrow();
 
-            assertThat(result.getFileName().toString().endsWith(".bin"), is(true));
+            assertThat(result.getFileName().toString()).endsWith(".bin");
         }
     }
 
@@ -211,12 +207,12 @@ class DuckDbHttpSourceCacheTest {
         Path fetchedPath;
         try (var cache = new DuckDbHttpSourceCache(cacheDir, recordingFetcher(fetchCount))) {
             fetchedPath = cache.getOrFetchPath(dcatSource(DOWNLOAD_URL)).orElseThrow();
-            assertThat(Files.exists(fetchedPath), is(true));
+            assertThat(Files.exists(fetchedPath)).isTrue();
         }
 
-        assertThat(Files.exists(fetchedPath), is(false));
+        assertThat(Files.exists(fetchedPath)).isFalse();
         try (var stream = Files.list(cacheDir)) {
-            assertThat(stream.toList(), is(empty()));
+            assertThat(stream.toList()).isEmpty();
         }
     }
 

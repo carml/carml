@@ -1,8 +1,6 @@
 package io.carml.logicalview.sql;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -52,10 +50,11 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("with \"view_source\" as ("));
-            assertThat(sql, containsString("row_number() over ()"));
-            assertThat(sql, containsString("as \"__idx\""));
-            assertThat(sql, containsString("from \"view_source\""));
+            assertThat(sql)
+                    .contains("with \"view_source\" as (")
+                    .contains("row_number() over ()")
+                    .contains("as \"__idx\"")
+                    .contains("from \"view_source\"");
         }
 
         @Test
@@ -66,7 +65,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // jOOQ renders: "view_source"."name" as "emp_name"
-            assertThat(sql, containsString("\"view_source\".\"name\" as \"emp_name\""));
+            assertThat(sql).contains("\"view_source\".\"name\" as \"emp_name\"");
         }
 
         @Test
@@ -77,7 +76,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // quotedName().toString() always uses double quotes
-            assertThat(sql, containsString("\"my_table\""));
+            assertThat(sql).contains("\"my_table\"");
         }
     }
 
@@ -94,7 +93,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // jOOQ parses and re-renders the query, so keywords are lowercased
-            assertThat(sql, containsString("(select id, name from users)"));
+            assertThat(sql).contains("(select id, name from users)");
         }
 
         @Test
@@ -104,8 +103,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("(select * from orders)"));
-            assertThat(sql, not(containsString(";")));
+            assertThat(sql).contains("(select * from orders)").doesNotContain(";");
         }
 
         @Test
@@ -118,7 +116,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("(select * from orders)"));
+            assertThat(sql).contains("(select * from orders)");
         }
 
         @Test
@@ -174,10 +172,11 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // PostgreSQL uses || for string concatenation
-            assertThat(sql, containsString("'http://example.org/'"));
-            assertThat(sql, containsString("\"view_source\".\"id\""));
-            assertThat(sql, containsString("||"));
-            assertThat(sql, containsString("as \"iri\""));
+            assertThat(sql)
+                    .contains("'http://example.org/'")
+                    .contains("\"view_source\".\"id\"")
+                    .contains("||")
+                    .contains("as \"iri\"");
         }
 
         @Test
@@ -197,8 +196,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // Single segment should not use concat or || — just the column reference
-            assertThat(sql, not(containsString("||")));
-            assertThat(sql, containsString("\"view_source\".\"id\""));
+            assertThat(sql).doesNotContain("||").contains("\"view_source\".\"id\"");
         }
 
         @Test
@@ -219,7 +217,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.MYSQL);
 
             // MySQL uses concat() function
-            assertThat(sql, containsString("concat("));
+            assertThat(sql).contains("concat(");
         }
     }
 
@@ -242,8 +240,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("'Person'"));
-            assertThat(sql, containsString("as \"type\""));
+            assertThat(sql).contains("'Person'").contains("as \"type\"");
         }
     }
 
@@ -260,7 +257,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.MYSQL);
 
-            assertThat(sql, containsString("limit"));
+            assertThat(sql).contains("limit");
         }
 
         @Test
@@ -271,8 +268,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // PostgreSQL jOOQ renders LIMIT as "fetch next ? rows only" with bind variable
-            assertThat(sql, containsString("fetch next"));
-            assertThat(sql, containsString("rows only"));
+            assertThat(sql).contains("fetch next").contains("rows only");
         }
 
         @Test
@@ -282,8 +278,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, not(containsString("limit")));
-            assertThat(sql, not(containsString("fetch next")));
+            assertThat(sql).doesNotContain("limit").doesNotContain("fetch next");
         }
     }
 
@@ -299,8 +294,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, not(containsString("select distinct")));
-            assertThat(sql, not(containsString("\"deduped\"")));
+            assertThat(sql).doesNotContain("select distinct").doesNotContain("\"deduped\"");
         }
 
         @Test
@@ -310,11 +304,12 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("\"deduped\" as ("));
-            assertThat(sql, containsString("select distinct"));
-            assertThat(sql, containsString("from \"deduped\""));
-            // ROW_NUMBER assigned after dedup in the outer SELECT
-            assertThat(sql, containsString("select *, row_number() over ()"));
+            assertThat(sql)
+                    .contains("\"deduped\" as (")
+                    .contains("select distinct")
+                    .contains("from \"deduped\"")
+                    // ROW_NUMBER assigned after dedup in the outer SELECT
+                    .contains("select *, row_number() over ()");
         }
 
         @Test
@@ -325,9 +320,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.MYSQL);
 
-            assertThat(sql, containsString("select distinct"));
-            assertThat(sql, containsString("limit"));
-            assertThat(sql, containsString("`deduped`"));
+            assertThat(sql).contains("select distinct").contains("limit").contains("`deduped`");
         }
 
         @Test
@@ -337,8 +330,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("\"deduped\" as ("));
-            assertThat(sql, containsString("select distinct"));
+            assertThat(sql).contains("\"deduped\" as (").contains("select distinct");
         }
     }
 
@@ -359,9 +351,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("as \"name\""));
-            assertThat(sql, not(containsString("as \"age\"")));
-            assertThat(sql, not(containsString("as \"email\"")));
+            assertThat(sql).contains("as \"name\"").doesNotContain("as \"age\"").doesNotContain("as \"email\"");
         }
 
         @Test
@@ -372,8 +362,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("as \"name\""));
-            assertThat(sql, containsString("as \"age\""));
+            assertThat(sql).contains("as \"name\"").contains("as \"age\"");
         }
     }
 
@@ -390,8 +379,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.MYSQL);
 
             // MySQL uses backticks for jOOQ-managed identifiers
-            assertThat(sql, containsString("`view_source`"));
-            assertThat(sql, containsString("`__idx`"));
+            assertThat(sql).contains("`view_source`").contains("`__idx`");
         }
 
         @Test
@@ -402,8 +390,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // PostgreSQL uses double quotes
-            assertThat(sql, containsString("\"view_source\""));
-            assertThat(sql, containsString("\"__idx\""));
+            assertThat(sql).contains("\"view_source\"").contains("\"__idx\"");
         }
 
         @Test
@@ -413,7 +400,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.MYSQL);
 
-            assertThat(sql, containsString("limit"));
+            assertThat(sql).contains("limit");
         }
 
         @Test
@@ -423,7 +410,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("fetch next"));
+            assertThat(sql).contains("fetch next");
         }
     }
 
@@ -439,12 +426,13 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("with \"view_source\" as ("));
-            assertThat(sql, containsString("select *"));
-            assertThat(sql, containsString("row_number() over ()"));
-            assertThat(sql, containsString("as \"__idx\""));
-            assertThat(sql, containsString("from \"people\""));
-            assertThat(sql, containsString("from \"view_source\""));
+            assertThat(sql)
+                    .contains("with \"view_source\" as (")
+                    .contains("select *")
+                    .contains("row_number() over ()")
+                    .contains("as \"__idx\"")
+                    .contains("from \"people\"")
+                    .contains("from \"view_source\"");
         }
 
         @Test
@@ -455,12 +443,13 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // Should have two CTEs: view_source and deduped
-            assertThat(sql, containsString("\"view_source\" as ("));
-            assertThat(sql, containsString("\"deduped\" as ("));
-            assertThat(sql, containsString("select distinct"));
-            // Outer query re-numbers with ROW_NUMBER
-            assertThat(sql, containsString("select *, row_number() over ()"));
-            assertThat(sql, containsString("from \"deduped\""));
+            assertThat(sql)
+                    .contains("\"view_source\" as (")
+                    .contains("\"deduped\" as (")
+                    .contains("select distinct")
+                    // Outer query re-numbers with ROW_NUMBER
+                    .contains("select *, row_number() over ()")
+                    .contains("from \"deduped\"");
         }
 
         @Test
@@ -471,7 +460,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // Without dedup, the __idx column should be selected from view_source directly
-            assertThat(sql, containsString("\"view_source\".\"__idx\""));
+            assertThat(sql).contains("\"view_source\".\"__idx\"");
         }
     }
 
@@ -487,7 +476,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("\"view_source\".\"__idx\""));
+            assertThat(sql).contains("\"view_source\".\"__idx\"");
         }
 
         @Test
@@ -497,8 +486,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("select *, row_number() over ()"));
-            assertThat(sql, containsString("from \"deduped\""));
+            assertThat(sql).contains("select *, row_number() over ()").contains("from \"deduped\"");
         }
     }
 
@@ -522,11 +510,12 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("left outer join"));
-            assertThat(sql, containsString("\"parent_0\""));
-            assertThat(sql, containsString("\"view_source\".\"dept_id\" = \"parent_0\".\"dept_id\""));
-            // Join projected field uses "as" keyword for alias
-            assertThat(sql, containsString("\"parent_0\".\"dept_name\" as \"department_name\""));
+            assertThat(sql)
+                    .contains("left outer join")
+                    .contains("\"parent_0\"")
+                    .contains("\"view_source\".\"dept_id\" = \"parent_0\".\"dept_id\"")
+                    // Join projected field uses "as" keyword for alias
+                    .contains("\"parent_0\".\"dept_name\" as \"department_name\"");
         }
 
         @Test
@@ -544,8 +533,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("join ("));
-            assertThat(sql, not(containsString("left outer join")));
+            assertThat(sql).contains("join (").doesNotContain("left outer join");
         }
 
         @Test
@@ -564,9 +552,10 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, containsString("\"view_source\".\"id\" = \"parent_0\".\"id\""));
-            assertThat(sql, containsString("\"view_source\".\"region\" = \"parent_0\".\"region\""));
-            assertThat(sql, containsString("and"));
+            assertThat(sql)
+                    .contains("\"view_source\".\"id\" = \"parent_0\".\"id\"")
+                    .contains("\"view_source\".\"region\" = \"parent_0\".\"region\"")
+                    .contains("and");
         }
 
         @Test
@@ -618,8 +607,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(outerView, context, SQLDialect.POSTGRES);
 
             // The inner view SQL should appear nested inside the outer CTE
-            assertThat(sql, containsString("with \"view_source\" as ("));
-            assertThat(sql, containsString("\"users\""));
+            assertThat(sql).contains("with \"view_source\" as (").contains("\"users\"");
         }
 
         @Test
@@ -710,8 +698,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, not(containsString("select distinct")));
-            assertThat(sql, not(containsString("\"deduped\"")));
+            assertThat(sql).doesNotContain("select distinct").doesNotContain("\"deduped\"");
         }
 
         @Test
@@ -727,7 +714,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, not(containsString("select distinct")));
+            assertThat(sql).doesNotContain("select distinct");
         }
 
         @Test
@@ -753,8 +740,7 @@ class ReactiveSqlViewCompilerTest {
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
-            assertThat(sql, not(containsString("left outer join")));
-            assertThat(sql, not(containsString("\"parent_0\"")));
+            assertThat(sql).doesNotContain("left outer join").doesNotContain("\"parent_0\"");
         }
 
         @Test
@@ -780,8 +766,7 @@ class ReactiveSqlViewCompilerTest {
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
 
             // NotNull on dept_id (child join key) should upgrade LEFT JOIN to INNER JOIN
-            assertThat(sql, not(containsString("left outer join")));
-            assertThat(sql, containsString("join ("));
+            assertThat(sql).doesNotContain("left outer join").contains("join (");
         }
     }
 
@@ -808,7 +793,7 @@ class ReactiveSqlViewCompilerTest {
             // After the exception the ThreadLocal must be clean
             var goodView = createSqlViewWithTable("users", Set.of(expressionField("id", "id")));
             var sql = ReactiveSqlViewCompiler.compile(goodView, EvaluationContext.defaults(), SQLDialect.POSTGRES);
-            assertThat(sql, containsString("\"users\""));
+            assertThat(sql).contains("\"users\"");
         }
     }
 

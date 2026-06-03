@@ -1,7 +1,6 @@
 package io.carml.logicalview.duckdb.benchmark;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.logicalview.duckdb.DuckDbLogicalViewEvaluatorFactory;
@@ -103,7 +102,7 @@ class MultiTmScaleRegressionBenchmarkTest {
                     "[REGRESSION] mappings_30_5 → %d triples (expected %d) in %ds%n",
                     count, EXPECTED_TRIPLES, durationSec);
 
-            assertThat(count, is(EXPECTED_TRIPLES));
+            assertThat(count).isEqualTo(EXPECTED_TRIPLES);
         }
     }
 }

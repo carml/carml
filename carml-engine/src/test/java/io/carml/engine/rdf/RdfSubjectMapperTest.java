@@ -1,16 +1,9 @@
 package io.carml.engine.rdf;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Statements.statement;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.hasItems;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
-import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -81,7 +74,7 @@ class RdfSubjectMapperTest {
         RdfSubjectMapper rdfSubjectMapper = RdfSubjectMapper.of(subjectMap, triplesMap, rdfMappingConfig);
 
         // Then
-        assertThat(rdfSubjectMapper, is(not(nullValue())));
+        assertThat(rdfSubjectMapper).isNotNull();
     }
 
     @Test
@@ -96,10 +89,9 @@ class RdfSubjectMapperTest {
                 TriplesMapperException.class, () -> RdfSubjectMapper.of(subjectMap, triplesMap, rdfMappingConfig));
 
         // Then
-        assertThat(
-                exception.getMessage(),
-                startsWith(
-                        "Exception occurred while creating subject generator for blank node resource _:subject in:"));
+        assertThat(exception.getMessage())
+                .startsWith(
+                        "Exception occurred while creating subject generator for blank node resource _:subject in:");
     }
 
     @Test
@@ -122,8 +114,8 @@ class RdfSubjectMapperTest {
         RdfSubjectMapper.Result rdfSubjectMapperResult = rdfSubjectMapper.map(any(), any());
 
         // Then
-        assertThat(rdfSubjectMapperResult.getSubjects(), hasSize(1));
-        assertThat(rdfSubjectMapperResult.getSubjects(), contains(mappedSubject));
+        assertThat(rdfSubjectMapperResult.getSubjects()).hasSize(1);
+        assertThat(rdfSubjectMapperResult.getSubjects()).containsExactly(mappedSubject);
     }
 
     @Test
@@ -147,10 +139,9 @@ class RdfSubjectMapperTest {
         RdfSubjectMapper.Result rdfSubjectMapperResult = rdfSubjectMapper.map(any(), any());
 
         // Then
-        assertThat(rdfSubjectMapperResult.getSubjects(), hasSize(2));
-        assertThat(
-                rdfSubjectMapperResult.getSubjects(),
-                hasItems(RdfMappedValue.of(subject), RdfMappedValue.of(subject2)));
+        assertThat(rdfSubjectMapperResult.getSubjects()).hasSize(2);
+        assertThat(rdfSubjectMapperResult.getSubjects())
+                .contains(RdfMappedValue.of(subject), RdfMappedValue.of(subject2));
     }
 
     @Test
@@ -221,7 +212,7 @@ class RdfSubjectMapperTest {
         RdfSubjectMapper.Result rdfSubjectMapperResult = rdfSubjectMapper.map(any(), any());
 
         // Then
-        assertThat(rdfSubjectMapperResult.getGraphs(), hasItems(mappedGraph11, mappedGraph21, mappedGraph22));
+        assertThat(rdfSubjectMapperResult.getGraphs()).contains(mappedGraph11, mappedGraph21, mappedGraph22);
 
         Predicate<MappingResult<Statement>> expectedStatement = mappedStatement -> Set.of(
                         statement(subject, RDF.TYPE, class1, graph11),
@@ -278,7 +269,7 @@ class RdfSubjectMapperTest {
         RdfSubjectMapper.Result rdfSubjectMapperResult = rdfSubjectMapper.map(any(), any());
 
         // Then
-        assertThat(rdfSubjectMapperResult.getGraphs(), hasItems(mappedGraph11, mappedGraph21, mappedDefaultGraph));
+        assertThat(rdfSubjectMapperResult.getGraphs()).contains(mappedGraph11, mappedGraph21, mappedDefaultGraph);
 
         Predicate<MappingResult<Statement>> expectedStatement = mappedStatement -> Set.of(
                         statement(subject, RDF.TYPE, class1, graph11),

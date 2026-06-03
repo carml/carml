@@ -1,8 +1,6 @@
 package io.carml.util;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -62,7 +60,7 @@ class CompressionsTest {
         var decompressed = Compressions.decompress(compressedInput, compression);
 
         // Then
-        assertThat(IOUtils.toString(decompressed, StandardCharsets.UTF_8), startsWith("foo,bar,baz"));
+        assertThat(IOUtils.toString(decompressed, StandardCharsets.UTF_8)).startsWith("foo,bar,baz");
     }
 
     private static Stream<Arguments> invalidDecompression() {
@@ -84,7 +82,7 @@ class CompressionsTest {
                     UncheckedIOException.class, () -> Compressions.decompress(compressedInput, compression));
 
             // Then
-            assertThat(exception.getMessage(), startsWith("Could not open"));
+            assertThat(exception.getMessage()).startsWith("Could not open");
         }
     }
 
@@ -111,7 +109,7 @@ class CompressionsTest {
         }
 
         // Then
-        assertThat(roundTripped, equalTo(PAYLOAD));
+        assertThat(roundTripped).isEqualTo(PAYLOAD);
     }
 
     @Test
@@ -166,7 +164,7 @@ class CompressionsTest {
                 UnsupportedOperationException.class, () -> Compressions.compress(buffer, compression, "entry"));
 
         // Then
-        assertThat(exception.getMessage(), equalTo("compression not supported for write: " + RML_NS + token));
+        assertThat(exception.getMessage()).isEqualTo("compression not supported for write: " + RML_NS + token);
     }
 
     private static Stream<Arguments> ioFailingCompression() {
@@ -200,7 +198,7 @@ class CompressionsTest {
                     UncheckedIOException.class, () -> Compressions.compress(failing, compression, "entry.csv"));
 
             // Then
-            assertThat(exception.getMessage(), startsWith(expectedPrefix));
+            assertThat(exception.getMessage()).startsWith(expectedPrefix);
         }
     }
 
@@ -218,7 +216,7 @@ class CompressionsTest {
 
         // Then - output is a valid zip archive that round-trips cleanly
         try (var decompressed = Compressions.decompress(new ByteArrayInputStream(buffer.toByteArray()), ZIP)) {
-            assertThat(IOUtils.toString(decompressed, StandardCharsets.UTF_8), equalTo(PAYLOAD));
+            assertThat(IOUtils.toString(decompressed, StandardCharsets.UTF_8)).isEqualTo(PAYLOAD);
         }
     }
 
@@ -241,6 +239,6 @@ class CompressionsTest {
         try (var decompressed = Compressions.decompress(new ByteArrayInputStream(buffer.toByteArray()), ZIP)) {
             roundTripped = IOUtils.toString(decompressed, StandardCharsets.UTF_8);
         }
-        assertThat(roundTripped, equalTo("abc"));
+        assertThat(roundTripped).isEqualTo("abc");
     }
 }

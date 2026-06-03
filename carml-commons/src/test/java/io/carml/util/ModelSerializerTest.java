@@ -1,10 +1,8 @@
 package io.carml.util;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.equalToCompressingWhiteSpace;
-import static org.hamcrest.Matchers.is;
 
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -31,10 +29,9 @@ class ModelSerializerTest {
         var result = ModelSerializer.serializeAsRdf(model, RDFFormat.TURTLE);
 
         // Then
-        assertThat(
-                result,
-                equalToCompressingWhiteSpace(" <http://example.org/subject> a <http://www.w3.org/2002/07/owl#Class>;"
-                        + " <http://www.w3.org/2000/01/rdf-schema#label>  \"foo\" . "));
+        assertThat(result)
+                .isEqualToNormalizingWhitespace(" <http://example.org/subject> a <http://www.w3.org/2002/07/owl#Class>;"
+                        + " <http://www.w3.org/2000/01/rdf-schema#label>  \"foo\" . ");
     }
 
     @Test
@@ -56,13 +53,12 @@ class ModelSerializerTest {
         var result = ModelSerializer.serializeAsRdf(model, RDFFormat.TURTLE, namespaceApplier);
 
         // Then
-        assertThat(
-                result,
-                equalToCompressingWhiteSpace(
+        assertThat(result)
+                .isEqualToNormalizingWhitespace(
                         "@prefix owl: <http://www.w3.org/2002/07/owl#> ." //
                                 + " @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> ." //
                                 + " <http://example.org/subject> a owl:Class;" //
-                                + " rdfs:label  \"foo\" . "));
+                                + " rdfs:label  \"foo\" . ");
     }
 
     @Test
@@ -79,7 +75,7 @@ class ModelSerializerTest {
         var logString = ModelSerializer.formatResourceForLog(model, subject, Set.of(OWL.NS, RDFS.NS), false);
 
         // Then
-        assertThat(logString, is("<http://example.org/subject>"));
+        org.assertj.core.api.Assertions.assertThat(logString).isEqualTo("<http://example.org/subject>");
     }
 
     @Test
@@ -100,15 +96,14 @@ class ModelSerializerTest {
         var logString = ModelSerializer.formatResourceForLog(model, related, Set.of(OWL.NS, RDFS.NS), false);
 
         // Then
-        assertThat(
-                logString,
-                equalToCompressingWhiteSpace(
+        assertThat(logString)
+                .isEqualToNormalizingWhitespace(
                         "blank node resource _:bar in: " //
                                 + "```" //
                                 + " <http://example.org/subject> rdfs:seeAlso [" //
                                 + " rdfs:label \"bar\"" //
                                 + " ] . " //
-                                + "```"));
+                                + "```");
     }
 
     @Test
@@ -129,15 +124,14 @@ class ModelSerializerTest {
         var logString = ModelSerializer.formatResourceForLog(model, related, Set.of(OWL.NS, RDFS.NS), true);
 
         // Then
-        assertThat(
-                logString,
-                equalToCompressingWhiteSpace(
+        assertThat(logString)
+                .isEqualToNormalizingWhitespace(
                         "blank node resource _:bar in: " //
                                 + "```" //
                                 + " <http://example.org/subject> rdfs:seeAlso [" //
                                 + " :causedException \"<<-<<-<<-<<-<<\";" //
                                 + " rdfs:label \"bar\"" //
                                 + " ] . " //
-                                + "```"));
+                                + "```");
     }
 }

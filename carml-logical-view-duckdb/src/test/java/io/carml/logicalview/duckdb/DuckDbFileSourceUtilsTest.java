@@ -1,8 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -26,7 +24,7 @@ class DuckDbFileSourceUtilsTest {
             var fileSource = mock(FileSource.class);
             when(fileSource.getUrl()).thenReturn("data.json");
 
-            assertThat(DuckDbFileSourceUtils.resolveFilePath(fileSource, null), is("data.json"));
+            assertThat(DuckDbFileSourceUtils.resolveFilePath(fileSource, null)).isEqualTo("data.json");
         }
 
         @Test
@@ -34,7 +32,7 @@ class DuckDbFileSourceUtilsTest {
             var filePath = mock(FilePath.class);
             when(filePath.getPath()).thenReturn("/tmp/data.csv");
 
-            assertThat(DuckDbFileSourceUtils.resolveFilePath(filePath, null), is("/tmp/data.csv"));
+            assertThat(DuckDbFileSourceUtils.resolveFilePath(filePath, null)).isEqualTo("/tmp/data.csv");
         }
 
         @Test
@@ -93,7 +91,7 @@ class DuckDbFileSourceUtilsTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class, () -> DuckDbFileSourceUtils.resolveFilePath(csvwTable, null));
-            assertThat(exception.getMessage(), containsString("Unsupported source type"));
+            assertThat(exception.getMessage()).contains("Unsupported source type");
         }
 
         @Test
@@ -110,7 +108,7 @@ class DuckDbFileSourceUtilsTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class, () -> DuckDbFileSourceUtils.resolveFilePath(distribution, null));
-            assertThat(exception.getMessage(), containsString("Unsupported source type"));
+            assertThat(exception.getMessage()).contains("Unsupported source type");
         }
     }
 
@@ -119,12 +117,12 @@ class DuckDbFileSourceUtilsTest {
 
         @Test
         void filePath_returnsTrue() {
-            assertThat(DuckDbFileSourceUtils.canResolve(mock(FilePath.class)), is(true));
+            assertThat(DuckDbFileSourceUtils.canResolve(mock(FilePath.class))).isTrue();
         }
 
         @Test
         void fileSource_returnsTrue() {
-            assertThat(DuckDbFileSourceUtils.canResolve(mock(FileSource.class)), is(true));
+            assertThat(DuckDbFileSourceUtils.canResolve(mock(FileSource.class))).isTrue();
         }
 
         @Test
@@ -135,7 +133,7 @@ class DuckDbFileSourceUtilsTest {
             when(distribution.getDownloadUrl())
                     .thenReturn(SimpleValueFactory.getInstance().createIRI("http://example.com/data.json"));
 
-            assertThat(DuckDbFileSourceUtils.canResolve(distribution), is(true));
+            assertThat(DuckDbFileSourceUtils.canResolve(distribution)).isTrue();
         }
 
         @Test
@@ -144,25 +142,26 @@ class DuckDbFileSourceUtilsTest {
             when(distribution.getAccessUrl())
                     .thenReturn(SimpleValueFactory.getInstance().createIRI("http://example.com/data.json"));
 
-            assertThat(DuckDbFileSourceUtils.canResolve(distribution), is(true));
+            assertThat(DuckDbFileSourceUtils.canResolve(distribution)).isTrue();
         }
 
         @Test
         void dcatDistributionWithoutAnyUrl_returnsFalse() {
             // No URL means no aspects produce one; canResolve should not signal compatibility.
-            assertThat(DuckDbFileSourceUtils.canResolve(mock(DcatDistribution.class)), is(false));
+            assertThat(DuckDbFileSourceUtils.canResolve(mock(DcatDistribution.class)))
+                    .isFalse();
         }
 
         @Test
         void unknownSource_returnsFalse() {
-            assertThat(DuckDbFileSourceUtils.canResolve(mock(Source.class)), is(false));
+            assertThat(DuckDbFileSourceUtils.canResolve(mock(Source.class))).isFalse();
         }
 
         @Test
         void csvwTableWithoutUrl_returnsFalse() {
             // CsvwTable carries its URL through CsvwSourceAspects which only emits a URL when the
             // table URL is absolute — a default-mocked table has none, so canResolve says no.
-            assertThat(DuckDbFileSourceUtils.canResolve(mock(CsvwTable.class)), is(false));
+            assertThat(DuckDbFileSourceUtils.canResolve(mock(CsvwTable.class))).isFalse();
         }
     }
 
@@ -171,27 +170,27 @@ class DuckDbFileSourceUtilsTest {
 
         @Test
         void parquetExtension_returnsTrue() {
-            assertThat(DuckDbFileSourceUtils.isParquetFile("data.parquet"), is(true));
+            assertThat(DuckDbFileSourceUtils.isParquetFile("data.parquet")).isTrue();
         }
 
         @Test
         void parqExtension_returnsTrue() {
-            assertThat(DuckDbFileSourceUtils.isParquetFile("data.parq"), is(true));
+            assertThat(DuckDbFileSourceUtils.isParquetFile("data.parq")).isTrue();
         }
 
         @Test
         void uppercaseParquet_returnsTrue() {
-            assertThat(DuckDbFileSourceUtils.isParquetFile("DATA.PARQUET"), is(true));
+            assertThat(DuckDbFileSourceUtils.isParquetFile("DATA.PARQUET")).isTrue();
         }
 
         @Test
         void csvExtension_returnsFalse() {
-            assertThat(DuckDbFileSourceUtils.isParquetFile("data.csv"), is(false));
+            assertThat(DuckDbFileSourceUtils.isParquetFile("data.csv")).isFalse();
         }
 
         @Test
         void jsonExtension_returnsFalse() {
-            assertThat(DuckDbFileSourceUtils.isParquetFile("data.json"), is(false));
+            assertThat(DuckDbFileSourceUtils.isParquetFile("data.json")).isFalse();
         }
     }
 }

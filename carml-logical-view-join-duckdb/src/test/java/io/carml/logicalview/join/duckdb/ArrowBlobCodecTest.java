@@ -1,14 +1,6 @@
 package io.carml.logicalview.join.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.allOf;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasEntry;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.logicalview.EvaluatedValues;
 import io.carml.logicalview.ViewIteration;
@@ -42,8 +34,8 @@ class ArrowBlobCodecTest {
         var bytes = ArrowBlobCodec.encodeParent(parent);
         var decoded = ArrowBlobCodec.decodeParent(bytes);
 
-        assertThat(decoded.getIndex(), is(0));
-        assertThat(decoded.getKeys(), is(empty()));
+        assertThat(decoded.getIndex()).isZero();
+        assertThat(decoded.getKeys()).isEmpty();
     }
 
     @Test
@@ -54,9 +46,9 @@ class ArrowBlobCodecTest {
 
         var decoded = ArrowBlobCodec.decodeParent(ArrowBlobCodec.encodeParent(parent));
 
-        assertThat(decoded.getIndex(), is(3));
-        assertThat(decoded.getKeys(), hasSize(1));
-        assertThat(decoded.getValue("name").orElseThrow().toString(), is("alpha"));
+        assertThat(decoded.getIndex()).isEqualTo(3);
+        assertThat(decoded.getKeys()).hasSize(1);
+        assertThat(decoded.getValue("name").orElseThrow()).hasToString("alpha");
     }
 
     @Test
@@ -69,7 +61,7 @@ class ArrowBlobCodecTest {
 
         var decoded = ArrowBlobCodec.decodeParent(ArrowBlobCodec.encodeParent(parent));
 
-        assertThat(List.copyOf(decoded.getKeys()), is(List.of("z", "a", "m")));
+        assertThat(List.copyOf(decoded.getKeys())).isEqualTo(List.of("z", "a", "m"));
     }
 
     @Test
@@ -81,9 +73,9 @@ class ArrowBlobCodecTest {
 
         var decoded = ArrowBlobCodec.decodeParent(ArrowBlobCodec.encodeParent(parent));
 
-        assertThat(decoded.getValue("present").orElseThrow().toString(), is("yes"));
+        assertThat(decoded.getValue("present").orElseThrow()).hasToString("yes");
         // ViewIteration.getValue returns Optional.empty() for null entries (see DefaultViewIteration#getValue).
-        assertThat(decoded.getValue("missing").isPresent(), is(false));
+        assertThat(decoded.getValue("missing")).isNotPresent();
     }
 
     @Test
@@ -103,14 +95,14 @@ class ArrowBlobCodecTest {
         var parent = ViewIteration.of(0, values, Map.of(), datatypes);
         var decoded = ArrowBlobCodec.decodeParent(ArrowBlobCodec.encodeParent(parent));
 
-        assertThat(decoded.getNaturalDatatype("str").orElseThrow(), is(XSD.STRING));
-        assertThat(decoded.getNaturalDatatype("count").orElseThrow(), is(XSD.INTEGER));
-        assertThat(decoded.getNaturalDatatype("flag").orElseThrow(), is(XSD.BOOLEAN));
-        assertThat(decoded.getNaturalDatatype("ratio").orElseThrow(), is(XSD.DOUBLE));
+        assertThat(decoded.getNaturalDatatype("str").orElseThrow()).isEqualTo(XSD.STRING);
+        assertThat(decoded.getNaturalDatatype("count").orElseThrow()).isEqualTo(XSD.INTEGER);
+        assertThat(decoded.getNaturalDatatype("flag").orElseThrow()).isEqualTo(XSD.BOOLEAN);
+        assertThat(decoded.getNaturalDatatype("ratio").orElseThrow()).isEqualTo(XSD.DOUBLE);
         // Values come back as canonical strings (Option A: lexical-form-equivalent).
-        assertThat(decoded.getValue("count").orElseThrow().toString(), is("42"));
-        assertThat(decoded.getValue("flag").orElseThrow().toString(), is("true"));
-        assertThat(decoded.getValue("ratio").orElseThrow().toString(), is("3.14"));
+        assertThat(decoded.getValue("count").orElseThrow()).hasToString("42");
+        assertThat(decoded.getValue("flag").orElseThrow()).hasToString("true");
+        assertThat(decoded.getValue("ratio").orElseThrow()).hasToString("3.14");
     }
 
     @Test
@@ -125,11 +117,11 @@ class ArrowBlobCodecTest {
         var decoded = ArrowBlobCodec.decodeParent(encoded);
 
         var decodedHex = decoded.getValue("blob").orElseThrow().toString();
-        assertThat("hex form, not ByteBuffer.toString()", decodedHex, is("CAFEBABE"));
+        assertThat(decodedHex).as("hex form, not ByteBuffer.toString()").isEqualTo("CAFEBABE");
         // Sanity: the encoded bytes contain the hex string somewhere (Utf8 cell payload), and
         // do NOT contain "HeapByteBuffer" (the misleading default toString form).
         var encodedAsString = new String(encoded, StandardCharsets.ISO_8859_1);
-        assertThat(encodedAsString, allOf(containsString("CAFEBABE")));
+        assertThat(encodedAsString).satisfies(arg -> assertThat(arg).contains("CAFEBABE"));
     }
 
     @Test
@@ -144,7 +136,7 @@ class ArrowBlobCodecTest {
 
         // No "+02:00" / no "[Europe/Berlin]" — timezone is stripped to match the engine's
         // canonical xsd:dateTime form.
-        assertThat(decoded.getValue("ts").orElseThrow().toString(), is("2026-04-22T12:00"));
+        assertThat(decoded.getValue("ts").orElseThrow()).hasToString("2026-04-22T12:00");
     }
 
     @Test
@@ -159,7 +151,7 @@ class ArrowBlobCodecTest {
         // RDF4J Values.literal(LocalDateTime) produces "...:00.0" (trailing zero seconds fraction).
         // The exact lexical form is what the engine's CanonicalRdfLexicalForm would have produced,
         // which is the round-trip contract.
-        assertThat(decoded.getValue("ts").orElseThrow().toString(), containsString("2026-04-22T12:00:00"));
+        assertThat(decoded.getValue("ts").orElseThrow().toString()).contains("2026-04-22T12:00:00");
     }
 
     @Test
@@ -171,7 +163,7 @@ class ArrowBlobCodecTest {
         var parent = ViewIteration.of(0, values, Map.of(), Map.of());
         var decoded = ArrowBlobCodec.decodeParent(ArrowBlobCodec.encodeParent(parent));
 
-        assertThat(decoded.getValue("d").orElseThrow().toString(), is("2026-04-22"));
+        assertThat(decoded.getValue("d").orElseThrow()).hasToString("2026-04-22");
     }
 
     @Test
@@ -185,8 +177,8 @@ class ArrowBlobCodecTest {
 
         // RDF4J Values.literal(OffsetDateTime) keeps the offset in the lexical form. Round-trip
         // is lexical-form-stable rather than Object-equal — that's intentional Option A behavior.
-        assertThat(decoded.getValue("ts").orElseThrow(), is(notNullValue()));
-        assertThat(decoded.getValue("ts").orElseThrow().toString(), containsString("2026-04-22T12:00:00"));
+        assertThat(decoded.getValue("ts").orElseThrow()).isNotNull();
+        assertThat(decoded.getValue("ts").orElseThrow().toString()).contains("2026-04-22T12:00:00");
     }
 
     @Test
@@ -198,7 +190,7 @@ class ArrowBlobCodecTest {
         var parent = ViewIteration.of(0, values, Map.of(), Map.of());
         var decoded = ArrowBlobCodec.decodeParent(ArrowBlobCodec.encodeParent(parent));
 
-        assertThat(decoded.getValue("ts").orElseThrow().toString(), containsString("2026-04-22T12:00:00"));
+        assertThat(decoded.getValue("ts").orElseThrow().toString()).contains("2026-04-22T12:00:00");
     }
 
     @Test
@@ -210,16 +202,14 @@ class ArrowBlobCodecTest {
         var parent = ViewIteration.of(0, Map.of("col1", "v1", "col2", "v2"), refForms, Map.of());
         var decoded = ArrowBlobCodec.decodeParent(ArrowBlobCodec.encodeParent(parent));
 
-        assertThat(
-                decoded.getFieldReferenceFormulation("col1")
+        assertThat(decoded.getFieldReferenceFormulation("col1")
                         .map(rf -> rf.getAsResource().stringValue())
-                        .orElseThrow(),
-                is("http://w3id.org/rml/CSV"));
-        assertThat(
-                decoded.getFieldReferenceFormulation("col2")
+                        .orElseThrow())
+                .isEqualTo("http://w3id.org/rml/CSV");
+        assertThat(decoded.getFieldReferenceFormulation("col2")
                         .map(rf -> rf.getAsResource().stringValue())
-                        .orElseThrow(),
-                is("http://w3id.org/rml/JSONPath"));
+                        .orElseThrow())
+                .isEqualTo("http://w3id.org/rml/JSONPath");
     }
 
     @Test
@@ -227,10 +217,10 @@ class ArrowBlobCodecTest {
         var child = new EvaluatedValues(Map.of(), Map.of(), Map.of());
         var decoded = ArrowBlobCodec.decodeChild(ArrowBlobCodec.encodeChild(child));
 
-        assertThat(decoded.values().entrySet(), is(empty()));
-        assertThat(decoded.referenceFormulations().entrySet(), is(empty()));
-        assertThat(decoded.naturalDatatypes().entrySet(), is(empty()));
-        assertThat(decoded.sourceEvaluation(), is(nullValue()));
+        assertThat(decoded.values().entrySet()).isEmpty();
+        assertThat(decoded.referenceFormulations().entrySet()).isEmpty();
+        assertThat(decoded.naturalDatatypes().entrySet()).isEmpty();
+        assertThat(decoded.sourceEvaluation()).isNull();
     }
 
     @Test
@@ -247,11 +237,11 @@ class ArrowBlobCodecTest {
         var decoded = ArrowBlobCodec.decodeChild(ArrowBlobCodec.encodeChild(child));
 
         // Order preserved; null preserved as a true null map entry.
-        assertThat(List.copyOf(decoded.values().keySet()), is(List.of("name", "count", "missing")));
-        assertThat(decoded.values().get("name").toString(), is("child"));
-        assertThat(decoded.values().get("count").toString(), is("99"));
-        assertThat(decoded.values(), hasEntry(is("missing"), is(nullValue())));
-        assertThat(decoded.naturalDatatypes().get("count"), is(XSD.INTEGER));
+        assertThat(List.copyOf(decoded.values().keySet())).isEqualTo(List.of("name", "count", "missing"));
+        assertThat(decoded.values().get("name")).hasToString("child");
+        assertThat(decoded.values().get("count")).hasToString("99");
+        assertThat(decoded.values()).containsEntry("missing", null);
+        assertThat(decoded.naturalDatatypes()).containsEntry("count", XSD.INTEGER);
     }
 
     @Test
@@ -262,9 +252,8 @@ class ArrowBlobCodecTest {
         var child = new EvaluatedValues(Map.of("c", "x"), refForms, Map.of());
         var decoded = ArrowBlobCodec.decodeChild(ArrowBlobCodec.encodeChild(child));
 
-        assertThat(
-                decoded.referenceFormulations().get("c").getAsResource().stringValue(),
-                is("http://w3id.org/rml/XPath"));
+        assertThat(decoded.referenceFormulations().get("c").getAsResource().stringValue())
+                .isEqualTo("http://w3id.org/rml/XPath");
     }
 
     @Test
@@ -274,7 +263,7 @@ class ArrowBlobCodecTest {
         var child = new EvaluatedValues(Map.of("k", "v"), Map.of(), Map.of(), s -> java.util.Optional.of("ignored"));
         var decoded = ArrowBlobCodec.decodeChild(ArrowBlobCodec.encodeChild(child));
 
-        assertThat(decoded.sourceEvaluation(), is(nullValue()));
+        assertThat(decoded.sourceEvaluation()).isNull();
     }
 
     @Test
@@ -292,8 +281,8 @@ class ArrowBlobCodecTest {
 
         // INDEX_KEY recovers as Integer (not String); plain field stays String per the
         // RDF-output-equivalent encoding contract.
-        assertThat(decoded.values().get(EvaluatedValues.INDEX_KEY), is(Integer.valueOf(42)));
-        assertThat(decoded.values().get("name").toString(), is("child"));
+        assertThat(decoded.values()).containsEntry(EvaluatedValues.INDEX_KEY, 42);
+        assertThat(decoded.values().get("name")).hasToString("child");
     }
 
     @Test
@@ -308,8 +297,8 @@ class ArrowBlobCodecTest {
         var child = new EvaluatedValues(values, Map.of(), Map.of());
         var decoded = ArrowBlobCodec.decodeChild(ArrowBlobCodec.encodeChild(child));
 
-        assertThat(decoded.values().get("items.#"), is(Integer.valueOf(7)));
-        assertThat(decoded.values().get("items.value").toString(), is("hello"));
+        assertThat(decoded.values()).containsEntry("items.#", 7);
+        assertThat(decoded.values().get("items.value")).hasToString("hello");
     }
 
     @Test
@@ -324,8 +313,8 @@ class ArrowBlobCodecTest {
         var parent = ViewIteration.of(5, values, Map.of(), Map.of());
         var decoded = ArrowBlobCodec.decodeParent(ArrowBlobCodec.encodeParent(parent));
 
-        assertThat(decoded.getIndex(), is(5));
-        assertThat(decoded.getValue(EvaluatedValues.INDEX_KEY).orElseThrow(), is(Integer.valueOf(5)));
-        assertThat(decoded.getValue("col").orElseThrow().toString(), is("v"));
+        assertThat(decoded.getIndex()).isEqualTo(5);
+        assertThat(decoded.getValue(EvaluatedValues.INDEX_KEY).orElseThrow()).isEqualTo(5);
+        assertThat(decoded.getValue("col").orElseThrow()).hasToString("v");
     }
 }

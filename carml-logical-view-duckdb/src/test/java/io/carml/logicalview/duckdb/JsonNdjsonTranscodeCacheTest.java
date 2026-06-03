@@ -1,13 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.allOf;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -57,7 +50,7 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -67,13 +60,17 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(true));
+        assertThat(result).isPresent();
+
         var sql = result.orElseThrow();
-        assertThat(sql, containsString("read_ndjson_objects"));
-        assertThat(sql, containsString("SELECT json AS \"__iter\""));
         var ndjsonPath = onlyNdjsonFileInCacheDir();
-        assertThat(sql, containsString(ndjsonPath.toAbsolutePath().toString()));
-        assertThat(countLines(ndjsonPath), is(recordCount));
+
+        assertThat(sql)
+                .contains("read_ndjson_objects")
+                .contains("SELECT json AS \"__iter\"")
+                .contains(ndjsonPath.toAbsolutePath().toString());
+
+        assertThat(countLines(ndjsonPath)).isEqualTo(recordCount);
     }
 
     @Test
@@ -83,9 +80,9 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$.records[*]", false, false);
 
-        assertThat(result.isPresent(), is(true));
+        assertThat(result).isPresent();
         var ndjsonPath = onlyNdjsonFileInCacheDir();
-        assertThat(countLines(ndjsonPath), is(recordCount));
+        assertThat(countLines(ndjsonPath)).isEqualTo(recordCount);
     }
 
     @Test
@@ -97,7 +94,7 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$", false, false);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -107,14 +104,14 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$..foo", false, false);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
     void tryGetSourceSql_remoteUrl_returnsEmpty() {
         var result = cache.tryGetSourceSql("http://example.com/data.json", "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -125,9 +122,9 @@ class JsonNdjsonTranscodeCacheTest {
         var first = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
         var second = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(first.orElseThrow(), is(second.orElseThrow()));
-        assertThat(listNdjsonFiles(), hasSize(1));
-        assertThat(cache.size(), is(1));
+        assertThat(first.orElseThrow()).isEqualTo(second.orElseThrow());
+        assertThat(listNdjsonFiles()).hasSize(1);
+        assertThat(cache.size()).isEqualTo(1);
     }
 
     @Test
@@ -144,10 +141,10 @@ class JsonNdjsonTranscodeCacheTest {
         var second = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false)
                 .orElseThrow();
 
-        assertThat(first, is(not(second)));
+        assertThat(first).isNotEqualTo(second);
         // Both files should still be present until close()
-        assertThat(listNdjsonFiles(), hasSize(2));
-        assertThat(cache.size(), is(2));
+        assertThat(listNdjsonFiles()).hasSize(2);
+        assertThat(cache.size()).isEqualTo(2);
     }
 
     @Test
@@ -158,8 +155,8 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
-        assertThat(listNdjsonFiles(), is(empty()));
+        assertThat(result).isNotPresent();
+        assertThat(listNdjsonFiles()).isEmpty();
     }
 
     @Test
@@ -171,27 +168,27 @@ class JsonNdjsonTranscodeCacheTest {
 
         cache.tryGetSourceSql(sourceA.toString(), "$[*]", false, false);
         cache.tryGetSourceSql(sourceB.toString(), "$.records[*]", false, false);
-        assertThat(listNdjsonFiles(), hasSize(2));
+        assertThat(listNdjsonFiles()).hasSize(2);
 
         cache.close();
 
-        assertThat(listNdjsonFiles(), is(empty()));
-        assertThat(cache.size(), is(0));
+        assertThat(listNdjsonFiles()).isEmpty();
+        assertThat(cache.size()).isZero();
     }
 
     @Test
     void tryGetSourceSql_blankInputs_returnEmpty() {
-        assertThat(cache.tryGetSourceSql(null, "$[*]", false, false).isPresent(), is(false));
-        assertThat(cache.tryGetSourceSql("", "$[*]", false, false).isPresent(), is(false));
-        assertThat(cache.tryGetSourceSql("/tmp/x.json", null, false, false).isPresent(), is(false));
-        assertThat(cache.tryGetSourceSql("/tmp/x.json", "  ", false, false).isPresent(), is(false));
+        assertThat(cache.tryGetSourceSql(null, "$[*]", false, false)).isNotPresent();
+        assertThat(cache.tryGetSourceSql("", "$[*]", false, false)).isNotPresent();
+        assertThat(cache.tryGetSourceSql("/tmp/x.json", null, false, false)).isNotPresent();
+        assertThat(cache.tryGetSourceSql("/tmp/x.json", "  ", false, false)).isNotPresent();
     }
 
     @Test
     void tryGetSourceSql_nonexistentFile_returnsEmpty() {
         var result = cache.tryGetSourceSql(tempDir.resolve("missing.json").toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -201,9 +198,9 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$", false, false);
 
-        assertThat(result.isPresent(), is(true));
+        assertThat(result).isPresent();
         var ndjsonPath = onlyNdjsonFileInCacheDir();
-        assertThat(countLines(ndjsonPath), is(recordCount));
+        assertThat(countLines(ndjsonPath)).isEqualTo(recordCount);
     }
 
     @Test
@@ -215,8 +212,8 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$.records[*]", true, false);
 
-        assertThat(result.isPresent(), is(false));
-        assertThat(listNdjsonFiles(), is(empty()));
+        assertThat(result).isNotPresent();
+        assertThat(listNdjsonFiles()).isEmpty();
     }
 
     @Test
@@ -229,8 +226,8 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$.obj[*]", false, true);
 
-        assertThat(result.isPresent(), is(false));
-        assertThat(listNdjsonFiles(), is(empty()));
+        assertThat(result).isNotPresent();
+        assertThat(listNdjsonFiles()).isEmpty();
     }
 
     @Test
@@ -240,9 +237,9 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(true));
+        assertThat(result).isPresent();
         var ndjsonPath = onlyNdjsonFileInCacheDir();
-        assertThat(countLines(ndjsonPath), is(recordCount));
+        assertThat(countLines(ndjsonPath)).isEqualTo(recordCount);
     }
 
     @Test
@@ -252,10 +249,10 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get(), containsString("read_ndjson_objects"));
+        assertThat(result).isPresent();
+        assertThat(result.get()).contains("read_ndjson_objects");
         var ndjsonPath = onlyNdjsonFileInCacheDir();
-        assertThat(countLines(ndjsonPath), is(recordCount));
+        assertThat(countLines(ndjsonPath)).isEqualTo(recordCount);
     }
 
     @Test
@@ -265,8 +262,8 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
-        assertThat(listNdjsonFiles(), is(empty()));
+        assertThat(result).isNotPresent();
+        assertThat(listNdjsonFiles()).isEmpty();
     }
 
     @Test
@@ -276,8 +273,8 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
-        assertThat(listNdjsonFiles(), is(empty()));
+        assertThat(result).isNotPresent();
+        assertThat(listNdjsonFiles()).isEmpty();
     }
 
     @Test
@@ -287,8 +284,8 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = cache.tryGetSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
-        assertThat(listNdjsonFiles(), is(empty()));
+        assertThat(result).isNotPresent();
+        assertThat(listNdjsonFiles()).isEmpty();
     }
 
     @Test
@@ -298,9 +295,9 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = JsonNdjsonTranscodeCache.tryGetDirectNdjsonSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get(), containsString("read_ndjson_objects"));
-        assertThat(result.get(), containsString(sourceFile.toAbsolutePath().toString()));
+        assertThat(result).isPresent();
+        assertThat(result.get()).contains("read_ndjson_objects");
+        assertThat(result.get()).contains(sourceFile.toAbsolutePath().toString());
     }
 
     @Test
@@ -310,8 +307,8 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = JsonNdjsonTranscodeCache.tryGetDirectNdjsonSourceSql(sourceFile.toString(), "$", false, false);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get(), containsString("read_ndjson_objects"));
+        assertThat(result).isPresent();
+        assertThat(result.get()).contains("read_ndjson_objects");
     }
 
     /**
@@ -335,7 +332,7 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = JsonNdjsonTranscodeCache.tryGetDirectNdjsonSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(label, result.isPresent(), is(false));
+        assertThat(result).as(label).isNotPresent();
     }
 
     /**
@@ -360,7 +357,7 @@ class JsonNdjsonTranscodeCacheTest {
         var result = JsonNdjsonTranscodeCache.tryGetDirectNdjsonSourceSql(
                 sourceFile.toString(), basePath, hasSlice, hasUnion);
 
-        assertThat(label, result.isPresent(), is(false));
+        assertThat(result).as(label).isNotPresent();
     }
 
     @Test
@@ -368,7 +365,7 @@ class JsonNdjsonTranscodeCacheTest {
         var result = JsonNdjsonTranscodeCache.tryGetDirectNdjsonSourceSql(
                 "https://example.com/data.ndjson", "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -378,8 +375,8 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = JsonNdjsonTranscodeCache.tryGetDirectNdjsonSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get(), containsString("read_ndjson_objects"));
+        assertThat(result).isPresent();
+        assertThat(result.get()).contains("read_ndjson_objects");
     }
 
     @Test
@@ -397,7 +394,7 @@ class JsonNdjsonTranscodeCacheTest {
 
         var result = JsonNdjsonTranscodeCache.tryGetDirectNdjsonSourceSql(sourceFile.toString(), "$[*]", false, false);
 
-        assertThat(result.isPresent(), is(false));
+        assertThat(result).isNotPresent();
     }
 
     @Test
@@ -611,7 +608,10 @@ class JsonNdjsonTranscodeCacheTest {
 
     private Path onlyNdjsonFileInCacheDir() throws IOException {
         var files = listNdjsonFiles();
-        assertThat(files, allOf(hasSize(1), not(nullValue())));
+        assertThat(files)
+                .satisfies(
+                        arg -> assertThat(arg).hasSize(1),
+                        arg -> assertThat(arg).isNotNull());
         return files.get(0);
     }
 

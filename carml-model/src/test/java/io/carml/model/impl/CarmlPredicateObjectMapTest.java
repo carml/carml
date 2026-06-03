@@ -1,9 +1,6 @@
 package io.carml.model.impl;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.core.Is.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -28,7 +25,7 @@ class CarmlPredicateObjectMapTest {
         var expressionSet = predicateObjectMap.getReferenceExpressionSet();
 
         // Then
-        assertThat(expressionSet, containsInAnyOrder("predicate_ref", "$.values.*"));
+        assertThat(expressionSet).containsExactlyInAnyOrder("predicate_ref", "$.values.*");
     }
 
     @Test
@@ -51,7 +48,7 @@ class CarmlPredicateObjectMapTest {
         var expressionSet = predicateObjectMap.getReferenceExpressionSet();
 
         // Then
-        assertThat(expressionSet, containsInAnyOrder("predicate_ref", "$.direct", "$.items.*"));
+        assertThat(expressionSet).containsExactlyInAnyOrder("predicate_ref", "$.direct", "$.items.*");
     }
 
     @Test
@@ -63,7 +60,7 @@ class CarmlPredicateObjectMapTest {
         var expressionSet = predicateObjectMap.getReferenceExpressionSet();
 
         // Then
-        assertThat(expressionSet, is(empty()));
+        assertThat(expressionSet).isEmpty();
     }
 
     @Test
@@ -80,6 +77,6 @@ class CarmlPredicateObjectMapTest {
         var expressionSet = predicateObjectMap.getReferenceExpressionSet();
 
         // Then
-        assertThat(expressionSet, containsInAnyOrder("$.value"));
+        assertThat(expressionSet).containsExactlyInAnyOrder("$.value");
     }
 }

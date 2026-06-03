@@ -1,7 +1,6 @@
 package io.carml.util;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -22,6 +21,6 @@ class RdfValuesTest {
         boolean isValid = RdfValues.isValidIri(iriString);
 
         // Then
-        assertThat(isValid, is(expected));
+        assertThat(isValid).isEqualTo(expected);
     }
 }

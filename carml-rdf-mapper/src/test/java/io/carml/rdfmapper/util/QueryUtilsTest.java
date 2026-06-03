@@ -1,11 +1,7 @@
 package io.carml.rdfmapper.util;
 
 import static java.util.stream.Collectors.toSet;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.collection.IsCollectionWithSize.hasSize;
-import static org.hamcrest.collection.IsEmptyCollection.empty;
-import static org.hamcrest.core.Is.is;
-import static org.hamcrest.core.IsNot.not;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,7 +40,7 @@ class QueryUtilsTest {
     private Repository repo;
 
     @BeforeEach
-    public void setupRepo() {
+    void setupRepo() {
 
         repo = new SailRepository(new MemoryStore());
         repo.init();
@@ -59,8 +55,9 @@ class QueryUtilsTest {
             }
 
             try (RepositoryResult<Statement> result = conn.getStatements(null, null, null)) {
-                assertThat(
-                        "The in-memory store may not be empty", result.stream().collect(toSet()), is(not(empty())));
+                assertThat(result.stream().collect(toSet()))
+                        .as("The in-memory store may not be empty")
+                        .isNotEmpty();
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -68,50 +65,57 @@ class QueryUtilsTest {
     }
 
     @AfterEach
-    public void shutdownRepo() {
+    void shutdownRepo() {
         repo.shutDown();
     }
 
     @Test
     void modelGetter_givenSparqlQuery_ShouldReturnAllCorrespondingStatements() {
-        String sparqlQuery = "" + "CONSTRUCT {" + "  ?s <http://schema.org/name> ?name . "
-                + "  ?s <http://schema.org/gender> ?gender "
-                + "} " + "FROM NAMED <http://example.org/A>" + "WHERE { " + "  GRAPH ?g { "
-                + "    ?s <http://schema.org/name> ?name . " + "    ?s <http://schema.org/gender> ?gender " + "  } "
-                + "}";
+        String sparqlQuery = """
+                CONSTRUCT {
+                  ?s <http://schema.org/name> ?name .
+                  ?s <http://schema.org/gender> ?gender
+                }
+                FROM NAMED <http://example.org/A>
+                WHERE {
+                  GRAPH ?g {
+                    ?s <http://schema.org/name> ?name .
+                    ?s <http://schema.org/gender> ?gender
+                  }
+                }
+                """;
 
         Model model = QueryUtils.getModelFromRepo(repo, sparqlQuery);
-        assertThat("All statements corresponding to sparql query should be loaded", model, hasSize(2));
+        assertThat(model)
+                .as("All statements corresponding to sparql query should be loaded")
+                .hasSize(2);
     }
 
     @Test
     void modelGetter_givenSpecifiContexts_shouldLoadAllStatementsInRepo() {
         Model model = QueryUtils.getModelFromRepo(repo);
-        assertThat(
-                String.format("The in-memory store should contain %s statemtents", REPO_CONTEXTS_NR_STATEMENTS),
-                model,
-                hasSize(REPO_CONTEXTS_NR_STATEMENTS));
+        assertThat(model)
+                .as(String.format("The in-memory store should contain %s statemtents", REPO_CONTEXTS_NR_STATEMENTS))
+                .hasSize(REPO_CONTEXTS_NR_STATEMENTS);
     }
 
     @Test
     void modelGetter_givenNoContext_shouldReturnAllStatementsInContexts() {
         Model model = QueryUtils.getModelFromRepo(repo, VF.createIRI(CONTEXT_A), VF.createIRI(CONTEXT_C));
 
-        assertThat(
-                String.format(
+        assertThat(model)
+                .as(String.format(
                         "The in-memory store should contain %s statemtents",
-                        REPO_CONTEXT_A_NR_STATEMENTS + REPO_CONTEXT_C_NR_STATEMENTS),
-                model,
-                hasSize(REPO_CONTEXT_A_NR_STATEMENTS + REPO_CONTEXT_C_NR_STATEMENTS));
+                        REPO_CONTEXT_A_NR_STATEMENTS + REPO_CONTEXT_C_NR_STATEMENTS))
+                .hasSize(REPO_CONTEXT_A_NR_STATEMENTS + REPO_CONTEXT_C_NR_STATEMENTS);
     }
 
     @Test
     void modelGetter_givenSingleContext_shouldLoadAllStatementsOfContext() {
         Model model = QueryUtils.getModelFromRepo(repo, VF.createIRI(CONTEXT_A));
 
-        assertThat(
-                String.format("The in-memory store should contain %s statemtents", REPO_CONTEXT_A_NR_STATEMENTS),
-                model,
-                hasSize(REPO_CONTEXT_A_NR_STATEMENTS));
+        assertThat(model)
+                .as(String.format("The in-memory store should contain %s statemtents", REPO_CONTEXT_A_NR_STATEMENTS))
+                .hasSize(REPO_CONTEXT_A_NR_STATEMENTS);
     }
 }

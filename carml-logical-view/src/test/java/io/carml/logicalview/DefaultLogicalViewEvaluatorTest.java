@@ -1,11 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -139,8 +134,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getIndex(), is(0));
-                    assertThat(iteration.getValue("name"), is(Optional.of("alice")));
+                    assertThat(iteration.getIndex()).isZero();
+                    assertThat(iteration.getValue("name")).isEqualTo(Optional.of("alice"));
                 })
                 .verifyComplete();
     }
@@ -167,9 +162,9 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getIndex(), is(0));
-                    assertThat(iteration.getValue("name"), is(Optional.of("alice")));
-                    assertThat(iteration.getValue("age"), is(Optional.of(30)));
+                    assertThat(iteration.getIndex()).isZero();
+                    assertThat(iteration.getValue("name")).isEqualTo(Optional.of("alice"));
+                    assertThat(iteration.getValue("age")).isEqualTo(Optional.of(30));
                 })
                 .verifyComplete();
     }
@@ -195,12 +190,12 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
         // Both expansions share the same source record, so both have root # = 0
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("color"), is(Optional.of("red")));
-        assertThat(iterations.get(1).getIndex(), is(0));
-        assertThat(iterations.get(1).getValue("color"), is(Optional.of("blue")));
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("color")).isEqualTo(Optional.of("red"));
+        assertThat(iterations.get(1).getIndex()).isZero();
+        assertThat(iterations.get(1).getValue("color")).isEqualTo(Optional.of("blue"));
     }
 
     @Test
@@ -229,7 +224,7 @@ class DefaultLogicalViewEvaluatorTest {
 
         // Cartesian product of [x,y] x [1,2] = 4 iterations.
         // The exact order depends on field iteration order in the Set, but size is deterministic.
-        assertThat(iterations, hasSize(4));
+        assertThat(iterations).hasSize(4);
 
         // Verify all expected combinations are present
         var valuePairs = iterations.stream()
@@ -237,10 +232,7 @@ class DefaultLogicalViewEvaluatorTest {
                         it.getValue("a").orElseThrow() + "," + it.getValue("b").orElseThrow())
                 .toList();
 
-        assertThat(valuePairs.contains("x,1"), is(true));
-        assertThat(valuePairs.contains("x,2"), is(true));
-        assertThat(valuePairs.contains("y,1"), is(true));
-        assertThat(valuePairs.contains("y,2"), is(true));
+        assertThat(valuePairs).contains("x,1").contains("x,2").contains("y,1").contains("y,2");
     }
 
     @Test
@@ -270,10 +262,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(4));
+        assertThat(iterations).hasSize(4);
         iterations.forEach(it -> {
-            assertThat(it.getFieldReferenceFormulation("a"), is(Optional.of(refForm)));
-            assertThat(it.getFieldReferenceFormulation("b"), is(Optional.of(refForm)));
+            assertThat(it.getFieldReferenceFormulation("a")).isEqualTo(Optional.of(refForm));
+            assertThat(it.getFieldReferenceFormulation("b")).isEqualTo(Optional.of(refForm));
         });
     }
 
@@ -298,8 +290,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getIndex(), is(0));
-                    assertThat(iteration.getValue("greeting"), is(Optional.of("Hello alice!")));
+                    assertThat(iteration.getIndex()).isZero();
+                    assertThat(iteration.getValue("greeting")).isEqualTo(Optional.of("Hello alice!"));
                 })
                 .verifyComplete();
     }
@@ -321,8 +313,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getIndex(), is(0));
-                    assertThat(iteration.getValue("status"), is(Optional.of("fixed")));
+                    assertThat(iteration.getIndex()).isZero();
+                    assertThat(iteration.getValue("status")).isEqualTo(Optional.of("fixed"));
                 })
                 .verifyComplete();
     }
@@ -349,7 +341,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(3));
+        assertThat(iterations).hasSize(3);
     }
 
     @Test
@@ -362,7 +354,7 @@ class DefaultLogicalViewEvaluatorTest {
         var exception = assertThrows(
                 LogicalSourceResolverException.class, () -> evaluator.evaluate(logicalView, sourceResolver, defaults));
 
-        assertThat(exception.getMessage(), containsString("LogicalView viewOn must be a LogicalSource or LogicalView"));
+        assertThat(exception.getMessage()).contains("LogicalView viewOn must be a LogicalSource or LogicalView");
     }
 
     @Test
@@ -377,7 +369,7 @@ class DefaultLogicalViewEvaluatorTest {
         var exception = assertThrows(
                 LogicalSourceResolverException.class, () -> evaluator.evaluate(logicalView, sourceResolver, defaults));
 
-        assertThat(exception.getMessage(), containsString("No logical source resolver found"));
+        assertThat(exception.getMessage()).contains("No logical source resolver found");
     }
 
     @Test
@@ -396,8 +388,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getValue("missing"), is(Optional.empty()));
-                    assertThat(iteration.getKeys(), hasItem("missing"));
+                    assertThat(iteration.getValue("missing")).isEmpty();
+                    assertThat(iteration.getKeys()).contains("missing");
                 })
                 .verifyComplete();
     }
@@ -421,8 +413,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getKeys(), containsInAnyOrder("name", "age", "#", "name.#", "age.#"));
-                    assertThat(iteration.getValue("nonexistent"), is(Optional.empty()));
+                    assertThat(iteration.getKeys()).containsExactlyInAnyOrder("name", "age", "#", "name.#", "age.#");
+                    assertThat(iteration.getValue("nonexistent")).isEmpty();
                 })
                 .verifyComplete();
     }
@@ -450,9 +442,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getValue("label"), is(Optional.of("red-item")));
-        assertThat(iterations.get(1).getValue("label"), is(Optional.of("blue-item")));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getValue("label")).isEqualTo(Optional.of("red-item"));
+        assertThat(iterations.get(1).getValue("label")).isEqualTo(Optional.of("blue-item"));
     }
 
     @Test
@@ -470,8 +462,8 @@ class DefaultLogicalViewEvaluatorTest {
         // a null entry so the iteration is still emitted — the engine will not generate a term.
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getValue("greeting"), is(Optional.empty()));
-                    assertThat(iteration.getKeys(), hasItem("greeting"));
+                    assertThat(iteration.getValue("greeting")).isEmpty();
+                    assertThat(iteration.getKeys()).contains("greeting");
                 })
                 .verifyComplete();
     }
@@ -488,7 +480,8 @@ class DefaultLogicalViewEvaluatorTest {
         setupMocks(Flux.just(rec), expression -> Optional.empty());
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
-                .assertNext(iteration -> assertThat(iteration.getValue("label"), is(Optional.of("constant-value"))))
+                .assertNext(
+                        iteration -> assertThat(iteration.getValue("label")).isEqualTo(Optional.of("constant-value")))
                 .verifyComplete();
     }
 
@@ -542,13 +535,13 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(3));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("alpha")));
-        assertThat(iterations.get(1).getIndex(), is(1));
-        assertThat(iterations.get(1).getValue("id"), is(Optional.of("beta")));
-        assertThat(iterations.get(2).getIndex(), is(2));
-        assertThat(iterations.get(2).getValue("id"), is(Optional.of("gamma")));
+        assertThat(iterations).hasSize(3);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("alpha"));
+        assertThat(iterations.get(1).getIndex()).isEqualTo(1);
+        assertThat(iterations.get(1).getValue("id")).isEqualTo(Optional.of("beta"));
+        assertThat(iterations.get(2).getIndex()).isEqualTo(2);
+        assertThat(iterations.get(2).getValue("id")).isEqualTo(Optional.of("gamma"));
     }
 
     /**
@@ -626,9 +619,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getValue("items.type"), is(Optional.of("sword")));
-        assertThat(iterations.get(1).getValue("items.type"), is(Optional.of("shield")));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getValue("items.type")).isEqualTo(Optional.of("sword"));
+        assertThat(iterations.get(1).getValue("items.type")).isEqualTo(Optional.of("shield"));
     }
 
     @Test
@@ -679,20 +672,20 @@ class DefaultLogicalViewEvaluatorTest {
 
         // "items" sorts before "name", but Cartesian product is [items contribution] x [name contribution]
         // Items contribute 2 maps, name contributes 1 map → 2 iterations
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
 
         var valuePairs = iterations.stream()
                 .map(it -> it.getValue("name").orElseThrow() + ","
                         + it.getValue("items.type").orElseThrow())
                 .toList();
 
-        assertThat(valuePairs, containsInAnyOrder("alice,sword", "alice,shield"));
+        assertThat(valuePairs).containsExactlyInAnyOrder("alice,sword", "alice,shield");
 
         // Verify index keys on cross-product iterations
         iterations.forEach(it -> {
-            assertThat(it.getValue("#"), is(Optional.of(it.getIndex())));
-            assertThat(it.getValue("name.#"), is(Optional.of(0))); // single-valued, always 0
-            assertThat(it.getValue("items.type.#"), is(Optional.of(0))); // single-valued per sub-record
+            assertThat(it.getValue("#")).isEqualTo(Optional.of(it.getIndex()));
+            assertThat(it.getValue("name.#")).isEqualTo(Optional.of(0)); // single-valued, always 0
+            assertThat(it.getValue("items.type.#")).isEqualTo(Optional.of(0)); // single-valued per sub-record
         });
 
         // items.# should be 0 for sword, 1 for shield
@@ -704,8 +697,8 @@ class DefaultLogicalViewEvaluatorTest {
                 .filter(it -> it.getValue("items.type").equals(Optional.of("shield")))
                 .findFirst()
                 .orElseThrow();
-        assertThat(swordIt.getValue("items.#"), is(Optional.of(0)));
-        assertThat(shieldIt.getValue("items.#"), is(Optional.of(1)));
+        assertThat(swordIt.getValue("items.#")).isEqualTo(Optional.of(0));
+        assertThat(shieldIt.getValue("items.#")).isEqualTo(Optional.of(1));
     }
 
     @Test
@@ -746,9 +739,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getValue("items.tag"), is(Optional.of("red")));
-        assertThat(iterations.get(1).getValue("items.tag"), is(Optional.of("blue")));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getValue("items.tag")).isEqualTo(Optional.of("red"));
+        assertThat(iterations.get(1).getValue("items.tag")).isEqualTo(Optional.of("blue"));
     }
 
     @Test
@@ -798,9 +791,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getValue("items.details.value"), is(Optional.of("v1")));
-        assertThat(iterations.get(1).getValue("items.details.value"), is(Optional.of("v2")));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getValue("items.details.value")).isEqualTo(Optional.of("v1"));
+        assertThat(iterations.get(1).getValue("items.details.value")).isEqualTo(Optional.of("v2"));
     }
 
     @Test
@@ -944,13 +937,13 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("items.type"), is(Optional.of("sword")));
-        assertThat(iterations.get(0).getValue("items.#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getIndex(), is(1));
-        assertThat(iterations.get(1).getValue("items.type"), is(Optional.of("shield")));
-        assertThat(iterations.get(1).getValue("items.#"), is(Optional.of(0)));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("items.type")).isEqualTo(Optional.of("sword"));
+        assertThat(iterations.get(0).getValue("items.#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getIndex()).isEqualTo(1);
+        assertThat(iterations.get(1).getValue("items.type")).isEqualTo(Optional.of("shield"));
+        assertThat(iterations.get(1).getValue("items.#")).isEqualTo(Optional.of(0));
     }
 
     @Test
@@ -1047,9 +1040,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("items.value"), is(Optional.of("json-parsed-value")));
-        assertThat(iterations.get(0).getFieldReferenceFormulation("items.value"), is(Optional.of(jsonRefForm)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("items.value")).isEqualTo(Optional.of("json-parsed-value"));
+        assertThat(iterations.get(0).getFieldReferenceFormulation("items.value"))
+                .isEqualTo(Optional.of(jsonRefForm));
     }
 
     @Test
@@ -1089,8 +1083,8 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("items.type"), is(Optional.of("parent-factory-value")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("items.type")).isEqualTo(Optional.of("parent-factory-value"));
     }
 
     @Test
@@ -1151,9 +1145,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("items.details.value"), is(Optional.of("deep-json-value")));
-        assertThat(iterations.get(0).getFieldReferenceFormulation("items.details.value"), is(Optional.of(jsonRefForm)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("items.details.value")).isEqualTo(Optional.of("deep-json-value"));
+        assertThat(iterations.get(0).getFieldReferenceFormulation("items.details.value"))
+                .isEqualTo(Optional.of(jsonRefForm));
     }
 
     @Test
@@ -1231,11 +1226,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("alpha.type"), is(Optional.of("alpha-type")));
-        assertThat(iterations.get(0).getValue("beta.name"), is(Optional.of("beta-name")));
-        assertThat(iterations.get(0).getValue("alpha.#"), is(Optional.of(0)));
-        assertThat(iterations.get(0).getValue("beta.#"), is(Optional.of(0)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("alpha.type")).isEqualTo(Optional.of("alpha-type"));
+        assertThat(iterations.get(0).getValue("beta.name")).isEqualTo(Optional.of("beta-name"));
+        assertThat(iterations.get(0).getValue("alpha.#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(0).getValue("beta.#")).isEqualTo(Optional.of(0));
 
         // Verify the second resolver factory was only applied to source once (caching works)
         verify(secondResolverFactory, times(1)).apply(source);
@@ -1320,8 +1315,8 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("items.type"), is(Optional.of("cached-value")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("items.type")).isEqualTo(Optional.of("cached-value"));
 
         // The parent factory was used (pre-seeded cache) — no additional resolver lookups
         verify(matchingFactory, times(1)).apply(any(LogicalSource.class));
@@ -1391,9 +1386,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("items.details.value"), is(Optional.of("xml-parsed-value")));
-        assertThat(iterations.get(0).getFieldReferenceFormulation("items.details.value"), is(Optional.of(xmlRefForm)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("items.details.value")).isEqualTo(Optional.of("xml-parsed-value"));
+        assertThat(iterations.get(0).getFieldReferenceFormulation("items.details.value"))
+                .isEqualTo(Optional.of(xmlRefForm));
     }
 
     // --- View-on-view tests ---
@@ -1419,9 +1415,10 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getValue("name"), is(Optional.of("alice")));
-                    assertThat(iteration.getFieldReferenceFormulation("name"), is(Optional.of(refForm)));
-                    assertThat(iteration.getFieldReferenceFormulation("nonexistent"), is(Optional.empty()));
+                    assertThat(iteration.getValue("name")).isEqualTo(Optional.of("alice"));
+                    assertThat(iteration.getFieldReferenceFormulation("name")).isEqualTo(Optional.of(refForm));
+                    assertThat(iteration.getFieldReferenceFormulation("nonexistent"))
+                            .isEmpty();
                 })
                 .verifyComplete();
     }
@@ -1456,8 +1453,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getIndex(), is(0));
-                    assertThat(iteration.getValue("result"), is(Optional.of("alice")));
+                    assertThat(iteration.getIndex()).isZero();
+                    assertThat(iteration.getValue("result")).isEqualTo(Optional.of("alice"));
                 })
                 .verifyComplete();
     }
@@ -1498,15 +1495,15 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("childId"), is(Optional.of("a")));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(0).getValue("childId.#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getIndex(), is(1));
-        assertThat(iterations.get(1).getValue("childId"), is(Optional.of("b")));
-        assertThat(iterations.get(1).getValue("#"), is(Optional.of(1)));
-        assertThat(iterations.get(1).getValue("childId.#"), is(Optional.of(0)));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("childId")).isEqualTo(Optional.of("a"));
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(0).getValue("childId.#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getIndex()).isEqualTo(1);
+        assertThat(iterations.get(1).getValue("childId")).isEqualTo(Optional.of("b"));
+        assertThat(iterations.get(1).getValue("#")).isEqualTo(Optional.of(1));
+        assertThat(iterations.get(1).getValue("childId.#")).isEqualTo(Optional.of(0));
     }
 
     @Test
@@ -1541,8 +1538,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getIndex(), is(0));
-                    assertThat(iteration.getValue("fullName"), is(Optional.of("John Doe")));
+                    assertThat(iteration.getIndex()).isZero();
+                    assertThat(iteration.getValue("fullName")).isEqualTo(Optional.of("John Doe"));
                 })
                 .verifyComplete();
     }
@@ -1575,9 +1572,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .expectErrorSatisfies(error -> {
-                    assertThat(
-                            error, org.hamcrest.Matchers.instanceOf(ViewIterationExpressionEvaluationException.class));
-                    assertThat(error.getMessage(), containsString("Reference to non-existing key 'nonexistent'"));
+                    assertThat(error).isInstanceOf(ViewIterationExpressionEvaluationException.class);
+                    assertThat(error.getMessage()).contains("Reference to non-existing key 'nonexistent'");
                 })
                 .verify();
     }
@@ -1643,8 +1639,8 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("items.type"), is(Optional.of("parsed-type")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("items.type")).isEqualTo(Optional.of("parsed-type"));
     }
 
     @Test
@@ -1679,7 +1675,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
     }
 
     @Test
@@ -1759,9 +1755,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("nested.detail"), is(Optional.of("json-inherited-detail")));
-        assertThat(iterations.get(0).getFieldReferenceFormulation("nested.detail"), is(Optional.of(jsonRefForm)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("nested.detail")).isEqualTo(Optional.of("json-inherited-detail"));
+        assertThat(iterations.get(0).getFieldReferenceFormulation("nested.detail"))
+                .isEqualTo(Optional.of(jsonRefForm));
     }
 
     @Test
@@ -1841,9 +1838,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("nested.detail"), is(Optional.of("xml-explicit-detail")));
-        assertThat(iterations.get(0).getFieldReferenceFormulation("nested.detail"), is(Optional.of(xmlRefForm)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("nested.detail")).isEqualTo(Optional.of("xml-explicit-detail"));
+        assertThat(iterations.get(0).getFieldReferenceFormulation("nested.detail"))
+                .isEqualTo(Optional.of(xmlRefForm));
     }
 
     @Test
@@ -1883,8 +1881,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getIndex(), is(0));
-                    assertThat(iteration.getValue("childName"), is(Optional.of("alice")));
+                    assertThat(iteration.getIndex()).isZero();
+                    assertThat(iteration.getValue("childName")).isEqualTo(Optional.of("alice"));
                 })
                 .verifyComplete();
     }
@@ -1909,8 +1907,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getValue("#"), is(Optional.of(0)));
-                    assertThat(iteration.getIndex(), is(0));
+                    assertThat(iteration.getValue("#")).isEqualTo(Optional.of(0));
+                    assertThat(iteration.getIndex()).isZero();
                 })
                 .verifyComplete();
     }
@@ -1942,10 +1940,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(3));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getValue("#"), is(Optional.of(1)));
-        assertThat(iterations.get(2).getValue("#"), is(Optional.of(2)));
+        assertThat(iterations).hasSize(3);
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getValue("#")).isEqualTo(Optional.of(1));
+        assertThat(iterations.get(2).getValue("#")).isEqualTo(Optional.of(2));
     }
 
     @Test
@@ -1965,7 +1963,8 @@ class DefaultLogicalViewEvaluatorTest {
         setupMocks(Flux.just(rec), exprEval);
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
-                .assertNext(iteration -> assertThat(iteration.getValue("name.#"), is(Optional.of(0))))
+                .assertNext(
+                        iteration -> assertThat(iteration.getValue("name.#")).isEqualTo(Optional.of(0)))
                 .verifyComplete();
     }
 
@@ -1990,13 +1989,13 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(3));
-        assertThat(iterations.get(0).getValue("color"), is(Optional.of("red")));
-        assertThat(iterations.get(0).getValue("color.#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getValue("color"), is(Optional.of("blue")));
-        assertThat(iterations.get(1).getValue("color.#"), is(Optional.of(1)));
-        assertThat(iterations.get(2).getValue("color"), is(Optional.of("green")));
-        assertThat(iterations.get(2).getValue("color.#"), is(Optional.of(2)));
+        assertThat(iterations).hasSize(3);
+        assertThat(iterations.get(0).getValue("color")).isEqualTo(Optional.of("red"));
+        assertThat(iterations.get(0).getValue("color.#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getValue("color")).isEqualTo(Optional.of("blue"));
+        assertThat(iterations.get(1).getValue("color.#")).isEqualTo(Optional.of(1));
+        assertThat(iterations.get(2).getValue("color")).isEqualTo(Optional.of("green"));
+        assertThat(iterations.get(2).getValue("color.#")).isEqualTo(Optional.of(2));
     }
 
     @Test
@@ -2042,11 +2041,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getValue("items.#"), is(Optional.of(0)));
-        assertThat(iterations.get(0).getValue("items.type"), is(Optional.of("sword")));
-        assertThat(iterations.get(1).getValue("items.#"), is(Optional.of(1)));
-        assertThat(iterations.get(1).getValue("items.type"), is(Optional.of("shield")));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getValue("items.#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(0).getValue("items.type")).isEqualTo(Optional.of("sword"));
+        assertThat(iterations.get(1).getValue("items.#")).isEqualTo(Optional.of(1));
+        assertThat(iterations.get(1).getValue("items.type")).isEqualTo(Optional.of("shield"));
     }
 
     @Test
@@ -2096,17 +2095,17 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
 
         // items.# should be 0 for both (single item sub-record)
-        assertThat(iterations.get(0).getValue("items.#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getValue("items.#"), is(Optional.of(0)));
+        assertThat(iterations.get(0).getValue("items.#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getValue("items.#")).isEqualTo(Optional.of(0));
 
         // items.details.# should be 0 and 1
-        assertThat(iterations.get(0).getValue("items.details.#"), is(Optional.of(0)));
-        assertThat(iterations.get(0).getValue("items.details.value"), is(Optional.of("v1")));
-        assertThat(iterations.get(1).getValue("items.details.#"), is(Optional.of(1)));
-        assertThat(iterations.get(1).getValue("items.details.value"), is(Optional.of("v2")));
+        assertThat(iterations.get(0).getValue("items.details.#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(0).getValue("items.details.value")).isEqualTo(Optional.of("v1"));
+        assertThat(iterations.get(1).getValue("items.details.#")).isEqualTo(Optional.of(1));
+        assertThat(iterations.get(1).getValue("items.details.value")).isEqualTo(Optional.of("v2"));
     }
 
     @Test
@@ -2133,7 +2132,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(4));
+        assertThat(iterations).hasSize(4);
 
         // Fields are sorted alphabetically: "a" then "b"
         // Cartesian product: (a=x,a.#=0) x (b=1,b.#=0), (a=x,a.#=0) x (b=2,b.#=1),
@@ -2145,10 +2144,10 @@ class DefaultLogicalViewEvaluatorTest {
                         + it.getValue("b.#").orElseThrow())
                 .toList();
 
-        assertThat(combos, containsInAnyOrder("x,0,1,0", "x,0,2,1", "y,1,1,0", "y,1,2,1"));
+        assertThat(combos).containsExactlyInAnyOrder("x,0,1,0", "x,0,2,1", "y,1,1,0", "y,1,2,1");
 
         // Every iteration has a root # key with typed Integer value
-        iterations.forEach(it -> assertThat(it.getValue("#"), is(Optional.of(it.getIndex()))));
+        iterations.forEach(it -> assertThat(it.getValue("#")).isEqualTo(Optional.of(it.getIndex())));
     }
 
     // --- Join tests ---
@@ -2321,11 +2320,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("name"), is(Optional.of("alice")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.of("NYC")));
-        assertThat(iterations.get(0).getValue("city.#"), is(Optional.of(0)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
+        assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
+        assertThat(iterations.get(0).getValue("city.#")).isEqualTo(Optional.of(0));
     }
 
     @Test
@@ -2359,9 +2358,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("99")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.empty()));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("99"));
+        assertThat(iterations.get(0).getValue("city")).isEmpty();
     }
 
     @Test
@@ -2395,9 +2394,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.of("NYC")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
     }
 
     @Test
@@ -2431,7 +2430,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(0));
+        assertThat(iterations).isEmpty();
     }
 
     @Test
@@ -2485,23 +2484,23 @@ class DefaultLogicalViewEvaluatorTest {
         // items = null. Without the empty-preservation guard in matchAndExtendRegular, Tobias's
         // matched join would collapse via the empty Cartesian factor and the iteration list
         // size would be 2.
-        assertThat(iterations, hasSize(3));
+        assertThat(iterations).hasSize(3);
 
         var aliceItems = iterations.stream()
                 .filter(it -> "1".equals(it.getValue("id").orElseThrow()))
                 .map(it -> it.getValue("items").orElseThrow().toString())
                 .toList();
-        assertThat(aliceItems, containsInAnyOrder("sword", "shield"));
+        assertThat(aliceItems).containsExactlyInAnyOrder("sword", "shield");
 
         var tobiasIterations = iterations.stream()
                 .filter(it -> "3".equals(it.getValue("id").orElseThrow()))
                 .toList();
-        assertThat(tobiasIterations, hasSize(1));
+        assertThat(tobiasIterations).hasSize(1);
         // The empty-multi-valued join field surfaces as Optional.empty() on retrieval (a
         // null-valued key is reported as empty), confirming the row was preserved without a
         // value for items.
-        assertThat(tobiasIterations.get(0).getValue("items"), is(Optional.empty()));
-        assertThat(tobiasIterations.get(0).getValue("id"), is(Optional.of("3")));
+        assertThat(tobiasIterations.get(0).getValue("items")).isEmpty();
+        assertThat(tobiasIterations.get(0).getValue("id")).isEqualTo(Optional.of("3"));
     }
 
     @Test
@@ -2535,11 +2534,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
         var cities = iterations.stream()
                 .map(it -> it.getValue("city").orElseThrow().toString())
                 .toList();
-        assertThat(cities, containsInAnyOrder("NYC", "LA"));
+        assertThat(cities).containsExactlyInAnyOrder("NYC", "LA");
     }
 
     @Test
@@ -2576,8 +2575,8 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("val"), is(Optional.of("match")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("val")).isEqualTo(Optional.of("match"));
     }
 
     @Test
@@ -2620,10 +2619,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.of("NYC")));
-        assertThat(iterations.get(0).getValue("color"), is(Optional.of("blue")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
+        assertThat(iterations.get(0).getValue("color")).isEqualTo(Optional.of("blue"));
     }
 
     @Test
@@ -2668,10 +2667,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.of("NYC")));
-        assertThat(iterations.get(0).getValue("color"), is(Optional.of("blue")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
+        assertThat(iterations.get(0).getValue("color")).isEqualTo(Optional.of("blue"));
     }
 
     @Test
@@ -2705,8 +2704,8 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("city.#"), is(Optional.of(0)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("city.#")).isEqualTo(Optional.of(0));
     }
 
     @Test
@@ -2740,9 +2739,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.empty()));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("city")).isEmpty();
     }
 
     @Test
@@ -2776,7 +2775,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(0));
+        assertThat(iterations).isEmpty();
     }
 
     @Test
@@ -2818,13 +2817,13 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
         // Root # reflects source record position, not sequential post-join index.
         // Records 1 and 3 match (source indices 0 and 2); record 2 is dropped by inner join.
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getIndex(), is(2));
-        assertThat(iterations.get(1).getValue("#"), is(Optional.of(2)));
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getIndex()).isEqualTo(2);
+        assertThat(iterations.get(1).getValue("#")).isEqualTo(Optional.of(2));
     }
 
     @Test
@@ -2853,9 +2852,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .expectErrorSatisfies(error -> {
-                    assertThat(
-                            error, org.hamcrest.Matchers.instanceOf(ViewIterationExpressionEvaluationException.class));
-                    assertThat(error.getMessage(), containsString("Reference to non-existing key 'city'"));
+                    assertThat(error).isInstanceOf(ViewIterationExpressionEvaluationException.class);
+                    assertThat(error.getMessage()).contains("Reference to non-existing key 'city'");
                 })
                 .verify();
     }
@@ -2883,10 +2881,9 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .expectErrorSatisfies(error -> {
-                    assertThat(
-                            error, org.hamcrest.Matchers.instanceOf(ViewIterationExpressionEvaluationException.class));
-                    assertThat(error.getMessage(), containsString("Reference to root iterable record key '<it>'"));
-                    assertThat(error.getMessage(), containsString("is not a referenceable key in a logical view"));
+                    assertThat(error).isInstanceOf(ViewIterationExpressionEvaluationException.class);
+                    assertThat(error.getMessage()).contains("Reference to root iterable record key '<it>'");
+                    assertThat(error.getMessage()).contains("is not a referenceable key in a logical view");
                 })
                 .verify();
     }
@@ -2946,10 +2943,9 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .expectErrorSatisfies(error -> {
-                    assertThat(
-                            error, org.hamcrest.Matchers.instanceOf(ViewIterationExpressionEvaluationException.class));
-                    assertThat(error.getMessage(), containsString("Reference to iterable record key 'items'"));
-                    assertThat(error.getMessage(), containsString("Use its nested field names instead"));
+                    assertThat(error).isInstanceOf(ViewIterationExpressionEvaluationException.class);
+                    assertThat(error.getMessage()).contains("Reference to iterable record key 'items'");
+                    assertThat(error.getMessage()).contains("Use its nested field names instead");
                 })
                 .verify();
     }
@@ -2983,15 +2979,15 @@ class DefaultLogicalViewEvaluatorTest {
 
         // Multivalued parent source field → parent view produces 2 iterations (one per value).
         // Both parent iterations match child on pid=1, so child is extended twice.
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
         var tagValues = iterations.stream()
                 .map(it -> it.getValue("tags").orElseThrow().toString())
                 .toList();
-        assertThat(tagValues, containsInAnyOrder("a", "b"));
+        assertThat(tagValues).containsExactlyInAnyOrder("a", "b");
 
         // Running index counts across parent matches: first match → tags.#=0, second → tags.#=1
-        assertThat(iterations.get(0).getValue("tags.#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getValue("tags.#"), is(Optional.of(1)));
+        assertThat(iterations.get(0).getValue("tags.#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getValue("tags.#")).isEqualTo(Optional.of(1));
     }
 
     // --- Deduplication tests ---
@@ -3023,11 +3019,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("name"), is(Optional.of("alice")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
     }
 
     @Test
@@ -3065,11 +3061,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getIndex(), is(1));
-        assertThat(iterations.get(1).getValue("#"), is(Optional.of(1)));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getIndex()).isEqualTo(1);
+        assertThat(iterations.get(1).getValue("#")).isEqualTo(Optional.of(1));
     }
 
     @Test
@@ -3099,11 +3095,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(1).getIndex(), is(1));
-        assertThat(iterations.get(1).getValue("#"), is(Optional.of(1)));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(1).getIndex()).isEqualTo(1);
+        assertThat(iterations.get(1).getValue("#")).isEqualTo(Optional.of(1));
     }
 
     @Test
@@ -3145,15 +3141,15 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // Only 2 unique iterations: alice (from rec1) and bob (from rec2). rec3 is a duplicate of rec1.
-        assertThat(iterations, hasSize(2));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("name"), is(Optional.of("alice")));
-        assertThat(iterations.get(1).getIndex(), is(1));
-        assertThat(iterations.get(1).getValue("#"), is(Optional.of(1)));
-        assertThat(iterations.get(1).getValue("id"), is(Optional.of("2")));
-        assertThat(iterations.get(1).getValue("name"), is(Optional.of("bob")));
+        assertThat(iterations).hasSize(2);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
+        assertThat(iterations.get(1).getIndex()).isEqualTo(1);
+        assertThat(iterations.get(1).getValue("#")).isEqualTo(Optional.of(1));
+        assertThat(iterations.get(1).getValue("id")).isEqualTo(Optional.of("2"));
+        assertThat(iterations.get(1).getValue("name")).isEqualTo(Optional.of("bob"));
     }
 
     @Test
@@ -3195,10 +3191,10 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // Both child records produce id=1, city=NYC, city.#=0 → exact dedup keeps only 1
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.of("NYC")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
     }
 
     @Test
@@ -3234,7 +3230,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
+        assertThat(iterations).hasSize(1);
     }
 
     @Test
@@ -3269,11 +3265,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // Both children have id=same, city=absent, city.#=absent — exact dedup keeps only 1
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("same")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.empty()));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("same"));
+        assertThat(iterations.get(0).getValue("city")).isEmpty();
     }
 
     @Test
@@ -3309,11 +3305,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // Key fields: items.#, items.type, items.type.# — both records produce the same → dedup keeps 1
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("#"), is(Optional.of(0)));
-        assertThat(iterations.get(0).getValue("items.type"), is(Optional.of("sword")));
-        assertThat(iterations.get(0).getValue("items.#"), is(Optional.of(0)));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("#")).isEqualTo(Optional.of(0));
+        assertThat(iterations.get(0).getValue("items.type")).isEqualTo(Optional.of("sword"));
+        assertThat(iterations.get(0).getValue("items.#")).isEqualTo(Optional.of(0));
     }
 
     // --- Natural datatype propagation tests ---
@@ -3345,10 +3341,9 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getValue("name"), is(Optional.of("alice")));
-                    assertThat(
-                            iteration.getNaturalDatatype("name"),
-                            is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.STRING)));
+                    assertThat(iteration.getValue("name")).isEqualTo(Optional.of("alice"));
+                    assertThat(iteration.getNaturalDatatype("name"))
+                            .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.STRING));
                 })
                 .verifyComplete();
     }
@@ -3371,12 +3366,10 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(
-                            iteration.getNaturalDatatype("#"),
-                            is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER)));
-                    assertThat(
-                            iteration.getNaturalDatatype("name.#"),
-                            is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER)));
+                    assertThat(iteration.getNaturalDatatype("#"))
+                            .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER));
+                    assertThat(iteration.getNaturalDatatype("name.#"))
+                            .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER));
                 })
                 .verifyComplete();
     }
@@ -3401,13 +3394,12 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getValue("name"), is(Optional.of("alice")));
+                    assertThat(iteration.getValue("name")).isEqualTo(Optional.of("alice"));
                     // No natural datatype for the field value (only index keys have one)
-                    assertThat(iteration.getNaturalDatatype("name"), is(Optional.empty()));
+                    assertThat(iteration.getNaturalDatatype("name")).isEmpty();
                     // Index keys still have xsd:integer
-                    assertThat(
-                            iteration.getNaturalDatatype("name.#"),
-                            is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER)));
+                    assertThat(iteration.getNaturalDatatype("name.#"))
+                            .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER));
                 })
                 .verifyComplete();
     }
@@ -3452,15 +3444,14 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getIndex(), is(0));
-                    assertThat(iteration.getValue("result"), is(Optional.of("alice")));
+                    assertThat(iteration.getIndex()).isZero();
+                    assertThat(iteration.getValue("result")).isEqualTo(Optional.of("alice"));
                     // Child references parent's "name" which has xsd:string natural datatype.
                     // The view-on-view DatatypeMapper delegates to parent's getNaturalDatatype("name"),
                     // which returns xsd:string. The child field "result" references "name", so the
                     // datatype mapper is applied with expression "name" and returns xsd:string.
-                    assertThat(
-                            iteration.getNaturalDatatype("result"),
-                            is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.STRING)));
+                    assertThat(iteration.getNaturalDatatype("result"))
+                            .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.STRING));
                 })
                 .verifyComplete();
     }
@@ -3502,15 +3493,13 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
+        assertThat(iterations).hasSize(1);
         // Iterable index key items.# has xsd:integer natural datatype
-        assertThat(
-                iterations.get(0).getNaturalDatatype("items.#"),
-                is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER)));
+        assertThat(iterations.get(0).getNaturalDatatype("items.#"))
+                .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER));
         // Expression field index key items.type.# has xsd:integer natural datatype
-        assertThat(
-                iterations.get(0).getNaturalDatatype("items.type.#"),
-                is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER)));
+        assertThat(iterations.get(0).getNaturalDatatype("items.type.#"))
+                .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER));
     }
 
     @Test
@@ -3557,15 +3546,13 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
+        assertThat(iterations).hasSize(1);
         // Nested expression field items.type carries xsd:string from the inherited mapper
-        assertThat(
-                iterations.get(0).getNaturalDatatype("items.type"),
-                is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.STRING)));
+        assertThat(iterations.get(0).getNaturalDatatype("items.type"))
+                .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.STRING));
         // Index keys remain xsd:integer
-        assertThat(
-                iterations.get(0).getNaturalDatatype("items.#"),
-                is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER)));
+        assertThat(iterations.get(0).getNaturalDatatype("items.#"))
+                .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER));
     }
 
     @Test
@@ -3625,16 +3612,14 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.of("NYC")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
         // Join field "city" carries xsd:string from parent's natural datatype
-        assertThat(
-                iterations.get(0).getNaturalDatatype("city"),
-                is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.STRING)));
+        assertThat(iterations.get(0).getNaturalDatatype("city"))
+                .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.STRING));
         // Join field index key is xsd:integer
-        assertThat(
-                iterations.get(0).getNaturalDatatype("city.#"),
-                is(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER)));
+        assertThat(iterations.get(0).getNaturalDatatype("city.#"))
+                .isEqualTo(Optional.of(org.eclipse.rdf4j.model.vocabulary.XSD.INTEGER));
     }
 
     @Test
@@ -3657,9 +3642,9 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getValue("label"), is(Optional.of("item-42")));
+                    assertThat(iteration.getValue("label")).isEqualTo(Optional.of("item-42"));
                     // Template fields must not carry a natural datatype
-                    assertThat(iteration.getNaturalDatatype("label"), is(Optional.empty()));
+                    assertThat(iteration.getNaturalDatatype("label")).isEmpty();
                 })
                 .verifyComplete();
     }
@@ -3694,10 +3679,9 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .expectErrorSatisfies(error -> {
-                    assertThat(
-                            error, org.hamcrest.Matchers.instanceOf(ViewIterationExpressionEvaluationException.class));
-                    assertThat(error.getMessage(), containsString("Reference to root iterable record key '<it>'"));
-                    assertThat(error.getMessage(), containsString("is not a referenceable key in a logical view"));
+                    assertThat(error).isInstanceOf(ViewIterationExpressionEvaluationException.class);
+                    assertThat(error.getMessage()).contains("Reference to root iterable record key '<it>'");
+                    assertThat(error.getMessage()).contains("is not a referenceable key in a logical view");
                 })
                 .verify();
     }
@@ -3736,10 +3720,9 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .expectErrorSatisfies(error -> {
-                    assertThat(
-                            error, org.hamcrest.Matchers.instanceOf(ViewIterationExpressionEvaluationException.class));
-                    assertThat(error.getMessage(), containsString("Reference to iterable record key 'items'"));
-                    assertThat(error.getMessage(), containsString("Use its nested field names instead"));
+                    assertThat(error).isInstanceOf(ViewIterationExpressionEvaluationException.class);
+                    assertThat(error.getMessage()).contains("Reference to iterable record key 'items'");
+                    assertThat(error.getMessage()).contains("Use its nested field names instead");
                 })
                 .verify();
     }
@@ -3774,8 +3757,8 @@ class DefaultLogicalViewEvaluatorTest {
 
         StepVerifier.create(evaluator.evaluate(logicalView, sourceResolver, EvaluationContext.defaults()))
                 .assertNext(iteration -> {
-                    assertThat(iteration.getValue("result"), is(Optional.of("alice")));
-                    assertThat(iteration.getValue("idx"), is(Optional.of(0)));
+                    assertThat(iteration.getValue("result")).isEqualTo(Optional.of("alice"));
+                    assertThat(iteration.getValue("idx")).isEqualTo(Optional.of(0));
                 })
                 .verifyComplete();
     }
@@ -3857,11 +3840,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // With PK on parent "pid", single-match optimization kicks in → only 1 result per child
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("name"), is(Optional.of("alice")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
         // City should be present (either NYC or LA, just one)
-        assertThat(iterations.get(0).getValue("city").isPresent(), is(true));
+        assertThat(iterations.get(0).getValue("city")).isPresent();
     }
 
     @Test
@@ -3911,9 +3894,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // FK + Unique+NotNull on parent → single-match optimization → only 1 result
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("city").isPresent(), is(true));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("city")).isPresent();
     }
 
     @Test
@@ -3958,11 +3941,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // Join eliminated → result is just the child rows without join fields
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("name"), is(Optional.of("alice")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
         // "city" should not be present since join was eliminated
-        assertThat(iterations.get(0).getValue("city"), is(Optional.empty()));
+        assertThat(iterations.get(0).getValue("city")).isEmpty();
     }
 
     @Test
@@ -4005,7 +3988,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // LEFT→INNER conversion: NotNull on child condition field → unmatched child is dropped
-        assertThat(iterations, hasSize(0));
+        assertThat(iterations).isEmpty();
     }
 
     @Test
@@ -4056,19 +4039,19 @@ class DefaultLogicalViewEvaluatorTest {
         // No annotations → no optimizations:
         // child id=1 matches 2 parents → 2 rows
         // child id=99 matches 0 parents → 1 row (left join preserves)
-        assertThat(iterations, hasSize(3));
+        assertThat(iterations).hasSize(3);
 
         var matchedCities = iterations.stream()
                 .filter(it -> it.getValue("id").orElseThrow().equals("1"))
                 .map(it -> it.getValue("city").orElseThrow().toString())
                 .toList();
-        assertThat(matchedCities, containsInAnyOrder("NYC", "LA"));
+        assertThat(matchedCities).containsExactlyInAnyOrder("NYC", "LA");
 
         var unmatchedRow = iterations.stream()
                 .filter(it -> it.getValue("id").orElseThrow().equals("99"))
                 .toList();
-        assertThat(unmatchedRow, hasSize(1));
-        assertThat(unmatchedRow.get(0).getValue("city"), is(Optional.empty()));
+        assertThat(unmatchedRow).hasSize(1);
+        assertThat(unmatchedRow.get(0).getValue("city")).isEmpty();
     }
 
     @Test
@@ -4107,11 +4090,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // Composite PK does NOT exactly cover the condition fields → no singleMatch → 2 results
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
         var cities = iterations.stream()
                 .map(it -> it.getValue("city").orElseThrow().toString())
                 .toList();
-        assertThat(cities, containsInAnyOrder("Paris", "NYC"));
+        assertThat(cities).containsExactlyInAnyOrder("Paris", "NYC");
     }
 
     @Test
@@ -4145,8 +4128,8 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // Empty projectedFields → join NOT eliminated → city is present
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.of("NYC")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
     }
 
     @Test
@@ -4179,9 +4162,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // LEFT→INNER conversion: child matched → kept and extended with join field
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("id"), is(Optional.of("1")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.of("NYC")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
+        assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
     }
 
     @Test
@@ -4222,9 +4205,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // Partial NotNull → conversion NOT triggered → left join preserves unmatched child
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("a"), is(Optional.of("99")));
-        assertThat(iterations.get(0).getValue("city"), is(Optional.empty()));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("a")).isEqualTo(Optional.of("99"));
+        assertThat(iterations.get(0).getValue("city")).isEmpty();
     }
 
     // --- Dedup key narrowing tests ---
@@ -4267,8 +4250,8 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("a"), is(Optional.of("x")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("a")).isEqualTo(Optional.of("x"));
     }
 
     @Test
@@ -4309,7 +4292,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(2));
+        assertThat(iterations).hasSize(2);
     }
 
     // --- Same-source join optimization tests ---
@@ -4367,9 +4350,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getValue("name"), is(Optional.of("alice")));
-        assertThat(iterations.get(0).getValue("_ref0.name"), is(Optional.of("alice")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
+        assertThat(iterations.get(0).getValue("_ref0.name")).isEqualTo(Optional.of("alice"));
 
         // Source resolver called only once (for child) — parent derived from child data
         verify(resolver, times(1)).getLogicalSourceRecords(anySet(), anyMap());
@@ -4414,7 +4397,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
+        assertThat(iterations).hasSize(1);
 
         // Source resolver should be called twice — optimization skipped because "extra" not in child
         verify(resolver, times(2)).getLogicalSourceRecords(anySet(), anyMap());
@@ -4453,7 +4436,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
+        assertThat(iterations).hasSize(1);
     }
 
     @Test
@@ -4483,9 +4466,9 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        assertThat(iterations, hasSize(1));
-        assertThat(iterations.get(0).getIndex(), is(0));
-        assertThat(iterations.get(0).getValue("name"), is(Optional.of("alice")));
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getIndex()).isZero();
+        assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
     }
 
     @Test
@@ -4562,11 +4545,11 @@ class DefaultLogicalViewEvaluatorTest {
                 .block();
 
         // View 1 sees only rec1 (alice), view 2 sees only rec2 (bob)
-        assertThat(iterations1, hasSize(1));
-        assertThat(iterations1.get(0).getValue("name"), is(Optional.of("alice")));
+        assertThat(iterations1).hasSize(1);
+        assertThat(iterations1.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
 
-        assertThat(iterations2, hasSize(1));
-        assertThat(iterations2.get(0).getValue("name"), is(Optional.of("bob")));
+        assertThat(iterations2).hasSize(1);
+        assertThat(iterations2.get(0).getValue("name")).isEqualTo(Optional.of("bob"));
 
         // Resolver was called only once (for the first evaluate)
         verify(resolver, times(1)).getLogicalSourceRecords(anySet(), anyMap());
@@ -4577,13 +4560,13 @@ class DefaultLogicalViewEvaluatorTest {
     @Test
     void resolveIndexValue_integer_returnsIntValue() {
         // The contract: INDEX_KEY normally holds an Integer assigned via #withIndex.
-        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(42), is(42));
+        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(42)).isEqualTo(42);
     }
 
     @Test
     void resolveIndexValue_long_returnsTruncatedIntValue() {
         // Number subclasses (Long, Short, Byte) coerce via Number#intValue.
-        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(99L), is(99));
+        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(99L)).isEqualTo(99);
     }
 
     @Test
@@ -4592,26 +4575,27 @@ class DefaultLogicalViewEvaluatorTest {
         // every cell as Utf8 — the codec re-coerces INDEX_KEY back to Integer on decode, but
         // this evaluator-side backstop is the second line of defense so a future code path that
         // forgets to round-trip cannot crash the (int) cast on this hot path.
-        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue("17"), is(17));
+        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue("17")).isEqualTo(17);
     }
 
     @Test
     void resolveIndexValue_nonNumericString_returnsZeroFallback() {
         // The fallback is benign — the index value is purely a positional ordinal used for
         // downstream dedup; 0 is the safe "first row" default when the value is unparseable.
-        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue("not-a-number"), is(0));
+        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue("not-a-number"))
+                .isZero();
     }
 
     @Test
     void resolveIndexValue_null_returnsZeroFallback() {
-        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(null), is(0));
+        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(null)).isZero();
     }
 
     @Test
     void resolveIndexValue_otherObject_returnsZeroFallback() {
         // Anything else (Boolean, custom type) hits the fallback rather than throwing
         // ClassCastException on the hot path.
-        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(Boolean.TRUE), is(0));
-        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(new Object()), is(0));
+        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(Boolean.TRUE)).isZero();
+        assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(new Object())).isZero();
     }
 }

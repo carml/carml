@@ -1,7 +1,6 @@
 package io.carml.csv;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
@@ -33,13 +32,13 @@ class CsvwDialectProcessorTest {
         var config = CsvwDialectProcessor.process(dialect);
 
         // Then
-        assertThat(config.delimiter(), is(Optional.empty()));
-        assertThat(config.quoteChar(), is(Optional.empty()));
-        assertThat(config.commentPrefix(), is(Optional.empty()));
-        assertThat(config.encoding(), is(Optional.empty()));
-        assertThat(config.skipRows(), is(0));
-        assertThat(config.useDoubleQuoteEscaping(), is(true));
-        assertThat(config.trim(), is(false));
+        assertThat(config.delimiter()).isEmpty();
+        assertThat(config.quoteChar()).isEmpty();
+        assertThat(config.commentPrefix()).isEmpty();
+        assertThat(config.encoding()).isEmpty();
+        assertThat(config.skipRows()).isZero();
+        assertThat(config.useDoubleQuoteEscaping()).isTrue();
+        assertThat(config.trim()).isFalse();
     }
 
     @Test
@@ -57,13 +56,13 @@ class CsvwDialectProcessorTest {
         var config = CsvwDialectProcessor.process(dialect);
 
         // Then
-        assertThat(config.delimiter(), is(Optional.of(';')));
-        assertThat(config.quoteChar(), is(Optional.of('\'')));
-        assertThat(config.commentPrefix(), is(Optional.of('#')));
-        assertThat(config.encoding(), is(Optional.of("UTF-16")));
-        assertThat(config.skipRows(), is(2));
-        assertThat(config.useDoubleQuoteEscaping(), is(false));
-        assertThat(config.trim(), is(true));
+        assertThat(config.delimiter()).isEqualTo(Optional.of(';'));
+        assertThat(config.quoteChar()).isEqualTo(Optional.of('\''));
+        assertThat(config.commentPrefix()).isEqualTo(Optional.of('#'));
+        assertThat(config.encoding()).isEqualTo(Optional.of("UTF-16"));
+        assertThat(config.skipRows()).isEqualTo(2);
+        assertThat(config.useDoubleQuoteEscaping()).isFalse();
+        assertThat(config.trim()).isTrue();
     }
 
     @Test
@@ -73,7 +72,7 @@ class CsvwDialectProcessorTest {
 
         // When / Then
         var exception = assertThrows(CsvProcessingException.class, () -> CsvwDialectProcessor.process(dialect));
-        assertThat(exception.getMessage(), is("CSVW delimiter must be a single character, but was ';;'"));
+        assertThat(exception.getMessage()).isEqualTo("CSVW delimiter must be a single character, but was ';;'");
     }
 
     @Test
@@ -84,7 +83,7 @@ class CsvwDialectProcessorTest {
 
         // When / Then
         var exception = assertThrows(CsvProcessingException.class, () -> CsvwDialectProcessor.process(dialect));
-        assertThat(exception.getMessage(), is("CSVW quote character must be a single character, but was ''''"));
+        assertThat(exception.getMessage()).isEqualTo("CSVW quote character must be a single character, but was ''''");
     }
 
     @Test
@@ -96,7 +95,7 @@ class CsvwDialectProcessorTest {
 
         // When / Then
         var exception = assertThrows(CsvProcessingException.class, () -> CsvwDialectProcessor.process(dialect));
-        assertThat(exception.getMessage(), is("CSVW comment prefix must be a single character, but was '##'"));
+        assertThat(exception.getMessage()).isEqualTo("CSVW comment prefix must be a single character, but was '##'");
     }
 
     @Test
@@ -114,9 +113,9 @@ class CsvwDialectProcessorTest {
         var config = CsvwDialectProcessor.process(dialect);
 
         // Then
-        assertThat(config.delimiter(), is(Optional.empty()));
-        assertThat(config.quoteChar(), is(Optional.empty()));
-        assertThat(config.commentPrefix(), is(Optional.empty()));
+        assertThat(config.delimiter()).isEmpty();
+        assertThat(config.quoteChar()).isEmpty();
+        assertThat(config.commentPrefix()).isEmpty();
     }
 
     @Test
@@ -134,27 +133,27 @@ class CsvwDialectProcessorTest {
         var config = CsvwDialectProcessor.process(dialect);
 
         // Then
-        assertThat(config.useDoubleQuoteEscaping(), is(true));
+        assertThat(config.useDoubleQuoteEscaping()).isTrue();
     }
 
     @Test
     void toChar_returnsEmpty_whenInputIsNull() {
-        assertThat(CsvwDialectProcessor.toChar(null, "test"), is(Optional.empty()));
+        assertThat(CsvwDialectProcessor.toChar(null, "test")).isEmpty();
     }
 
     @Test
     void toChar_returnsEmpty_whenInputIsEmpty() {
-        assertThat(CsvwDialectProcessor.toChar("", "test"), is(Optional.empty()));
+        assertThat(CsvwDialectProcessor.toChar("", "test")).isEmpty();
     }
 
     @Test
     void toChar_returnsCharacter_whenInputIsSingleChar() {
-        assertThat(CsvwDialectProcessor.toChar(",", "test"), is(Optional.of(',')));
+        assertThat(CsvwDialectProcessor.toChar(",", "test")).isEqualTo(Optional.of(','));
     }
 
     @Test
     void toChar_throwsCsvProcessingException_whenInputIsMultiChar() {
         var exception = assertThrows(CsvProcessingException.class, () -> CsvwDialectProcessor.toChar("ab", "test"));
-        assertThat(exception.getMessage(), is("test must be a single character, but was 'ab'"));
+        assertThat(exception.getMessage()).isEqualTo("test must be a single character, but was 'ab'");
     }
 }

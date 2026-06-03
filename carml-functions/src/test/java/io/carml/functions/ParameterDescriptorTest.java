@@ -1,9 +1,7 @@
 package io.carml.functions;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.eclipse.rdf4j.model.IRI;
@@ -27,30 +25,30 @@ class ParameterDescriptorTest {
     void constructor_createsInstance_givenValidArguments() {
         var descriptor = new ParameterDescriptor(PARAM_IRI, String.class, true);
 
-        assertThat(descriptor, is(notNullValue()));
+        assertThat(descriptor).isNotNull();
     }
 
     @Test
     void accessors_returnCorrectValues() {
         var descriptor = new ParameterDescriptor(PARAM_IRI, Integer.class, false);
 
-        assertThat(descriptor.parameterIri(), is(PARAM_IRI));
-        assertThat(descriptor.type(), is(Integer.class));
-        assertThat(descriptor.required(), is(false));
+        assertThat(descriptor.parameterIri()).isEqualTo(PARAM_IRI);
+        assertThat(descriptor.type()).isEqualTo(Integer.class);
+        assertThat(descriptor.required()).isFalse();
     }
 
     @Test
     void matches_returnsTrue_givenResourceIri() {
         var descriptor = new ParameterDescriptor(PARAM_IRI, String.class, true);
 
-        assertThat(descriptor.matches(PARAM_IRI), is(true));
+        assertThat(descriptor.matches(PARAM_IRI)).isTrue();
     }
 
     @Test
     void matches_returnsFalse_givenUnrelatedIri() {
         var descriptor = new ParameterDescriptor(PARAM_IRI, String.class, true);
 
-        assertThat(descriptor.matches(iri("http://example.org/other")), is(false));
+        assertThat(descriptor.matches(iri("http://example.org/other"))).isFalse();
     }
 
     @Test
@@ -58,15 +56,15 @@ class ParameterDescriptorTest {
         var predicateIri = iri("http://example.org/predicate1");
         var descriptor = new ParameterDescriptor(PARAM_IRI, predicateIri, String.class, true);
 
-        assertThat(descriptor.matches(predicateIri), is(true));
-        assertThat(descriptor.matches(PARAM_IRI), is(true));
+        assertThat(descriptor.matches(predicateIri)).isTrue();
+        assertThat(descriptor.matches(PARAM_IRI)).isTrue();
     }
 
     @Test
     void matches_returnsFalse_givenNullCandidate() {
         var descriptor = new ParameterDescriptor(PARAM_IRI, String.class, true);
 
-        assertThat(descriptor.matches(null), is(false));
+        assertThat(descriptor.matches(null)).isFalse();
     }
 
     @Test
@@ -74,6 +72,6 @@ class ParameterDescriptorTest {
         var predicateIri = iri("http://example.org/predicate1");
         var descriptor = new ParameterDescriptor(PARAM_IRI, predicateIri, String.class, true);
 
-        assertThat(descriptor.predicateIri(), is(predicateIri));
+        assertThat(descriptor.predicateIri()).isEqualTo(predicateIri);
     }
 }

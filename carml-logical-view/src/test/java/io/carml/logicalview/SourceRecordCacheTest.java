@@ -1,10 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -56,8 +52,8 @@ class SourceRecordCacheTest {
                     })
                     .block();
 
-            assertThat(callCount.get(), is(1));
-            assertThat(result1, is(sameInstance(result2)));
+            assertThat(callCount.get()).isEqualTo(1);
+            assertThat(result1).isSameAs(result2);
         }
 
         @Test
@@ -79,7 +75,7 @@ class SourceRecordCacheTest {
                     })
                     .block();
 
-            assertThat(callCount.get(), is(2));
+            assertThat(callCount.get()).isEqualTo(2);
         }
 
         @Test
@@ -91,7 +87,7 @@ class SourceRecordCacheTest {
                                     List.of(), mockExprEvalFactory(), mockDatatypeMapperFactory())))
                     .blockOptional();
 
-            assertThat(result.isEmpty(), is(true));
+            assertThat(result).isEmpty();
         }
     }
 
@@ -100,12 +96,12 @@ class SourceRecordCacheTest {
 
         @Test
         void givenCreate_thenTrue() {
-            assertThat(SourceRecordCache.create().isActive(), is(true));
+            assertThat(SourceRecordCache.create().isActive()).isTrue();
         }
 
         @Test
         void givenNoop_thenFalse() {
-            assertThat(SourceRecordCache.noop().isActive(), is(false));
+            assertThat(SourceRecordCache.noop().isActive()).isFalse();
         }
     }
 
@@ -138,8 +134,8 @@ class SourceRecordCacheTest {
             SourceRecordCache.collectLogicalSourceInfo(
                     Set.of(view), logicalSourcesPerSource, expressionsPerLogicalSource);
 
-            assertThat(logicalSourcesPerSource.get(source), contains(logicalSource));
-            assertThat(expressionsPerLogicalSource.get(logicalSource), contains("$.name"));
+            assertThat(logicalSourcesPerSource.get(source)).containsExactly(logicalSource);
+            assertThat(expressionsPerLogicalSource.get(logicalSource)).containsExactly("$.name");
         }
 
         @Test
@@ -162,7 +158,7 @@ class SourceRecordCacheTest {
             SourceRecordCache.collectLogicalSourceInfo(
                     Set.of(view1, view2), logicalSourcesPerSource, expressionsPerLogicalSource);
 
-            assertThat(logicalSourcesPerSource.get(source), hasSize(2));
+            assertThat(logicalSourcesPerSource.get(source)).hasSize(2);
         }
 
         @Test
@@ -191,8 +187,8 @@ class SourceRecordCacheTest {
                     Set.of(childView), logicalSourcesPerSource, expressionsPerLogicalSource);
 
             // Both sources should be collected
-            assertThat(logicalSourcesPerSource.get(source), contains(logicalSource));
-            assertThat(logicalSourcesPerSource.get(source2), contains(logicalSource2));
+            assertThat(logicalSourcesPerSource.get(source)).containsExactly(logicalSource);
+            assertThat(logicalSourcesPerSource.get(source2)).containsExactly(logicalSource2);
         }
 
         @Test
@@ -227,7 +223,7 @@ class SourceRecordCacheTest {
                     Set.of(child1, child2), logicalSourcesPerSource, expressionsPerLogicalSource);
 
             // Parent expressions collected only once (not duplicated)
-            assertThat(expressionsPerLogicalSource.get(logicalSource2), contains("$.parent"));
+            assertThat(expressionsPerLogicalSource.get(logicalSource2)).containsExactly("$.parent");
         }
 
         @Test
@@ -261,8 +257,7 @@ class SourceRecordCacheTest {
 
             // Child expressions should include both field and join condition expressions
             var childExprs = expressionsPerLogicalSource.get(logicalSource);
-            assertThat(childExprs.contains("$.name"), is(true));
-            assertThat(childExprs.contains("$.joinKey"), is(true));
+            assertThat(childExprs).contains("$.name").contains("$.joinKey");
         }
 
         @Test
@@ -283,7 +278,7 @@ class SourceRecordCacheTest {
             SourceRecordCache.collectLogicalSourceInfo(
                     Set.of(view), logicalSourcesPerSource, expressionsPerLogicalSource);
 
-            assertThat(expressionsPerLogicalSource.get(logicalSource).contains("$.item"), is(true));
+            assertThat(expressionsPerLogicalSource.get(logicalSource)).contains("$.item");
         }
 
         private LogicalView mockView(LogicalSource viewOn) {

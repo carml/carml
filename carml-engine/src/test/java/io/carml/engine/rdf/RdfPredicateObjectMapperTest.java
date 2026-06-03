@@ -1,20 +1,10 @@
 package io.carml.engine.rdf;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Statements.statement;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.eclipse.rdf4j.model.util.Values.iri;
 import static org.eclipse.rdf4j.model.util.Values.literal;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.both;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.lessThanOrEqualTo;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
-import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -46,6 +36,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Resource;
 import org.eclipse.rdf4j.model.Statement;
@@ -127,7 +118,7 @@ class RdfPredicateObjectMapperTest {
                 RdfPredicateObjectMapper.of(pom, triplesMap, rdfMappingConfig);
 
         // Then
-        assertThat(rdfPredicateObjectMapper, is(not(nullValue())));
+        assertThat(rdfPredicateObjectMapper).isNotNull();
     }
 
     @Test
@@ -166,7 +157,7 @@ class RdfPredicateObjectMapperTest {
                 TriplesMapperException.class, () -> RdfPredicateObjectMapper.of(pom, triplesMap, rdfMappingConfig));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("Logical sources are not equal."));
+        assertThat(exception.getMessage()).startsWith("Logical sources are not equal.");
     }
 
     @Test
@@ -433,17 +424,19 @@ class RdfPredicateObjectMapperTest {
                 .toList();
 
         // Linking triple: <subject, predicate, _:bag>
-        assertThat(lines, hasItem(containsString("<http://foo.bar/subject1> <http://foo.bar/predicate1> _:bag1")));
+        assertThat(lines)
+                .anySatisfy(
+                        arg -> assertThat(arg).contains("<http://foo.bar/subject1> <http://foo.bar/predicate1> _:bag1"))
+                // Structural triple: <_:bag, rdf:type, rdf:Bag>
+                .anySatisfy(arg -> assertThat(arg)
+                        .contains("_:bag1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                                + " <http://www.w3.org/1999/02/22-rdf-syntax-ns#Bag>"))
 
-        // Structural triple: <_:bag, rdf:type, rdf:Bag>
-        assertThat(
-                lines,
-                hasItem(containsString("_:bag1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://www.w3.org/1999/02/22-rdf-syntax-ns#Bag>")));
-
-        // Member triples: <_:bag, rdf:_1, "v1"> and <_:bag, rdf:_2, "v2">
-        assertThat(lines, hasItem(containsString("_:bag1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#_1> \"v1\"")));
-        assertThat(lines, hasItem(containsString("_:bag1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#_2> \"v2\"")));
+                // Member triples: <_:bag, rdf:_1, "v1"> and <_:bag, rdf:_2, "v2">
+                .anySatisfy(arg ->
+                        assertThat(arg).contains("_:bag1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#_1> \"v1\""))
+                .anySatisfy(arg ->
+                        assertThat(arg).contains("_:bag1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#_2> \"v2\""));
     }
 
     @Test
@@ -461,20 +454,14 @@ class RdfPredicateObjectMapperTest {
 
         when(pom.getObjectMaps()).thenReturn(Set.of(objectMap1));
 
-        StreamingTermGenerator<Value> streamingGen = new StreamingTermGenerator<>() {
-            @Override
-            public java.util.stream.Stream<MappedValue<Value>> applyAsStream(
-                    io.carml.logicalsourceresolver.ExpressionEvaluation expressionEvaluation,
-                    io.carml.logicalsourceresolver.DatatypeMapper datatypeMapper) {
-                return java.util.stream.IntStream.range(0, 100).mapToObj(i -> {
+        StreamingTermGenerator<Value> streamingGen = (expressionEvaluation, datatypeMapper) -> IntStream.range(0, 100)
+                .mapToObj(i -> {
                     var headBNode = bnode("list" + i);
                     return (MappedValue<Value>) RdfList.<Value>builder()
                             .head(headBNode)
                             .elements(new ArrayList<>(List.of(literal("v" + i))))
                             .build();
                 });
-            }
-        };
         // The factory mock must return a StreamingTermGenerator for objectMap1 so the partition in
         // RdfPredicateObjectMapper.mapToBytes routes it through the streaming flux path.
         when(rdfTermGeneratorFactory.getObjectGenerator(objectMap1)).thenReturn(streamingGen);
@@ -506,15 +493,14 @@ class RdfPredicateObjectMapperTest {
         for (int i = 0; i < 100; i++) {
             // Linking triple: <subject, predicate, _:listN>
             int idx = i;
-            assertThat(
-                    lines,
-                    hasItem(containsString(
-                            "<http://foo.bar/subject1> <http://foo.bar/predicate1> _:list" + idx + " .")));
+            assertThat(lines)
+                    .anySatisfy(arg -> assertThat(arg)
+                            .contains("<http://foo.bar/subject1> <http://foo.bar/predicate1> _:list" + idx + " ."));
             // First cons cell: <_:listN, rdf:first, "vN">
-            assertThat(
-                    lines,
-                    hasItem(containsString(
-                            "_:list" + idx + " <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> \"v" + idx + "\"")));
+            assertThat(lines)
+                    .anySatisfy(arg -> assertThat(arg)
+                            .contains("_:list" + idx + " <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> \"v" + idx
+                                    + "\""));
         }
     }
 
@@ -567,14 +553,14 @@ class RdfPredicateObjectMapperTest {
 
         // Then — drain succeeds without IllegalStateException, and the mergeable accumulator path
         // produced a MergeableRdfList MappingResult (the post-graph-scope instance).
-        assertThat(Objects.requireNonNull(results), hasItem(instanceOf(MergeableRdfList.class)));
+        assertThat(Objects.requireNonNull(results)).hasAtLeastOneElementOfType(MergeableRdfList.class);
     }
 
     @Test
     void givenMergeableGatherMapWithGraphMap_whenMapToBytes_thenRoutesToMergeableAccumulator() {
         // Given — same shape as the statement test, exercising the byte path. The mergeable
-        // collection is collected into the mergeableAccumulator (which the caller drains later);
-        // the returned byte flux must complete without throwing.
+        // collection is collected into the mergeableAccumulator (which the caller drains later).
+        // The returned byte flux must complete without throwing.
         IRI subject1 = iri("http://foo.bar/subject1");
         subjects = Set.of(RdfMappedValue.of(subject1));
 
@@ -618,7 +604,7 @@ class RdfPredicateObjectMapperTest {
                 .verifyComplete();
 
         // Then — the mergeable accumulator received the post-graph-scope MergeableRdfList.
-        assertThat(mergeableAccumulator, hasItem(instanceOf(MergeableRdfList.class)));
+        assertThat(mergeableAccumulator).hasAtLeastOneElementOfType(MergeableRdfList.class);
     }
 
     @Test
@@ -639,21 +625,16 @@ class RdfPredicateObjectMapperTest {
 
         int sourceSize = 1_000_000;
         var counter = new AtomicInteger(0);
-        StreamingTermGenerator<Value> streamingGen = new StreamingTermGenerator<>() {
-            @Override
-            public java.util.stream.Stream<MappedValue<Value>> applyAsStream(
-                    io.carml.logicalsourceresolver.ExpressionEvaluation expressionEvaluation,
-                    io.carml.logicalsourceresolver.DatatypeMapper datatypeMapper) {
-                return java.util.stream.IntStream.range(0, sourceSize).mapToObj(i -> {
-                    counter.incrementAndGet();
-                    var headBNode = bnode("list" + i);
-                    return (MappedValue<Value>) RdfList.<Value>builder()
-                            .head(headBNode)
-                            .elements(new ArrayList<>(List.of(literal("v" + i))))
-                            .build();
-                });
-            }
-        };
+        StreamingTermGenerator<Value> streamingGen =
+                (expressionEvaluation, datatypeMapper) -> IntStream.range(0, sourceSize)
+                        .mapToObj(i -> {
+                            counter.incrementAndGet();
+                            var headBNode = bnode("list" + i);
+                            return (MappedValue<Value>) RdfList.<Value>builder()
+                                    .head(headBNode)
+                                    .elements(new ArrayList<>(List.of(literal("v" + i))))
+                                    .build();
+                        });
         when(rdfTermGeneratorFactory.getObjectGenerator(objectMap1)).thenReturn(streamingGen);
 
         RdfMapperConfig rdfMappingConfig = RdfMapperConfig.builder()
@@ -687,7 +668,7 @@ class RdfPredicateObjectMapperTest {
 
         // Then — exactly K bytes were produced (the take wasn't a no-op) and the source counter
         // proves laziness: bounded above by the prefetch budget, well below sourceSize.
-        assertThat(Objects.requireNonNull(taken).size(), is(take));
-        assertThat(counter.get(), is(both(greaterThanOrEqualTo(1)).and(lessThanOrEqualTo(prefetchUpperBound))));
+        assertThat(Objects.requireNonNull(taken)).hasSize(take);
+        assertThat(counter.get()).isBetween(1, prefetchUpperBound);
     }
 }

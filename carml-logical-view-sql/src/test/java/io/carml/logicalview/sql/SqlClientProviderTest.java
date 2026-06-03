@@ -1,8 +1,6 @@
 package io.carml.logicalview.sql;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
@@ -24,21 +22,20 @@ class SqlClientProviderTest {
 
         @Test
         void toConnectionUri_mysqlJdbcUrl_stripsJdbcPrefix() {
-            assertThat(SqlClientProvider.toConnectionUri("jdbc:mysql://host:3306/db"), is("mysql://host:3306/db"));
+            assertThat(SqlClientProvider.toConnectionUri("jdbc:mysql://host:3306/db"))
+                    .isEqualTo("mysql://host:3306/db");
         }
 
         @Test
         void toConnectionUri_postgresqlJdbcUrl_stripsJdbcPrefix() {
-            assertThat(
-                    SqlClientProvider.toConnectionUri("jdbc:postgresql://host:5432/db"),
-                    is("postgresql://host:5432/db"));
+            assertThat(SqlClientProvider.toConnectionUri("jdbc:postgresql://host:5432/db"))
+                    .isEqualTo("postgresql://host:5432/db");
         }
 
         @Test
         void toConnectionUri_urlWithQueryParams_preservesParams() {
-            assertThat(
-                    SqlClientProvider.toConnectionUri("jdbc:mysql://host/db?useSSL=false"),
-                    is("mysql://host/db?useSSL=false"));
+            assertThat(SqlClientProvider.toConnectionUri("jdbc:mysql://host/db?useSSL=false"))
+                    .isEqualTo("mysql://host/db?useSSL=false");
         }
 
         @Test
@@ -83,15 +80,15 @@ class SqlClientProviderTest {
 
         @Test
         void providesSchemaIntrospection_default_returnsFalse() {
-            assertThat(minimalProvider.providesSchemaIntrospection(), is(false));
+            assertThat(minimalProvider.providesSchemaIntrospection()).isFalse();
         }
 
         @Test
         void introspectSchema_default_resolvesToEmpty() {
             var future = minimalProvider.introspectSchema(mock(SqlConnection.class));
 
-            assertThat(future.succeeded(), is(true));
-            assertThat(future.result(), is(sameInstance(DatabaseSchemas.EMPTY)));
+            assertThat(future.succeeded()).isTrue();
+            assertThat(future.result()).isSameAs(DatabaseSchemas.EMPTY);
         }
     }
 }

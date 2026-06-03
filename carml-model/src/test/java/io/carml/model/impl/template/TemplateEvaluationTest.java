@@ -1,10 +1,7 @@
 package io.carml.model.impl.template;
 
 import static java.util.Map.entry;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.model.Template.ReferenceExpression;
 import io.carml.model.impl.CarmlTemplate;
@@ -72,9 +69,9 @@ class TemplateEvaluationTest {
 
         // Then
         if (expected.isEmpty()) {
-            assertThat(evaluationResult, is(empty()));
+            assertThat(evaluationResult).isEmpty();
         } else {
-            assertThat(evaluationResult, contains(expected.toArray()));
+            assertThat(evaluationResult).containsExactlyElementsOf(expected);
         }
     }
 }

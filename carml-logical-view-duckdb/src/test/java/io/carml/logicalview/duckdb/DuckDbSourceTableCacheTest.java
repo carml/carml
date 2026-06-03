@@ -1,10 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -53,8 +49,8 @@ class DuckDbSourceTableCacheTest {
         var table1 = cache.getOrCreateTable(sourceSql, connection);
         var table2 = cache.getOrCreateTable(sourceSql, connection);
 
-        assertThat(table1, is(table2));
-        assertThat(cache.size(), is(1));
+        assertThat(table1).isEqualTo(table2);
+        assertThat(cache.size()).isEqualTo(1);
     }
 
     @Test
@@ -65,8 +61,8 @@ class DuckDbSourceTableCacheTest {
         var table1 = cache.getOrCreateTable(sql1, connection);
         var table2 = cache.getOrCreateTable(sql2, connection);
 
-        assertThat(table1, is(not(table2)));
-        assertThat(cache.size(), is(2));
+        assertThat(table1).isNotEqualTo(table2);
+        assertThat(cache.size()).isEqualTo(2);
     }
 
     @Test
@@ -78,7 +74,7 @@ class DuckDbSourceTableCacheTest {
         try (var statement = connection.createStatement();
                 var resultSet = statement.executeQuery("SELECT count(*) FROM \"%s\"".formatted(tableName))) {
             resultSet.next();
-            assertThat(resultSet.getInt(1), is(2));
+            assertThat(resultSet.getInt(1)).isEqualTo(2);
         }
     }
 
@@ -88,39 +84,40 @@ class DuckDbSourceTableCacheTest {
 
         var result = cache.getOrCreateTable(invalidSql, connection);
 
-        assertThat(result, is(nullValue()));
-        assertThat(cache.size(), is(1));
+        assertThat(result).isNull();
+        assertThat(cache.size()).isEqualTo(1);
 
         // Second call returns null immediately without retrying
         var result2 = cache.getOrCreateTable(invalidSql, connection);
-        assertThat(result2, is(nullValue()));
+        assertThat(result2).isNull();
     }
 
     @Test
     void clear_withNullEntry_completesWithoutException() {
         // Create a failed entry (null value in cache)
         cache.getOrCreateTable("this_is_not_valid_sql()", connection);
-        assertThat(cache.size(), is(1));
+        assertThat(cache.size()).isEqualTo(1);
 
         // clear() should complete without exception even with null entries
         cache.clear(connection);
-        assertThat(cache.size(), is(0));
+        assertThat(cache.size()).isZero();
     }
 
     @Test
     void clear_resetsCounter_nextTableStartsAtZero() {
         var sql1 = "(SELECT 1 AS id)";
         var first = cache.getOrCreateTable(sql1, connection);
-        assertThat(first, startsWith("__carml_src_"));
-        // Table name ends with _0 (first counter value)
-        assertThat(first.endsWith("_0"), is(true));
+        assertThat(first)
+                .startsWith("__carml_src_")
+                // Table name ends with _0 (first counter value)
+                .endsWith("_0");
 
         cache.clear(connection);
 
         var sql2 = "(SELECT 2 AS id)";
         var afterClear = cache.getOrCreateTable(sql2, connection);
         // After clear, counter resets so the suffix is _0 again
-        assertThat(afterClear.endsWith("_0"), is(true));
+        assertThat(afterClear).endsWith("_0");
     }
 
     @Test
@@ -130,7 +127,7 @@ class DuckDbSourceTableCacheTest {
 
         cache.clear(connection);
 
-        assertThat(cache.size(), is(0));
+        assertThat(cache.size()).isZero();
 
         // Verify the table no longer exists by querying the information schema
         try (var statement = connection.createStatement();
@@ -138,14 +135,14 @@ class DuckDbSourceTableCacheTest {
                         statement.executeQuery("SELECT count(*) FROM information_schema.tables WHERE table_name = '%s'"
                                 .formatted(tableName))) {
             resultSet.next();
-            assertThat(resultSet.getInt(1), is(0));
+            assertThat(resultSet.getInt(1)).isZero();
         }
     }
 
     @Test
     void qualify_inMemory_usesMemoryMain() {
         var qualified = cache.qualify("my_table");
-        assertThat(qualified, is("\"memory\".\"main\".\"my_table\""));
+        assertThat(qualified).isEqualTo("\"memory\".\"main\".\"my_table\"");
     }
 
     @Nested
@@ -161,14 +158,14 @@ class DuckDbSourceTableCacheTest {
                 var sourceSql = "(SELECT 1 AS id, 'Alice' AS name UNION ALL SELECT 2, 'Bob')";
                 var tableName = onDiskCache.getOrCreateTable(sourceSql, onDiskConn);
 
-                assertThat(tableName, is(not(nullValue())));
+                assertThat(tableName).isNotNull();
 
                 // Verify the table is queryable using the qualified name
                 var qualifiedName = onDiskCache.qualify(tableName);
                 try (var stmt = onDiskConn.createStatement();
                         var rs = stmt.executeQuery("SELECT count(*) FROM %s".formatted(qualifiedName))) {
                     rs.next();
-                    assertThat(rs.getInt(1), is(2));
+                    assertThat(rs.getInt(1)).isEqualTo(2);
                 }
 
                 onDiskCache.clear(onDiskConn);
@@ -195,7 +192,7 @@ class DuckDbSourceTableCacheTest {
 
                 var qualified = onDiskCache.qualify("my_table");
                 // On-disk DuckDB catalog name is derived from the database file stem
-                assertThat(qualified, is("\"mydb\".\"main\".\"my_table\""));
+                assertThat(qualified).isEqualTo("\"mydb\".\"main\".\"my_table\"");
             } finally {
                 try (var entries = Files.walk(tempDir)) {
                     entries.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {

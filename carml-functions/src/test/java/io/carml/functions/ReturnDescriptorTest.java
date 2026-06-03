@@ -1,10 +1,7 @@
 package io.carml.functions;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.eclipse.rdf4j.model.IRI;
@@ -23,37 +20,37 @@ class ReturnDescriptorTest {
     void constructor_allowsNullIri() {
         var descriptor = new ReturnDescriptor(null, String.class);
 
-        assertThat(descriptor, is(notNullValue()));
-        assertThat(descriptor.outputIri(), is(nullValue()));
+        assertThat(descriptor).isNotNull();
+        assertThat(descriptor.outputIri()).isNull();
     }
 
     @Test
     void constructor_createsInstance_givenValidArguments() {
         var descriptor = new ReturnDescriptor(OUTPUT_IRI, String.class);
 
-        assertThat(descriptor.outputIri(), is(OUTPUT_IRI));
-        assertThat(descriptor.type(), is(String.class));
+        assertThat(descriptor.outputIri()).isEqualTo(OUTPUT_IRI);
+        assertThat(descriptor.type()).isEqualTo(String.class);
     }
 
     @Test
     void matches_returnsTrue_givenOutputIri() {
         var descriptor = new ReturnDescriptor(OUTPUT_IRI, String.class);
 
-        assertThat(descriptor.matches(OUTPUT_IRI), is(true));
+        assertThat(descriptor.matches(OUTPUT_IRI)).isTrue();
     }
 
     @Test
     void matches_returnsFalse_givenUnrelatedIri() {
         var descriptor = new ReturnDescriptor(OUTPUT_IRI, String.class);
 
-        assertThat(descriptor.matches(iri("http://example.org/other")), is(false));
+        assertThat(descriptor.matches(iri("http://example.org/other"))).isFalse();
     }
 
     @Test
     void matches_returnsFalse_whenOutputIriIsNull() {
         var descriptor = new ReturnDescriptor(null, String.class);
 
-        assertThat(descriptor.matches(iri("http://example.org/other")), is(false));
+        assertThat(descriptor.matches(iri("http://example.org/other"))).isFalse();
     }
 
     @Test
@@ -61,15 +58,15 @@ class ReturnDescriptorTest {
         var predicateIri = iri("http://example.org/outputPredicate");
         var descriptor = new ReturnDescriptor(OUTPUT_IRI, predicateIri, String.class);
 
-        assertThat(descriptor.matches(predicateIri), is(true));
-        assertThat(descriptor.matches(OUTPUT_IRI), is(true));
+        assertThat(descriptor.matches(predicateIri)).isTrue();
+        assertThat(descriptor.matches(OUTPUT_IRI)).isTrue();
     }
 
     @Test
     void matches_returnsFalse_givenNullCandidate() {
         var descriptor = new ReturnDescriptor(OUTPUT_IRI, String.class);
 
-        assertThat(descriptor.matches(null), is(false));
+        assertThat(descriptor.matches(null)).isFalse();
     }
 
     @Test
@@ -77,6 +74,6 @@ class ReturnDescriptorTest {
         var predicateIri = iri("http://example.org/outputPredicate");
         var descriptor = new ReturnDescriptor(OUTPUT_IRI, predicateIri, String.class);
 
-        assertThat(descriptor.predicateIri(), is(predicateIri));
+        assertThat(descriptor.predicateIri()).isEqualTo(predicateIri);
     }
 }

@@ -1,9 +1,6 @@
 package io.carml.output;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ServiceLoader;
@@ -55,7 +52,7 @@ class RioSerializerProviderTest {
     @ParameterizedTest(name = "supports({0}, {1}) = true")
     @MethodSource("supportedCombinations")
     void supports_supportedCombinations_returnsTrue(String format, SerializerMode mode) {
-        assertThat(provider.supports(format, mode), is(true));
+        assertThat(provider.supports(format, mode)).isTrue();
     }
 
     @ParameterizedTest(name = "supports({0}, BYTE_LEVEL) = false")
@@ -77,26 +74,26 @@ class RioSerializerProviderTest {
                 "rj"
             })
     void supports_byteLevelMode_returnsFalse(String format) {
-        assertThat(provider.supports(format, SerializerMode.BYTE_LEVEL), is(false));
+        assertThat(provider.supports(format, SerializerMode.BYTE_LEVEL)).isFalse();
     }
 
     @Test
     void supports_unknownFormat_returnsFalse() {
-        assertThat(provider.supports("bogus", SerializerMode.STREAMING), is(false));
-        assertThat(provider.supports("bogus", SerializerMode.PRETTY), is(false));
+        assertThat(provider.supports("bogus", SerializerMode.STREAMING)).isFalse();
+        assertThat(provider.supports("bogus", SerializerMode.PRETTY)).isFalse();
     }
 
     @Test
     void supports_nullFormatOrMode_returnsFalse() {
-        assertThat(provider.supports(null, SerializerMode.STREAMING), is(false));
-        assertThat(provider.supports("ttl", null), is(false));
+        assertThat(provider.supports(null, SerializerMode.STREAMING)).isFalse();
+        assertThat(provider.supports("ttl", null)).isFalse();
     }
 
     // ---- priority() ----
 
     @Test
     void priority_returns10() {
-        assertThat(provider.priority(), is(10));
+        assertThat(provider.priority()).isEqualTo(10);
     }
 
     // ---- createSerializer() ----
@@ -126,7 +123,7 @@ class RioSerializerProviderTest {
     @MethodSource("streamingFormats")
     void createSerializer_streamingModes_returnsStreamingSerializer(String format) {
         try (var serializer = provider.createSerializer(format, SerializerMode.STREAMING)) {
-            assertThat(serializer, is(instanceOf(RioStreamingSerializer.class)));
+            assertThat(serializer).isInstanceOf(RioStreamingSerializer.class);
         }
     }
 
@@ -134,7 +131,7 @@ class RioSerializerProviderTest {
     @MethodSource("streamingFormats")
     void createSerializer_prettyModes_returnsModelSerializer(String format) {
         try (var serializer = provider.createSerializer(format, SerializerMode.PRETTY)) {
-            assertThat(serializer, is(instanceOf(RioModelSerializer.class)));
+            assertThat(serializer).isInstanceOf(RioModelSerializer.class);
         }
     }
 
@@ -143,7 +140,7 @@ class RioSerializerProviderTest {
     void createSerializer_byteLevelMode_throwsIllegalArgumentException() {
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> provider.createSerializer("nt", SerializerMode.BYTE_LEVEL));
-        assertThat(thrown.getMessage(), is("Unsupported format/mode combination: nt/BYTE_LEVEL"));
+        assertThat(thrown.getMessage()).isEqualTo("Unsupported format/mode combination: nt/BYTE_LEVEL");
     }
 
     @Test
@@ -151,7 +148,7 @@ class RioSerializerProviderTest {
     void createSerializer_unknownFormat_throwsIllegalArgumentException() {
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> provider.createSerializer("bogus", SerializerMode.STREAMING));
-        assertThat(thrown.getMessage(), is("Unsupported format/mode combination: bogus/STREAMING"));
+        assertThat(thrown.getMessage()).isEqualTo("Unsupported format/mode combination: bogus/STREAMING");
     }
 
     // ---- ServiceLoader discovery ----
@@ -163,7 +160,7 @@ class RioSerializerProviderTest {
                 .filter(RioSerializerProvider.class::isInstance)
                 .toList();
 
-        assertThat(providers.size(), is(1));
+        assertThat(providers).hasSize(1);
     }
 
     @Test
@@ -175,8 +172,8 @@ class RioSerializerProviderTest {
         var hasFast = providers.stream().anyMatch(FastSerializerProvider.class::isInstance);
         var hasRio = providers.stream().anyMatch(RioSerializerProvider.class::isInstance);
 
-        assertThat(hasFast, is(true));
-        assertThat(hasRio, is(true));
-        assertThat(providers.size(), is(greaterThanOrEqualTo(2)));
+        assertThat(hasFast).isTrue();
+        assertThat(hasRio).isTrue();
+        assertThat(providers).hasSizeGreaterThanOrEqualTo(2);
     }
 }

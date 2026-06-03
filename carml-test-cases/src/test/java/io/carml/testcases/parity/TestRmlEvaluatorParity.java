@@ -1,14 +1,12 @@
 package io.carml.testcases.parity;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.logicalview.DefaultLogicalViewEvaluatorFactory;
 import io.carml.logicalview.duckdb.DuckDbLogicalViewEvaluatorFactory;
 import io.carml.model.Mapping;
-import io.carml.testcases.matcher.IsIsomorphic;
+import io.carml.testing.assertion.ModelAssert;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -93,7 +91,7 @@ class TestRmlEvaluatorParity {
                     """.formatted(sandboxName), StandardCharsets.UTF_8);
             Files.writeString(sandbox.resolve("data.csv"), DATA_CSV, StandardCharsets.UTF_8);
 
-            assertEvaluatorsProduceIsomorphicOutput(mappingPath, tempDir);
+            assertEvaluatorsProduceIsomorphicOutput(mappingPath);
         } finally {
             deleteRecursively(sandbox);
         }
@@ -120,7 +118,7 @@ class TestRmlEvaluatorParity {
                 """, StandardCharsets.UTF_8);
         Files.writeString(tempDir.resolve("data.csv"), DATA_CSV, StandardCharsets.UTF_8);
 
-        assertEvaluatorsProduceIsomorphicOutput(mappingPath, tempDir);
+        assertEvaluatorsProduceIsomorphicOutput(mappingPath);
     }
 
     @Test
@@ -156,7 +154,7 @@ class TestRmlEvaluatorParity {
                     """.formatted(sandboxName), StandardCharsets.UTF_8);
             Files.writeString(sandbox.resolve("data.csv"), DATA_CSV, StandardCharsets.UTF_8);
 
-            assertEvaluatorsProduceIsomorphicOutput(mappingPath, tempDir);
+            assertEvaluatorsProduceIsomorphicOutput(mappingPath);
         } finally {
             deleteRecursively(sandbox);
         }
@@ -183,7 +181,7 @@ class TestRmlEvaluatorParity {
                 """, StandardCharsets.UTF_8);
         Files.writeString(tempDir.resolve("data.csv"), DATA_CSV, StandardCharsets.UTF_8);
 
-        assertEvaluatorsProduceIsomorphicOutput(mappingPath, tempDir);
+        assertEvaluatorsProduceIsomorphicOutput(mappingPath);
     }
 
     @Test
@@ -216,19 +214,21 @@ class TestRmlEvaluatorParity {
                         rml:objectMap [ rml:reference "name" ] ] .
                 """.formatted(dataPath.toString()), StandardCharsets.UTF_8);
 
-        assertEvaluatorsProduceIsomorphicOutput(mappingPath, tempDir);
+        assertEvaluatorsProduceIsomorphicOutput(mappingPath);
     }
 
-    private void assertEvaluatorsProduceIsomorphicOutput(Path mappingPath, Path tempDir) {
+    private void assertEvaluatorsProduceIsomorphicOutput(Path mappingPath) {
         var reactiveResult = runReactive(mappingPath);
         var duckDbResult = runDuckDb(mappingPath);
 
         // Sanity check: the mapping should not produce an empty graph; both evaluators reading the
         // same source should emit the same number of triples (one per data row).
-        assertThat("reactive evaluator returned no triples", reactiveResult.size(), greaterThan(0));
+        org.assertj.core.api.Assertions.assertThat(reactiveResult)
+                .as("reactive evaluator returned no triples")
+                .hasSizeGreaterThan(0);
         assertEquals(
                 reactiveResult.size(), duckDbResult.size(), "reactive and DuckDb produced different triple counts");
-        assertThat(duckDbResult, IsIsomorphic.isIsomorphicTo(reactiveResult));
+        ModelAssert.assertThat(duckDbResult).isIsomorphicWith(reactiveResult);
     }
 
     private static Model runReactive(Path mappingPath) {

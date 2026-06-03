@@ -1,8 +1,6 @@
 package io.carml.util;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.equalToCompressingWhiteSpace;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.model.LogicalSource;
 import io.carml.model.SubjectMap;
@@ -62,7 +60,7 @@ class LogUtilTest {
         var logMsg = LogUtil.log(resource);
 
         // Then
-        assertThat(logMsg, is("<http://example.org/tm>"));
+        assertThat(logMsg).isEqualTo("<http://example.org/tm>");
     }
 
     @Test
@@ -74,14 +72,13 @@ class LogUtilTest {
         var logMsg = LogUtil.log(resource);
 
         // Then
-        assertThat(
-                logMsg,
-                equalToCompressingWhiteSpace(
+        assertThat(logMsg)
+                .isEqualToNormalizingWhitespace(
                         "blank node resource _:ls in:" //
                                 + " ```" //
                                 + "  [] a rml:LogicalSource;" //
                                 + "  rml:referenceFormulation ql:CSV ." //
-                                + " ```"));
+                                + " ```");
     }
 
     @Test
@@ -93,11 +90,10 @@ class LogUtilTest {
         var logMsg = LogUtil.log(resources);
 
         // Then
-        assertThat(
-                logMsg,
-                equalToCompressingWhiteSpace(
+        assertThat(logMsg)
+                .isEqualToNormalizingWhitespace(
                         "<http://example.org/tm>," //
-                                + " <http://example.org/sm>"));
+                                + " <http://example.org/sm>");
     }
 
     @Test
@@ -109,7 +105,7 @@ class LogUtilTest {
         var exceptionMsg = LogUtil.exception(resource);
 
         // Then
-        assertThat(exceptionMsg, is("<http://example.org/tm>"));
+        assertThat(exceptionMsg).isEqualTo("<http://example.org/tm>");
     }
 
     @Test
@@ -121,14 +117,13 @@ class LogUtilTest {
         var exceptionMsg = LogUtil.exception(resource);
 
         // Then
-        assertThat(
-                exceptionMsg,
-                equalToCompressingWhiteSpace(
+        assertThat(exceptionMsg)
+                .isEqualToNormalizingWhitespace(
                         "blank node resource _:ls in:" //
                                 + " ```" //
                                 + "  [] a rml:LogicalSource;" //
                                 + "  :causedException \"<<-<<-<<-<<-<<\";" + "  rml:referenceFormulation ql:CSV ." //
-                                + " ```"));
+                                + " ```");
     }
 
     @Test
@@ -140,10 +135,9 @@ class LogUtilTest {
         var exceptionMsg = LogUtil.exception(resources);
 
         // Then
-        assertThat(
-                exceptionMsg,
-                equalToCompressingWhiteSpace(
+        assertThat(exceptionMsg)
+                .isEqualToNormalizingWhitespace(
                         "<http://example.org/tm>," //
-                                + " <http://example.org/sm>"));
+                                + " <http://example.org/sm>");
     }
 }

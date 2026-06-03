@@ -1,18 +1,16 @@
 package io.carml.util;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Statements.statement;
 import static org.eclipse.rdf4j.model.util.Values.getValueFactory;
 import static org.eclipse.rdf4j.model.util.Values.iri;
 import static org.eclipse.rdf4j.model.util.Values.literal;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import com.google.common.collect.Sets;
-import java.io.StringWriter;
+import io.carml.testing.assertion.ModelAssert;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -23,14 +21,9 @@ import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.Resource;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.Value;
-import org.eclipse.rdf4j.model.impl.LinkedHashModel;
 import org.eclipse.rdf4j.model.util.ModelBuilder;
 import org.eclipse.rdf4j.model.util.ModelCollector;
 import org.eclipse.rdf4j.rio.RDFFormat;
-import org.eclipse.rdf4j.rio.Rio;
-import org.hamcrest.Description;
-import org.hamcrest.Matcher;
-import org.hamcrest.TypeSafeMatcher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -61,11 +54,10 @@ class ModelsTest {
         Model described = Models.describeResource(model, resource);
 
         // Then
-        assertThat(
-                described,
-                isIsomorphicWith(Models.parse(
+        ModelAssert.assertThat(described)
+                .isIsomorphicWith(Models.parse(
                         Objects.requireNonNull(ModelsTest.class.getResourceAsStream("describedDeep.ttl")),
-                        RDFFormat.TURTLE)));
+                        RDFFormat.TURTLE));
     }
 
     @Test
@@ -80,11 +72,10 @@ class ModelsTest {
         Model described = Models.describeResource(model, resource);
 
         // Then
-        assertThat(
-                described,
-                isIsomorphicWith(Models.parse(
+        ModelAssert.assertThat(described)
+                .isIsomorphicWith(Models.parse(
                         Objects.requireNonNull(ModelsTest.class.getResourceAsStream("describedShallow.ttl")),
-                        RDFFormat.TURTLE)));
+                        RDFFormat.TURTLE));
     }
 
     @Test
@@ -98,11 +89,10 @@ class ModelsTest {
         Model described = Models.reverseDescribeResource(model, resource);
 
         // Then
-        assertThat(
-                described,
-                isIsomorphicWith(Models.parse(
+        ModelAssert.assertThat(described)
+                .isIsomorphicWith(Models.parse(
                         Objects.requireNonNull(ModelsTest.class.getResourceAsStream("reverseDescribedDeep.ttl")),
-                        RDFFormat.TURTLE)));
+                        RDFFormat.TURTLE));
     }
 
     @Test
@@ -117,11 +107,10 @@ class ModelsTest {
         Model described = Models.reverseDescribeResource(model, resource);
 
         // Then
-        assertThat(
-                described,
-                isIsomorphicWith(Models.parse(
+        ModelAssert.assertThat(described)
+                .isIsomorphicWith(Models.parse(
                         Objects.requireNonNull(ModelsTest.class.getResourceAsStream("reverseDescribedShallow.ttl")),
-                        RDFFormat.TURTLE)));
+                        RDFFormat.TURTLE));
     }
 
     @Test
@@ -135,11 +124,10 @@ class ModelsTest {
         Model described = Models.symmetricDescribeResource(model, resource);
 
         // Then
-        assertThat(
-                described,
-                isIsomorphicWith(Models.parse(
+        ModelAssert.assertThat(described)
+                .isIsomorphicWith(Models.parse(
                         Objects.requireNonNull(ModelsTest.class.getResourceAsStream("symmetricDescribedDeep.ttl")),
-                        RDFFormat.TURTLE)));
+                        RDFFormat.TURTLE));
     }
 
     @Test
@@ -154,11 +142,10 @@ class ModelsTest {
         Model described = Models.symmetricDescribeResource(model, resource);
 
         // Then
-        assertThat(
-                described,
-                isIsomorphicWith(Models.parse(
+        ModelAssert.assertThat(described)
+                .isIsomorphicWith(Models.parse(
                         Objects.requireNonNull(ModelsTest.class.getResourceAsStream("symmetricDescribedShallow.ttl")),
-                        RDFFormat.TURTLE)));
+                        RDFFormat.TURTLE));
     }
 
     @Test
@@ -186,7 +173,7 @@ class ModelsTest {
                 iri("http://example.com/predicate"),
                 literal("object"),
                 iri("http://example.com/graph"));
-        assertThat(statement, is(expected));
+        assertThat(statement).isEqualTo(expected);
         verify(statementConsumer1).accept(any());
         verify(statementConsumer2).accept(any());
     }
@@ -213,7 +200,7 @@ class ModelsTest {
         // Then
         Statement expected = statement(
                 iri("http://example.com/subject"), iri("http://example.com/predicate"), literal("object"), null);
-        assertThat(statement, is(expected));
+        assertThat(statement).isEqualTo(expected);
         verify(statementConsumer1).accept(any());
         verify(statementConsumer2).accept(any());
     }
@@ -235,7 +222,7 @@ class ModelsTest {
                 iri("http://example.com/predicate"),
                 literal("object"),
                 iri("http://example.com/graph"));
-        assertThat(statement, is(expected));
+        assertThat(statement).isEqualTo(expected);
     }
 
     @Test
@@ -251,7 +238,7 @@ class ModelsTest {
         // Then
         Statement expected = statement(
                 iri("http://example.com/subject"), iri("http://example.com/predicate"), literal("object"), null);
-        assertThat(statement, is(expected));
+        assertThat(statement).isEqualTo(expected);
     }
 
     @Test
@@ -268,10 +255,9 @@ class ModelsTest {
                 () -> Models.createStatement(subjectValue, predicateValue, objectValue, graphValue));
 
         // Then
-        assertThat(
-                modelsException.getMessage(),
-                is("Expected subjectValue `\"subject\"` to be instance of Resource, "
-                        + "but was org.eclipse.rdf4j.model.impl.SimpleLiteral"));
+        assertThat(modelsException.getMessage())
+                .isEqualTo("Expected subjectValue `\"subject\"` to be instance of Resource, "
+                        + "but was org.eclipse.rdf4j.model.impl.SimpleLiteral");
     }
 
     @Test
@@ -288,10 +274,9 @@ class ModelsTest {
                 () -> Models.createStatement(subjectValue, predicateValue, objectValue, graphValue));
 
         // Then
-        assertThat(
-                modelsException.getMessage(),
-                is("Expected predicateValue `\"predicate\"` to be instance of IRI, "
-                        + "but was org.eclipse.rdf4j.model.impl.SimpleLiteral"));
+        assertThat(modelsException.getMessage())
+                .isEqualTo("Expected predicateValue `\"predicate\"` to be instance of IRI, "
+                        + "but was org.eclipse.rdf4j.model.impl.SimpleLiteral");
     }
 
     @Test
@@ -308,10 +293,9 @@ class ModelsTest {
                 () -> Models.createStatement(subjectValue, predicateValue, objectValue, graphValue));
 
         // Then
-        assertThat(
-                modelsException.getMessage(),
-                is("Expected graphValue `\"graph\"` to be instance of Resource, but "
-                        + "was org.eclipse.rdf4j.model.impl.SimpleLiteral"));
+        assertThat(modelsException.getMessage())
+                .isEqualTo("Expected graphValue `\"graph\"` to be instance of Resource, but "
+                        + "was org.eclipse.rdf4j.model.impl.SimpleLiteral");
     }
 
     @Test
@@ -367,7 +351,7 @@ class ModelsTest {
                 .add(iri("http://example.com/predicate2"), literal("object3"))
                 .build();
 
-        assertThat(statementStream.collect(ModelCollector.toModel()), is(expected));
+        assertThat(statementStream.collect(ModelCollector.toModel())).isEqualTo(expected);
         verify(statementConsumer1, times(24)).accept(any());
         verify(statementConsumer2, times(24)).accept(any());
     }
@@ -409,7 +393,7 @@ class ModelsTest {
                 .add(iri("http://example.com/predicate2"), literal("object3"))
                 .build();
 
-        assertThat(statementStream.collect(ModelCollector.toModel()), is(expected));
+        assertThat(statementStream.collect(ModelCollector.toModel())).isEqualTo(expected);
         verify(statementConsumer1, times(12)).accept(any());
         verify(statementConsumer2, times(12)).accept(any());
     }
@@ -460,7 +444,7 @@ class ModelsTest {
                 .add(iri("http://example.com/predicate2"), literal("object3"))
                 .build();
 
-        assertThat(statementStream.collect(ModelCollector.toModel()), is(expected));
+        assertThat(statementStream.collect(ModelCollector.toModel())).isEqualTo(expected);
     }
 
     @Test
@@ -470,6 +454,7 @@ class ModelsTest {
         Set<IRI> predicates = Set.of(iri("http://example.com/predicate1"), iri("http://example.com/predicate2"));
         Set<? extends Value> objects = Set.of(literal("object1"), literal("object2"), literal("object3"));
         Set<Resource> graphs = Set.of();
+        var valueFactory = getValueFactory();
 
         // When
         Throwable modelsException = assertThrows(
@@ -480,15 +465,14 @@ class ModelsTest {
                         objects,
                         graphs,
                         DEFAULT_GRAPH_MODIFIER,
-                        getValueFactory(),
+                        valueFactory,
                         statementConsumer1,
                         statementConsumer2));
 
         // Then
-        assertThat(
-                modelsException.getMessage(),
-                is("Could not create cartesian product statements because at least "
-                        + "one of subjects, predicates or objects was empty."));
+        assertThat(modelsException.getMessage())
+                .isEqualTo("Could not create cartesian product statements because at least "
+                        + "one of subjects, predicates or objects was empty.");
     }
 
     @Test
@@ -497,7 +481,6 @@ class ModelsTest {
         var vf = getValueFactory();
         var bnode1 = vf.createBNode("b1");
         var bnode2 = vf.createBNode("b2");
-        var pred = iri("http://example.com/pred");
         var graph = iri("http://example.com/graph1");
 
         var model = Stream.of(
@@ -519,26 +502,22 @@ class ModelsTest {
 
         // Then
         // All blank nodes should be remapped
-        assertThat(bnodeMap.size(), is(2));
-        assertThat(bnodeMap.containsKey(bnode1), is(true));
-        assertThat(bnodeMap.containsKey(bnode2), is(true));
-
-        // Remapped blank nodes should be different from originals
-        assertThat(bnodeMap.get(bnode1).equals(bnode1), is(false));
-        assertThat(bnodeMap.get(bnode2).equals(bnode2), is(false));
+        assertThat(bnodeMap)
+                .hasSize(2)
+                .containsKey(bnode1)
+                .containsKey(bnode2)
+                // Remapped blank nodes should be different from originals
+                .doesNotContainEntry(bnode1, bnode1)
+                .doesNotContainEntry(bnode2, bnode2);
 
         // All statements should be in the target graph
-        assertThat(remappedModel.size(), is(4));
-        assertThat(remappedModel.stream().allMatch(stmt -> graph.equals(stmt.getContext())), is(true));
-
-        // No original blank nodes should appear
-        assertThat(
-                remappedModel.stream()
-                        .noneMatch(stmt -> stmt.getSubject().equals(bnode1)
-                                || stmt.getSubject().equals(bnode2)
-                                || stmt.getObject().equals(bnode1)
-                                || stmt.getObject().equals(bnode2)),
-                is(true));
+        assertThat(remappedModel)
+                .hasSize(4)
+                .allMatch(stmt -> graph.equals(stmt.getContext()))
+                .noneMatch(stmt -> stmt.getSubject().equals(bnode1)
+                        || stmt.getSubject().equals(bnode2)
+                        || stmt.getObject().equals(bnode1)
+                        || stmt.getObject().equals(bnode2));
     }
 
     @Test
@@ -560,47 +539,10 @@ class ModelsTest {
 
         // Then
         // IRI subject should be preserved
-        assertThat(remappedModel.stream().anyMatch(stmt -> stmt.getSubject().equals(subject)), is(true));
+        assertThat(remappedModel.stream().anyMatch(stmt -> stmt.getSubject().equals(subject)))
+                .isTrue();
         // Literal object should be preserved
-        assertThat(remappedModel.stream().anyMatch(stmt -> stmt.getObject().equals(literal("v"))), is(true));
-    }
-
-    static Matcher<Model> isIsomorphicWith(final Model expected) {
-        return new TypeSafeMatcher<>() {
-
-            @Override
-            protected boolean matchesSafely(Model actual) {
-                return org.eclipse.rdf4j.model.util.Models.isomorphic(actual, expected);
-            }
-
-            @Override
-            public void describeTo(Description description) {
-                description.appendText(String.format("Model with %s statements.", expected.size()));
-            }
-
-            @Override
-            protected void describeMismatchSafely(final Model item, final Description mismatchDescription) {
-                mismatchDescription.appendText(String.format("Model with %s statements.%n%n", item.size()));
-
-                Sets.SetView<Statement> statementsMissing = Sets.difference(expected, item);
-                mismatchDescription.appendText(String.format("Statements expected but missing:%n%n"));
-                mismatchDescription.appendText(modelToString(new LinkedHashModel(statementsMissing)));
-
-                Sets.SetView<Statement> surplusStatements = Sets.difference(item, expected);
-                mismatchDescription.appendText(String.format("Statements that were not expected:%n%n"));
-                mismatchDescription.appendText(modelToString(new LinkedHashModel(surplusStatements)));
-            }
-
-            private String modelToString(final Model model) {
-                model.setNamespace("ex", "http://example.org/");
-
-                StringWriter stringWriter = new StringWriter();
-                Rio.write(model, stringWriter, RDFFormat.TURTLE);
-                return stringWriter
-                        .toString()
-                        .replace("\r\n", System.lineSeparator())
-                        .replace("\r", System.lineSeparator());
-            }
-        };
+        assertThat(remappedModel.stream().anyMatch(stmt -> stmt.getObject().equals(literal("v"))))
+                .isTrue();
     }
 }

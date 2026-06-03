@@ -1,12 +1,7 @@
 package io.carml.rdfmapper.util;
 
 import static java.util.stream.Collectors.toSet;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.collection.IsCollectionWithSize.hasSize;
-import static org.hamcrest.collection.IsEmptyCollection.empty;
-import static org.hamcrest.core.Is.is;
-import static org.hamcrest.core.IsNot.not;
-import static org.hamcrest.core.IsNull.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.collect.Iterables;
 import java.io.IOException;
@@ -51,17 +46,18 @@ class RdfObjectLoaderTest {
 
     private Model model;
 
-    private static final Function<Model, Set<Resource>> SELECT_ALL_RESOURCES = model -> Set.copyOf(model.subjects());
+    private static final Function<Model, Set<Resource>> SELECT_ALL_RESOURCES =
+            statements -> Set.copyOf(statements.subjects());
 
-    private static final Function<Model, Set<Resource>> SELECT_PERSONS =
-            model -> Set.copyOf(model.filter(null, RDF.TYPE, VF.createIRI(Person.SCHEMAORG + "Person"))
-                    .subjects());
+    private static final Function<Model, Set<Resource>> SELECT_PERSONS = statements -> Set.copyOf(statements
+            .filter(null, RDF.TYPE, VF.createIRI(Person.SCHEMAORG + "Person"))
+            .subjects());
 
-    private static final Function<Model, Set<Resource>> SELECT_ADDRESSES =
-            model -> Set.copyOf(model.filter(null, VF.createIRI(PostalAddress.SCHEMAORG_POSTALCODE), null)
-                    .subjects());
+    private static final Function<Model, Set<Resource>> SELECT_ADDRESSES = statements -> Set.copyOf(statements
+            .filter(null, VF.createIRI(PostalAddress.SCHEMAORG_POSTALCODE), null)
+            .subjects());
 
-    private static final UnaryOperator<Model> UPPERCASER = model -> model.stream()
+    private static final UnaryOperator<Model> UPPERCASER = statements -> statements.stream()
             .map(statement -> {
                 if (statement.getObject() instanceof Literal) {
                     return upperCaseStatementLiteral(statement);
@@ -78,7 +74,7 @@ class RdfObjectLoaderTest {
     }
 
     @BeforeEach
-    public void loadData() {
+    void loadData() {
 
         try (InputStream input = RdfObjectLoaderTest.class.getResourceAsStream("Person-and-Event.jsonld")) {
 
@@ -100,8 +96,9 @@ class RdfObjectLoaderTest {
             }
 
             try (RepositoryResult<Statement> result = conn.getStatements(null, null, null)) {
-                assertThat(
-                        "The in-memory store may not be empty", result.stream().collect(toSet()), is(not(empty())));
+                assertThat(result.stream().collect(toSet()))
+                        .as("The in-memory store may not be empty")
+                        .isNotEmpty();
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -109,85 +106,93 @@ class RdfObjectLoaderTest {
     }
 
     @AfterEach
-    public void shutdownRepo() {
+    void shutdownRepo() {
         repo.shutDown();
     }
 
     @Test
     void personLoader_givenPersonSelector_shouldLoadFourPeople()
-            throws RDFParseException, UnsupportedRDFormatException, IOException {
+            throws RDFParseException, UnsupportedRDFormatException {
 
         Set<Person> people = RdfObjectLoader.load(SELECT_PERSONS, Person.class, model);
-        assertThat("4 people should be loaded", people, hasSize(4));
+        assertThat(people).as("4 people should be loaded").hasSize(4);
     }
 
     @Test
     void personLoader_givenPersonSelector_shouldLoadFourPeopleOneWithAddress()
-            throws RDFParseException, UnsupportedRDFormatException, IOException {
+            throws RDFParseException, UnsupportedRDFormatException {
 
         Set<Person> people = RdfObjectLoader.load(SELECT_PERSONS, Person.class, model);
         int peopleWithAddr =
                 (int) people.stream().filter(p -> p.getAddress() != null).count();
 
-        assertThat("1 person with address should be loaded", peopleWithAddr, is(1));
+        assertThat(peopleWithAddr).as("1 person with address should be loaded").isEqualTo(1);
     }
 
     @Test
     void addressLoader_givenAddressSelector_shouldLoadOneAddress()
-            throws RDFParseException, UnsupportedRDFormatException, IOException {
+            throws RDFParseException, UnsupportedRDFormatException {
 
         Set<PostalAddress> addresses = RdfObjectLoader.load(SELECT_ADDRESSES, PostalAddress.class, model);
-        assertThat("1 address should be loaded", addresses.size(), is(1));
+        assertThat(addresses).as("1 address should be loaded").hasSize(1);
     }
 
     @Test
     void personLoader_givenAllResourcesSelector_shouldLoadEightPeople()
-            throws RDFParseException, UnsupportedRDFormatException, IOException {
+            throws RDFParseException, UnsupportedRDFormatException {
 
         Set<Person> people = RdfObjectLoader.load(SELECT_ALL_RESOURCES, Person.class, model);
-        assertThat("", people, hasSize(8));
+        assertThat(people).as("").hasSize(8);
     }
 
     @Test
     void repoLoader_givenContextAndPersonFilter_shouldNotLoadPersonStamentsInOtherContexts() {
         Set<Person> people = RdfObjectLoader.load(SELECT_PERSONS, Person.class, repo, VF.createIRI(CONTEXT_C));
 
-        assertThat("3 person resources should be created", people, hasSize(3));
+        assertThat(people).as("3 person resources should be created").hasSize(3);
     }
 
     @Test
     void repoLoader_givenQuery_shouldLoadStamentsCorrespondingToQuery() {
-        String sparqlQuery = "" + "CONSTRUCT {" + "  ?s <http://schema.org/name> ?name . "
-                + "  ?s <http://schema.org/gender> ?gender "
-                + "} " + "FROM NAMED <http://example.org/A>" + "WHERE { " + "  GRAPH ?g { "
-                + "    ?s <http://schema.org/name> ?name . " + "    ?s <http://schema.org/gender> ?gender " + "  } "
-                + "}";
+        String sparqlQuery = """
+                CONSTRUCT {
+                  ?s <http://schema.org/name> ?name .
+                  ?s <http://schema.org/gender> ?gender
+                }
+                FROM NAMED <http://example.org/A>
+                WHERE {
+                  GRAPH ?g {
+                    ?s <http://schema.org/name> ?name .
+                    ?s <http://schema.org/gender> ?gender
+                  }
+                }
+                """;
 
         Set<Person> people = RdfObjectLoader.load(SELECT_ALL_RESOURCES, Person.class, repo, sparqlQuery);
 
-        assertThat("1 person resource should be created", people, hasSize(1));
+        assertThat(people).as("1 person resource should be created").hasSize(1);
 
         Person person = Iterables.getOnlyElement(people);
 
-        assertThat("", person.getName(), is("Manu Sporny"));
-        assertThat("", person.getGender(), is("male"));
-        assertThat("", person.getJobTitle(), nullValue());
-        assertThat("", person.getTelephone(), nullValue());
-        assertThat("", person.getEmail(), nullValue());
-        assertThat("", person.getColleagues(), empty());
+        assertThat(person.getName()).as("").isEqualTo("Manu Sporny");
+        assertThat(person.getGender()).as("").isEqualTo("male");
+        assertThat(person.getJobTitle()).as("").isNull();
+        assertThat(person.getTelephone()).as("").isNull();
+        assertThat(person.getEmail()).as("").isNull();
+        assertThat(person.getColleagues()).as("").isEmpty();
     }
 
     @Test
     void addressLoader_givenAddressSelectorAndUpperCaseAdapter_shouldLoadAddressWithUppercaseLiterals()
-            throws RDFParseException, UnsupportedRDFormatException, IOException {
+            throws RDFParseException, UnsupportedRDFormatException {
 
         Set<PostalAddress> addresses = RdfObjectLoader.load(SELECT_ADDRESSES, PostalAddress.class, model, UPPERCASER);
         PostalAddress address = Iterables.getOnlyElement(addresses);
 
-        assertThat("", address.getStreetAddress(), is("1700 KRAFT DRIVE, SUITE 2408"));
-        assertThat("", address.getAddressLocality(), is("BLACKSBURG"));
-        assertThat("", address.getAddressRegion(), is("VA"));
-        assertThat("", address.getPostalCode(), is("24060"));
+        assertThat(address.getStreetAddress()).as("").isEqualTo("1700 KRAFT DRIVE, SUITE 2408");
+        assertThat(address.getAddressLocality()).as("").isEqualTo("BLACKSBURG");
+        assertThat(address.getAddressRegion()).as("").isEqualTo("VA");
+        assertThat(address.getPostalCode()).as("").isEqualTo("24060");
     }
 
     // TODO: PM: add test for populateCache

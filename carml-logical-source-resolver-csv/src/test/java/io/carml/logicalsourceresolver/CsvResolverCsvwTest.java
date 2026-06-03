@@ -1,7 +1,6 @@
 package io.carml.logicalsourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import de.siegmar.fastcsv.reader.NamedCsvRecord;
 import io.carml.logicalsourceresolver.LogicalSourceResolver.LogicalSourceResolverFactory;
@@ -51,18 +50,16 @@ class CsvResolverCsvwTest {
         var recordFlux = csvResolver
                 .getLogicalSourceRecords(Set.of(logicalSource))
                 .apply(ResolvedSource.of(toInputStream.apply(csv), new TypeRef<>() {}));
-        var record = recordFlux.blockFirst().getSourceRecord();
-        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(record);
+        var sourceRecord = recordFlux.blockFirst().getSourceRecord();
+        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(sourceRecord);
 
         // When
         var nameResult = evaluation.apply("name");
         var ageResult = evaluation.apply("age");
 
         // Then
-        assertThat(nameResult.isPresent(), is(true));
-        assertThat(nameResult.get(), is("Alice"));
-        assertThat(ageResult.isPresent(), is(true));
-        assertThat(ageResult.get(), is("30"));
+        assertThat(nameResult).isPresent().contains("Alice");
+        assertThat(ageResult).contains("30");
     }
 
     @Test
@@ -80,15 +77,14 @@ class CsvResolverCsvwTest {
         var recordFlux = csvResolver
                 .getLogicalSourceRecords(Set.of(logicalSource))
                 .apply(ResolvedSource.of(toInputStream.apply(csv), new TypeRef<>() {}));
-        var record = recordFlux.blockFirst().getSourceRecord();
-        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(record);
+        var sourceRecord = recordFlux.blockFirst().getSourceRecord();
+        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(sourceRecord);
 
         // When
         var nameResult = evaluation.apply("name");
 
         // Then
-        assertThat(nameResult.isPresent(), is(true));
-        assertThat(nameResult.get(), is("  Alice  "));
+        assertThat(nameResult).isPresent().contains("  Alice  ");
     }
 
     @Test
@@ -105,17 +101,16 @@ class CsvResolverCsvwTest {
         var recordFlux = csvResolver
                 .getLogicalSourceRecords(Set.of(logicalSource))
                 .apply(ResolvedSource.of(toInputStream.apply(csv), new TypeRef<>() {}));
-        var record = recordFlux.blockFirst().getSourceRecord();
-        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(record);
+        var sourceRecord = recordFlux.blockFirst().getSourceRecord();
+        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(sourceRecord);
 
         // When
         var nameResult = evaluation.apply("name");
         var ageResult = evaluation.apply("age");
 
         // Then
-        assertThat(nameResult.isPresent(), is(false));
-        assertThat(ageResult.isPresent(), is(true));
-        assertThat(ageResult.get(), is("30"));
+        assertThat(nameResult).isNotPresent();
+        assertThat(ageResult).isPresent().contains("30");
     }
 
     @Test
@@ -133,8 +128,8 @@ class CsvResolverCsvwTest {
         var recordFlux = csvResolver
                 .getLogicalSourceRecords(Set.of(logicalSource))
                 .apply(ResolvedSource.of(toInputStream.apply(csv), new TypeRef<>() {}));
-        var record = recordFlux.blockFirst().getSourceRecord();
-        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(record);
+        var sourceRecord = recordFlux.blockFirst().getSourceRecord();
+        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(sourceRecord);
 
         // When
         var nameResult = evaluation.apply("name");
@@ -142,10 +137,9 @@ class CsvResolverCsvwTest {
         var cityResult = evaluation.apply("city");
 
         // Then
-        assertThat(nameResult.isPresent(), is(false));
-        assertThat(ageResult.isPresent(), is(false));
-        assertThat(cityResult.isPresent(), is(true));
-        assertThat(cityResult.get(), is("Berlin"));
+        assertThat(nameResult).isNotPresent();
+        assertThat(ageResult).isNotPresent();
+        assertThat(cityResult).isPresent().contains("Berlin");
     }
 
     @Test
@@ -185,15 +179,14 @@ class CsvResolverCsvwTest {
         var recordFlux = csvResolver
                 .getLogicalSourceRecords(Set.of(logicalSource))
                 .apply(ResolvedSource.of(inputStream, new TypeRef<>() {}));
-        var record = recordFlux.blockFirst().getSourceRecord();
-        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(record);
+        var sourceRecord = recordFlux.blockFirst().getSourceRecord();
+        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(sourceRecord);
 
         // When - "name" header should be accessible without BOM prefix
         var nameResult = evaluation.apply("name");
 
         // Then
-        assertThat(nameResult.isPresent(), is(true));
-        assertThat(nameResult.get(), is("Alice"));
+        assertThat(nameResult).isPresent().contains("Alice");
     }
 
     @Test
@@ -212,14 +205,14 @@ class CsvResolverCsvwTest {
         var recordFlux = csvResolver
                 .getLogicalSourceRecords(Set.of(logicalSource))
                 .apply(ResolvedSource.of(toInputStream.apply(csv), new TypeRef<>() {}));
-        var record = recordFlux.blockFirst().getSourceRecord();
-        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(record);
+        var sourceRecord = recordFlux.blockFirst().getSourceRecord();
+        var evaluation = csvResolver.getExpressionEvaluationFactory().apply(sourceRecord);
 
         // When
         var nameResult = evaluation.apply("name");
 
         // Then
-        assertThat(nameResult.isPresent(), is(false));
+        assertThat(nameResult).isNotPresent();
     }
 
     @Test

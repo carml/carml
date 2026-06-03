@@ -1,7 +1,6 @@
 package io.carml.logicalsourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -17,7 +16,7 @@ class ExpressionEvaluationTest {
         List<String> extractedValues = ExpressionEvaluation.extractStringValues(evaluationResult);
 
         // Then
-        assertThat(extractedValues, is(List.of("1", "2", "3")));
+        assertThat(extractedValues).isEqualTo(List.of("1", "2", "3"));
     }
 
     @Test
@@ -29,7 +28,7 @@ class ExpressionEvaluationTest {
         List<String> extractedValues = ExpressionEvaluation.extractStringValues(evaluationResult);
 
         // Then
-        assertThat(extractedValues, is(List.of()));
+        assertThat(extractedValues).isEqualTo(List.of());
     }
 
     @Test
@@ -41,6 +40,6 @@ class ExpressionEvaluationTest {
         List<String> extractedValues = ExpressionEvaluation.extractStringValues(evaluationResult);
 
         // Then
-        assertThat(extractedValues, is(List.of("true")));
+        assertThat(extractedValues).isEqualTo(List.of("true"));
     }
 }

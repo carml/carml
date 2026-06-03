@@ -1,9 +1,6 @@
 package io.carml.output.jena;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.output.FastSerializerProvider;
@@ -51,44 +48,44 @@ class JenaSerializerProviderTest {
     @ParameterizedTest(name = "supports({0}, {1}) = true")
     @MethodSource("supportedCombinations")
     void supports_supportedCombinations_returnsTrue(String format, SerializerMode mode) {
-        assertThat(provider.supports(format, mode), is(true));
+        assertThat(provider.supports(format, mode)).isTrue();
     }
 
     @ParameterizedTest(name = "supports({0}, BYTE_LEVEL) = false")
     @ValueSource(strings = {"nt", "nq", "ttl", "trig", "rdf", "rdfxml", "jsonld", "n3", "trix", "rj"})
     void supports_byteLevelMode_returnsFalse(String format) {
-        assertThat(provider.supports(format, SerializerMode.BYTE_LEVEL), is(false));
+        assertThat(provider.supports(format, SerializerMode.BYTE_LEVEL)).isFalse();
     }
 
     @ParameterizedTest(name = "supports({0}, STREAMING) = false (pretty-only format)")
     @ValueSource(strings = {"rdf", "rdfxml", "jsonld", "n3", "rj"})
     void supports_prettyOnlyFormat_returnsFalseForStreaming(String format) {
-        assertThat(provider.supports(format, SerializerMode.STREAMING), is(false));
+        assertThat(provider.supports(format, SerializerMode.STREAMING)).isFalse();
     }
 
     @ParameterizedTest(name = "supports({0}, PRETTY) = true (pretty-only format)")
     @ValueSource(strings = {"rdf", "rdfxml", "jsonld", "n3", "rj"})
     void supports_prettyOnlyFormat_returnsTrueForPretty(String format) {
-        assertThat(provider.supports(format, SerializerMode.PRETTY), is(true));
+        assertThat(provider.supports(format, SerializerMode.PRETTY)).isTrue();
     }
 
     @Test
     void supports_unknownFormat_returnsFalse() {
-        assertThat(provider.supports("bogus", SerializerMode.STREAMING), is(false));
-        assertThat(provider.supports("bogus", SerializerMode.PRETTY), is(false));
+        assertThat(provider.supports("bogus", SerializerMode.STREAMING)).isFalse();
+        assertThat(provider.supports("bogus", SerializerMode.PRETTY)).isFalse();
     }
 
     @Test
     void supports_nullFormatOrMode_returnsFalse() {
-        assertThat(provider.supports(null, SerializerMode.STREAMING), is(false));
-        assertThat(provider.supports("ttl", null), is(false));
+        assertThat(provider.supports(null, SerializerMode.STREAMING)).isFalse();
+        assertThat(provider.supports("ttl", null)).isFalse();
     }
 
     // ---- priority() ----
 
     @Test
     void priority_returns50() {
-        assertThat(provider.priority(), is(50));
+        assertThat(provider.priority()).isEqualTo(50);
     }
 
     // ---- createSerializer() ----
@@ -109,7 +106,7 @@ class JenaSerializerProviderTest {
     @MethodSource("streamingFormats")
     void createSerializer_streamingModes_returnsStreamingSerializer(String format) {
         try (var serializer = provider.createSerializer(format, SerializerMode.STREAMING)) {
-            assertThat(serializer, is(instanceOf(JenaStreamingSerializer.class)));
+            assertThat(serializer).isInstanceOf(JenaStreamingSerializer.class);
         }
     }
 
@@ -134,7 +131,7 @@ class JenaSerializerProviderTest {
     @MethodSource("allFormats")
     void createSerializer_prettyModes_returnsModelSerializer(String format) {
         try (var serializer = provider.createSerializer(format, SerializerMode.PRETTY)) {
-            assertThat(serializer, is(instanceOf(JenaModelSerializer.class)));
+            assertThat(serializer).isInstanceOf(JenaModelSerializer.class);
         }
     }
 
@@ -143,7 +140,7 @@ class JenaSerializerProviderTest {
     void createSerializer_byteLevelMode_throwsIllegalArgumentException() {
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> provider.createSerializer("nt", SerializerMode.BYTE_LEVEL));
-        assertThat(thrown.getMessage(), is("Unsupported format/mode combination: nt/BYTE_LEVEL"));
+        assertThat(thrown.getMessage()).isEqualTo("Unsupported format/mode combination: nt/BYTE_LEVEL");
     }
 
     @Test
@@ -151,7 +148,7 @@ class JenaSerializerProviderTest {
     void createSerializer_unknownFormat_throwsIllegalArgumentException() {
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> provider.createSerializer("bogus", SerializerMode.STREAMING));
-        assertThat(thrown.getMessage(), is("Unsupported format/mode combination: bogus/STREAMING"));
+        assertThat(thrown.getMessage()).isEqualTo("Unsupported format/mode combination: bogus/STREAMING");
     }
 
     // ---- ServiceLoader discovery ----
@@ -163,7 +160,7 @@ class JenaSerializerProviderTest {
                 .filter(JenaSerializerProvider.class::isInstance)
                 .toList();
 
-        assertThat(providers.size(), is(1));
+        assertThat(providers).hasSize(1);
     }
 
     @Test
@@ -172,9 +169,12 @@ class JenaSerializerProviderTest {
                 .map(ServiceLoader.Provider::get)
                 .toList();
 
-        assertThat(providers.stream().anyMatch(JenaSerializerProvider.class::isInstance), is(true));
-        assertThat(providers.stream().anyMatch(FastSerializerProvider.class::isInstance), is(true));
-        assertThat(providers.stream().anyMatch(RioSerializerProvider.class::isInstance), is(true));
+        assertThat(providers.stream().anyMatch(JenaSerializerProvider.class::isInstance))
+                .isTrue();
+        assertThat(providers.stream().anyMatch(FastSerializerProvider.class::isInstance))
+                .isTrue();
+        assertThat(providers.stream().anyMatch(RioSerializerProvider.class::isInstance))
+                .isTrue();
     }
 
     // ---- Rio fallback for formats Jena does not support ----
@@ -191,8 +191,8 @@ class JenaSerializerProviderTest {
     @ParameterizedTest(name = "Jena provider declines {0} in PRETTY mode (Rio fallback path)")
     @MethodSource("jenaUnsupportedAliases")
     void supports_jenaUnsupportedAlias_returnsFalse(String format) {
-        assertThat(provider.supports(format, SerializerMode.PRETTY), is(false));
-        assertThat(provider.supports(format, SerializerMode.STREAMING), is(false));
+        assertThat(provider.supports(format, SerializerMode.PRETTY)).isFalse();
+        assertThat(provider.supports(format, SerializerMode.STREAMING)).isFalse();
     }
 
     @ParameterizedTest(name = "combined factory produces Rio serializer for Jena-unsupported alias {0}")
@@ -203,9 +203,9 @@ class JenaSerializerProviderTest {
 
         var selected = factory.selectProvider(format, SerializerMode.PRETTY);
 
-        assertThat(selected, is(instanceOf(RioSerializerProvider.class)));
+        assertThat(selected).isInstanceOf(RioSerializerProvider.class);
         try (var serializer = factory.createSerializer(format, SerializerMode.PRETTY)) {
-            assertThat(serializer, is(notNullValue()));
+            assertThat(serializer).isNotNull();
         }
     }
 }

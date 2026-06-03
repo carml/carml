@@ -1,8 +1,6 @@
 package io.carml.engine;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -39,7 +37,7 @@ class DecompositionAwareObserverTest {
 
         var result = DecompositionAwareObserver.wrap(delegate, List.of(mapping));
 
-        assertThat(result, is(sameInstance(delegate)));
+        assertThat(result).isSameAs(delegate);
     }
 
     @Test
@@ -75,11 +73,11 @@ class DecompositionAwareObserverTest {
         verify(delegate).onMappingComplete(any(), resultCaptor.capture());
 
         var aggregated = resultCaptor.getValue();
-        assertThat(aggregated.statementsGenerated(), is(30L));
-        assertThat(aggregated.iterationsProcessed(), is(13L));
-        assertThat(aggregated.iterationsDeduplicated(), is(3L));
-        assertThat(aggregated.errorsEncountered(), is(1L));
-        assertThat(aggregated.duration(), is(Duration.ofMillis(200)));
+        assertThat(aggregated.statementsGenerated()).isEqualTo(30L);
+        assertThat(aggregated.iterationsProcessed()).isEqualTo(13L);
+        assertThat(aggregated.iterationsDeduplicated()).isEqualTo(3L);
+        assertThat(aggregated.errorsEncountered()).isEqualTo(1L);
+        assertThat(aggregated.duration()).isEqualTo(Duration.ofMillis(200));
     }
 
     @Test
@@ -113,8 +111,8 @@ class DecompositionAwareObserverTest {
         var durationCaptor = ArgumentCaptor.forClass(Duration.class);
         verify(delegate).onViewEvaluationComplete(any(), countCaptor.capture(), durationCaptor.capture());
 
-        assertThat(countCaptor.getValue(), is(300L));
-        assertThat(durationCaptor.getValue(), is(Duration.ofMillis(80)));
+        assertThat(countCaptor.getValue()).isEqualTo(300L);
+        assertThat(durationCaptor.getValue()).isEqualTo(Duration.ofMillis(80));
     }
 
     @Test

@@ -1,8 +1,6 @@
 package io.carml.logicalview.sql.mysql;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -15,13 +13,8 @@ class MySqlSchemaTest {
     class Empty {
 
         @Test
-        void empty_returnsSingleton() {
-            assertThat(MySqlSchema.empty(), is(sameInstance(MySqlSchema.empty())));
-        }
-
-        @Test
         void empty_isBooleanColumn_returnsFalse() {
-            assertThat(MySqlSchema.empty().isBooleanColumn("active"), is(false));
+            assertThat(MySqlSchema.empty().isBooleanColumn("active")).isFalse();
         }
     }
 
@@ -30,25 +23,25 @@ class MySqlSchemaTest {
 
         @Test
         void null_returnsEmptySingleton() {
-            assertThat(MySqlSchema.ofBooleanColumns(null), is(sameInstance(MySqlSchema.empty())));
+            assertThat(MySqlSchema.ofBooleanColumns(null)).isSameAs(MySqlSchema.empty());
         }
 
         @Test
         void emptySet_returnsEmptySingleton() {
-            assertThat(MySqlSchema.ofBooleanColumns(Set.of()), is(sameInstance(MySqlSchema.empty())));
+            assertThat(MySqlSchema.ofBooleanColumns(Set.of())).isSameAs(MySqlSchema.empty());
         }
 
         @Test
         void setWithSingleColumn_lookupExactCase_returnsTrue() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("active"));
-            assertThat(schema.isBooleanColumn("active"), is(true));
+            assertThat(schema.isBooleanColumn("active")).isTrue();
         }
 
         @Test
         void setWithOnlyNullElements_returnsEmptySingleton() {
             var src = new HashSet<String>();
             src.add(null);
-            assertThat(MySqlSchema.ofBooleanColumns(src), is(sameInstance(MySqlSchema.empty())));
+            assertThat(MySqlSchema.ofBooleanColumns(src)).isSameAs(MySqlSchema.empty());
         }
 
         @Test
@@ -57,7 +50,7 @@ class MySqlSchemaTest {
             src.add("active");
             src.add(null);
             var schema = MySqlSchema.ofBooleanColumns(src);
-            assertThat(schema.isBooleanColumn("active"), is(true));
+            assertThat(schema.isBooleanColumn("active")).isTrue();
         }
     }
 
@@ -67,33 +60,33 @@ class MySqlSchemaTest {
         @Test
         void unknownColumn_returnsFalse() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("active"));
-            assertThat(schema.isBooleanColumn("missing"), is(false));
+            assertThat(schema.isBooleanColumn("missing")).isFalse();
         }
 
         @Test
         void nullColumn_returnsFalse() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("active"));
-            assertThat(schema.isBooleanColumn(null), is(false));
+            assertThat(schema.isBooleanColumn(null)).isFalse();
         }
 
         @Test
         void storedLowerLookupUpper_returnsTrue() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("active"));
-            assertThat(schema.isBooleanColumn("Active"), is(true));
-            assertThat(schema.isBooleanColumn("ACTIVE"), is(true));
+            assertThat(schema.isBooleanColumn("Active")).isTrue();
+            assertThat(schema.isBooleanColumn("ACTIVE")).isTrue();
         }
 
         @Test
         void storedUpperLookupLower_returnsTrue() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("IsActive"));
-            assertThat(schema.isBooleanColumn("isactive"), is(true));
-            assertThat(schema.isBooleanColumn("ISACTIVE"), is(true));
+            assertThat(schema.isBooleanColumn("isactive")).isTrue();
+            assertThat(schema.isBooleanColumn("ISACTIVE")).isTrue();
         }
 
         @Test
         void storedMixedLookupMixed_returnsTrue() {
             var schema = MySqlSchema.ofBooleanColumns(Set.of("Is_Active"));
-            assertThat(schema.isBooleanColumn("iS_aCtIvE"), is(true));
+            assertThat(schema.isBooleanColumn("iS_aCtIvE")).isTrue();
         }
     }
 }

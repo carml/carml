@@ -1,10 +1,6 @@
 package io.carml.logicalsourceresolver.sourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.endsWith;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -46,7 +42,7 @@ class SourcePathResolverTest {
         void absolutePath_returnsAsIs(@TempDir Path tempDir) {
             var source = CarmlFilePath.builder().path(tempDir.toString()).build();
 
-            assertThat(SourcePathResolver.resolveAnchored(source, null), is(tempDir.toString()));
+            assertThat(SourcePathResolver.resolveAnchored(source, null)).isEqualTo(tempDir.toString());
         }
 
         @Test
@@ -59,7 +55,7 @@ class SourcePathResolverTest {
             var resolved =
                     SourcePathResolver.resolveAnchored(source, Mapping.builder().build());
 
-            assertThat(resolved, endsWith("src/test/resources/emptyBaseInput.csv"));
+            assertThat(resolved).endsWith("src/test/resources/emptyBaseInput.csv");
         }
 
         @Test
@@ -74,7 +70,7 @@ class SourcePathResolverTest {
 
             var resolved = SourcePathResolver.resolveAnchored(source, mapping);
 
-            assertThat(resolved, is(tempDir.resolve("data.csv").toString()));
+            assertThat(resolved).isEqualTo(tempDir.resolve("data.csv").toString());
         }
 
         @Test
@@ -83,7 +79,7 @@ class SourcePathResolverTest {
 
             var resolved = SourcePathResolver.resolveAnchored(source, null);
 
-            assertThat(resolved, is("data.csv"));
+            assertThat(resolved).isEqualTo("data.csv");
         }
 
         @Test
@@ -96,7 +92,7 @@ class SourcePathResolverTest {
 
             var resolved = SourcePathResolver.resolveAnchored(source, null);
 
-            assertThat(resolved, is("data.csv"));
+            assertThat(resolved).isEqualTo("data.csv");
         }
 
         @Test
@@ -128,7 +124,7 @@ class SourcePathResolverTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class, () -> SourcePathResolver.resolveAnchored(source, null));
-            assertThat(exception.getMessage(), startsWith("Unsupported source type"));
+            assertThat(exception.getMessage()).startsWith("Unsupported source type");
         }
 
         @Test
@@ -140,7 +136,7 @@ class SourcePathResolverTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class, () -> SourcePathResolver.resolveAnchored(source, null));
-            assertThat(exception.getMessage(), startsWith("Unsupported source type"));
+            assertThat(exception.getMessage()).startsWith("Unsupported source type");
         }
     }
 
@@ -157,7 +153,7 @@ class SourcePathResolverTest {
                     .mappingFilePath(tempDir.resolve("mapping.ttl"))
                     .build();
 
-            assertThat(SourcePathResolver.resolveAnchoredPath(source, mapping), is(tempDir.resolve("data.csv")));
+            assertThat(SourcePathResolver.resolveAnchoredPath(source, mapping)).isEqualTo(tempDir.resolve("data.csv"));
         }
 
         @Test
@@ -166,7 +162,7 @@ class SourcePathResolverTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class, () -> SourcePathResolver.resolveAnchoredPath(source, null));
-            assertThat(exception.getMessage(), startsWith("Unsupported source type"));
+            assertThat(exception.getMessage()).startsWith("Unsupported source type");
         }
     }
 
@@ -183,7 +179,7 @@ class SourcePathResolverTest {
 
             var exception = assertThrows(
                     SourceResolverException.class, () -> SourcePathResolver.resolveMappingDirectory(source, mapping));
-            assertThat(exception.getMessage(), startsWith("No mapping file paths provided for source"));
+            assertThat(exception.getMessage()).startsWith("No mapping file paths provided for source");
         }
 
         @Test
@@ -199,9 +195,8 @@ class SourcePathResolverTest {
 
             var exception = assertThrows(
                     SourceResolverException.class, () -> SourcePathResolver.resolveMappingDirectory(source, mapping));
-            assertThat(
-                    exception.getMessage(),
-                    startsWith("Multiple mapping directories found, where only one was expected, for source"));
+            assertThat(exception.getMessage())
+                    .startsWith("Multiple mapping directories found, where only one was expected, for source");
         }
 
         @Test
@@ -217,7 +212,7 @@ class SourcePathResolverTest {
 
             var resolved = SourcePathResolver.resolveMappingDirectory(source, mapping);
 
-            assertThat(resolved, is(Path.of("/")));
+            assertThat(resolved).isEqualTo(Path.of("/"));
         }
 
         @Test
@@ -231,7 +226,7 @@ class SourcePathResolverTest {
 
             var resolved = SourcePathResolver.resolveMappingDirectory(source, mapping);
 
-            assertThat(resolved, is(tempDir));
+            assertThat(resolved).isEqualTo(tempDir);
         }
 
         @Test
@@ -240,13 +235,13 @@ class SourcePathResolverTest {
 
             var exception = assertThrows(
                     SourceResolverException.class, () -> SourcePathResolver.resolveMappingDirectory(source, null));
-            assertThat(exception.getMessage(), containsString("No mapping file paths"));
+            assertThat(exception.getMessage()).contains("No mapping file paths");
         }
     }
 
     @Nested
     class WarnDeduplication {
-        // The dedup behaviour is verified through the static WARNED_ABSOLUTE_WITH_ROOT set rather
+        // The dedup behavior is verified through the static WARNED_ABSOLUTE_WITH_ROOT set rather
         // than by capturing log output. slf4j-simple binds System.err at static-init time, so
         // mid-test System.setErr(...) does not actually intercept the WARN line — checking the
         // post-call state of the dedup set is both stable and direct.
@@ -261,7 +256,7 @@ class SourcePathResolverTest {
             SourcePathResolver.resolveAnchored(source, null);
             SourcePathResolver.resolveAnchored(source, null);
 
-            assertThat(warnedSet().size(), is(1));
+            assertThat(warnedSet()).hasSize(1);
         }
 
         @Test
@@ -270,7 +265,7 @@ class SourcePathResolverTest {
 
             SourcePathResolver.resolveAnchored(source, null);
 
-            assertThat(warnedSet().size(), is(0));
+            assertThat(warnedSet()).isEmpty();
         }
 
         @Test
@@ -285,7 +280,7 @@ class SourcePathResolverTest {
             SourcePathResolver.resolveAnchored(firstBnode, null); // same instance — dedups
             SourcePathResolver.resolveAnchored(secondBnode, null); // different instance — new entry
 
-            assertThat(warnedSet().size(), is(2));
+            assertThat(warnedSet()).hasSize(2);
         }
 
         private FilePath mockBlankNodeFilePath(Path tempDir) {
@@ -319,8 +314,8 @@ class SourcePathResolverTest {
 
             var resolved = SourcePathResolver.resolveAnchoredPath(source, mapping);
 
-            assertThat(Files.exists(resolved), is(true));
-            assertThat(Files.readString(resolved, StandardCharsets.UTF_8), startsWith("id,name"));
+            assertThat(Files.exists(resolved)).isTrue();
+            assertThat(Files.readString(resolved, StandardCharsets.UTF_8)).startsWith("id,name");
         }
     }
 }

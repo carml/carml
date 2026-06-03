@@ -1,9 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -38,10 +35,10 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, hasSize(1));
+        assertThat(dependencies).hasSize(1);
         var dep = dependencies.iterator().next();
-        assertThat(dep.determinant(), is(Set.of("id")));
-        assertThat(dep.dependent(), is(Set.of("name", "age")));
+        assertThat(dep.determinant()).isEqualTo(Set.of("id"));
+        assertThat(dep.dependent()).isEqualTo(Set.of("name", "age"));
     }
 
     @Test
@@ -60,10 +57,10 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, hasSize(1));
+        assertThat(dependencies).hasSize(1);
         var dep = dependencies.iterator().next();
-        assertThat(dep.determinant(), is(Set.of("email")));
-        assertThat(dep.dependent(), is(Set.of("name", "age")));
+        assertThat(dep.determinant()).isEqualTo(Set.of("email"));
+        assertThat(dep.dependent()).isEqualTo(Set.of("name", "age"));
     }
 
     @Test
@@ -72,7 +69,7 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, is(empty()));
+        assertThat(dependencies).isEmpty();
     }
 
     @Test
@@ -87,7 +84,7 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, is(empty()));
+        assertThat(dependencies).isEmpty();
     }
 
     @Test
@@ -98,7 +95,7 @@ class FieldDependencyResolverTest {
 
         var coverage = FieldDependencyResolver.resolveTransitiveCoverage(Set.of("A"), Set.of(dep1, dep2));
 
-        assertThat(coverage, is(Set.of("A", "B", "C")));
+        assertThat(coverage).isEqualTo(Set.of("A", "B", "C"));
     }
 
     @Test
@@ -110,7 +107,7 @@ class FieldDependencyResolverTest {
 
         var coverage = FieldDependencyResolver.resolveTransitiveCoverage(Set.of("A", "D"), Set.of(dep1, dep2, dep3));
 
-        assertThat(coverage, is(Set.of("A", "B", "C", "D", "E")));
+        assertThat(coverage).isEqualTo(Set.of("A", "B", "C", "D", "E"));
     }
 
     @Test
@@ -127,7 +124,8 @@ class FieldDependencyResolverTest {
 
         var view = mockView(Set.of(idField, nameField, ageField), Set.of(pk));
 
-        assertThat(FieldDependencyResolver.isFullyCoveredByKey(view, Set.of("name", "age")), is(true));
+        assertThat(FieldDependencyResolver.isFullyCoveredByKey(view, Set.of("name", "age")))
+                .isTrue();
     }
 
     @Test
@@ -143,7 +141,8 @@ class FieldDependencyResolverTest {
 
         var view = mockView(Set.of(idField, regionField, nameField), Set.of(pk));
 
-        assertThat(FieldDependencyResolver.isFullyCoveredByKey(view, Set.of("id", "name")), is(false));
+        assertThat(FieldDependencyResolver.isFullyCoveredByKey(view, Set.of("id", "name")))
+                .isFalse();
     }
 
     @Test
@@ -153,7 +152,8 @@ class FieldDependencyResolverTest {
 
         var view = mockView(Set.of(nameField, ageField), Set.of());
 
-        assertThat(FieldDependencyResolver.isFullyCoveredByKey(view, Set.of("name", "age")), is(false));
+        assertThat(FieldDependencyResolver.isFullyCoveredByKey(view, Set.of("name", "age")))
+                .isFalse();
     }
 
     @Test
@@ -167,7 +167,7 @@ class FieldDependencyResolverTest {
         var view = mockView(Set.of(idField, nameField), Set.of(pk));
 
         // Empty selectedFields means "all fields" — any candidate key is sufficient
-        assertThat(FieldDependencyResolver.isFullyCoveredByKey(view, Set.of()), is(true));
+        assertThat(FieldDependencyResolver.isFullyCoveredByKey(view, Set.of())).isTrue();
     }
 
     @Test
@@ -192,10 +192,10 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, hasSize(1));
+        assertThat(dependencies).hasSize(1);
         var dep = dependencies.iterator().next();
-        assertThat(dep.determinant(), is(Set.of("student_id")));
-        assertThat(dep.dependent(), is(Set.of("_join0.student_name")));
+        assertThat(dep.determinant()).isEqualTo(Set.of("student_id"));
+        assertThat(dep.dependent()).isEqualTo(Set.of("_join0.student_name"));
     }
 
     @Test
@@ -220,7 +220,7 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, is(empty()));
+        assertThat(dependencies).isEmpty();
     }
 
     @Test
@@ -235,7 +235,7 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, is(empty()));
+        assertThat(dependencies).isEmpty();
     }
 
     @Test
@@ -250,7 +250,7 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, is(empty()));
+        assertThat(dependencies).isEmpty();
     }
 
     @Test
@@ -279,7 +279,7 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, hasSize(2));
+        assertThat(dependencies).hasSize(2);
     }
 
     @Test
@@ -303,10 +303,10 @@ class FieldDependencyResolverTest {
 
         var dependencies = FieldDependencyResolver.resolveDependencies(view);
 
-        assertThat(dependencies, hasSize(1));
+        assertThat(dependencies).hasSize(1);
         var dep = dependencies.iterator().next();
-        assertThat(dep.determinant(), is(Set.of("student_id")));
-        assertThat(dep.dependent(), is(Set.of("_join0.student_name")));
+        assertThat(dep.determinant()).isEqualTo(Set.of("student_id"));
+        assertThat(dep.dependent()).isEqualTo(Set.of("_join0.student_name"));
     }
 
     private static ExpressionField mockExpressionField(String fieldName) {
@@ -326,7 +326,7 @@ class FieldDependencyResolverTest {
         var view = mock(LogicalView.class);
         lenient().when(view.getFields()).thenReturn(fields);
         @SuppressWarnings("unchecked")
-        var typedAnnotations = (Set<io.carml.model.StructuralAnnotation>) (Set<?>) annotations;
+        var typedAnnotations = (Set<io.carml.model.StructuralAnnotation>) annotations;
         lenient().when(view.getStructuralAnnotations()).thenReturn(typedAnnotations);
         return view;
     }

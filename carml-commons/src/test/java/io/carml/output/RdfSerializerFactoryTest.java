@@ -1,14 +1,6 @@
 package io.carml.output;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.sameInstance;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -37,9 +29,10 @@ class RdfSerializerFactoryTest {
 
         var providers = factory.getProviders();
 
-        assertThat(providers, hasItem(instanceOf(FastSerializerProvider.class)));
-        assertThat(providers, hasItem(instanceOf(RioSerializerProvider.class)));
-        assertThat(providers.size(), is(greaterThanOrEqualTo(2)));
+        assertThat(providers)
+                .hasAtLeastOneElementOfType(FastSerializerProvider.class)
+                .hasAtLeastOneElementOfType(RioSerializerProvider.class)
+                .hasSizeGreaterThanOrEqualTo(2);
     }
 
     @Test
@@ -48,8 +41,8 @@ class RdfSerializerFactoryTest {
 
         var providers = factory.getProviders();
 
-        assertThat(providers, hasItem(instanceOf(FastSerializerProvider.class)));
-        assertThat(providers, hasItem(instanceOf(RioSerializerProvider.class)));
+        assertThat(providers).hasAtLeastOneElementOfType(FastSerializerProvider.class);
+        assertThat(providers).hasAtLeastOneElementOfType(RioSerializerProvider.class);
     }
 
     @Test
@@ -74,9 +67,8 @@ class RdfSerializerFactoryTest {
     void getProviders_returnsListSortedByPriorityDescending() {
         var factory = RdfSerializerFactory.of(List.of(new RioSerializerProvider(), new FastSerializerProvider()));
 
-        assertThat(
-                factory.getProviders(),
-                contains(instanceOf(FastSerializerProvider.class), instanceOf(RioSerializerProvider.class)));
+        assertThat(factory.getProviders())
+                .hasExactlyElementsOfTypes(FastSerializerProvider.class, RioSerializerProvider.class);
     }
 
     @Test
@@ -98,7 +90,7 @@ class RdfSerializerFactoryTest {
 
         var factory = RdfSerializerFactory.of(List.of(first, second));
 
-        assertThat(factory.getProviders(), contains(sameInstance(first), sameInstance(second)));
+        assertThat(factory.getProviders()).containsExactly(first, second);
     }
 
     @Test
@@ -108,7 +100,7 @@ class RdfSerializerFactoryTest {
 
         var factory = RdfSerializerFactory.of(List.of(first, second));
 
-        assertThat(factory.selectProvider("nt", SerializerMode.STREAMING), is(sameInstance(first)));
+        assertThat(factory.selectProvider("nt", SerializerMode.STREAMING)).isSameAs(first);
     }
 
     // ---- Empty factory edge case ----
@@ -119,7 +111,7 @@ class RdfSerializerFactoryTest {
         var extraProvider = new FastSerializerProvider();
 
         var providers = factory.getProviders();
-        assertThat(providers, is(empty()));
+        assertThat(providers).isEmpty();
         assertThrows(UnsupportedOperationException.class, () -> providers.add(extraProvider));
     }
 
@@ -129,10 +121,10 @@ class RdfSerializerFactoryTest {
 
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> factory.selectProvider("nt", SerializerMode.STREAMING));
-        assertThat(thrown.getMessage(), containsString("No RdfSerializerProvider supports"));
-        assertThat(thrown.getMessage(), containsString("nt"));
-        assertThat(thrown.getMessage(), containsString("STREAMING"));
-        assertThat(thrown.getMessage(), containsString("available: []"));
+        assertThat(thrown.getMessage()).contains("No RdfSerializerProvider supports");
+        assertThat(thrown.getMessage()).contains("nt");
+        assertThat(thrown.getMessage()).contains("STREAMING");
+        assertThat(thrown.getMessage()).contains("available: []");
     }
 
     // ---- Defensive copy of source iterable ----
@@ -148,8 +140,7 @@ class RdfSerializerFactoryTest {
         source.add(new StubProvider(75, true));
         source.remove(original);
 
-        assertThat(factory.getProviders(), contains(sameInstance(original)));
-        assertThat(factory.getProviders().size(), is(1));
+        assertThat(factory.getProviders()).containsExactly(original).hasSize(1);
     }
 
     // ---- selectProvider() priority routing (parameterized) ----
@@ -173,7 +164,7 @@ class RdfSerializerFactoryTest {
 
         var provider = factory.selectProvider(format, mode);
 
-        assertThat(provider, is(instanceOf(expected)));
+        assertThat(provider).isInstanceOf(expected);
     }
 
     // ---- Custom high-priority provider overrides real providers ----
@@ -184,9 +175,9 @@ class RdfSerializerFactoryTest {
         var factory =
                 RdfSerializerFactory.of(List.of(new FastSerializerProvider(), new RioSerializerProvider(), custom));
 
-        assertThat(factory.selectProvider("nt", SerializerMode.STREAMING), is(custom));
-        assertThat(factory.selectProvider("ttl", SerializerMode.PRETTY), is(custom));
-        assertThat(factory.selectProvider("nt", SerializerMode.BYTE_LEVEL), is(custom));
+        assertThat(factory.selectProvider("nt", SerializerMode.STREAMING)).isEqualTo(custom);
+        assertThat(factory.selectProvider("ttl", SerializerMode.PRETTY)).isEqualTo(custom);
+        assertThat(factory.selectProvider("nt", SerializerMode.BYTE_LEVEL)).isEqualTo(custom);
     }
 
     // ---- Error paths ----
@@ -197,10 +188,10 @@ class RdfSerializerFactoryTest {
 
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> factory.selectProvider("bogus", SerializerMode.STREAMING));
-        assertThat(thrown.getMessage(), containsString("bogus"));
-        assertThat(thrown.getMessage(), containsString("STREAMING"));
-        assertThat(thrown.getMessage(), containsString("FastSerializerProvider"));
-        assertThat(thrown.getMessage(), containsString("RioSerializerProvider"));
+        assertThat(thrown.getMessage()).contains("bogus");
+        assertThat(thrown.getMessage()).contains("STREAMING");
+        assertThat(thrown.getMessage()).contains("FastSerializerProvider");
+        assertThat(thrown.getMessage()).contains("RioSerializerProvider");
     }
 
     @Test
@@ -209,7 +200,7 @@ class RdfSerializerFactoryTest {
 
         var thrown = assertThrows(
                 IllegalArgumentException.class, () -> factory.selectProvider(null, SerializerMode.STREAMING));
-        assertThat(thrown.getMessage(), containsString("format"));
+        assertThat(thrown.getMessage()).contains("format");
     }
 
     @Test
@@ -217,7 +208,7 @@ class RdfSerializerFactoryTest {
         var factory = RdfSerializerFactory.create();
 
         var thrown = assertThrows(IllegalArgumentException.class, () -> factory.selectProvider("nt", null));
-        assertThat(thrown.getMessage(), containsString("mode"));
+        assertThat(thrown.getMessage()).contains("mode");
     }
 
     @Test
@@ -260,8 +251,8 @@ class RdfSerializerFactoryTest {
         }
 
         var result = output.toString();
-        assertThat(result, containsString("<http://example.org/s>"));
-        assertThat(result, containsString("<http://example.org/Thing>"));
+        assertThat(result).contains("<http://example.org/s>");
+        assertThat(result).contains("<http://example.org/Thing>");
     }
 
     @Test
@@ -278,8 +269,8 @@ class RdfSerializerFactoryTest {
         }
 
         var result = output.toString();
-        assertThat(result, containsString("http://example.org/s"));
-        assertThat(result, containsString("http://example.org/Thing"));
+        assertThat(result).contains("http://example.org/s");
+        assertThat(result).contains("http://example.org/Thing");
     }
 
     // ---- Test-only helper: a stub provider that always matches ----

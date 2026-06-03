@@ -1,9 +1,8 @@
 package io.carml.logicalsourceresolver;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,11 +22,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.apache.commons.io.IOUtils;
 import org.eclipse.rdf4j.model.vocabulary.XSD;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
@@ -71,7 +74,7 @@ class JsonPathResolverTest {
         var exception = assertThrows(LogicalSourceResolverException.class, () -> recordResolver.apply(resolvedSource));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("Unsupported source object provided for logical sources:"));
+        assertThat(exception.getMessage()).startsWith("Unsupported source object provided for logical sources:");
     }
 
     @Test
@@ -426,13 +429,25 @@ class JsonPathResolverTest {
         StepVerifier.create(records).expectNextCount(0).verifyComplete();
     }
 
-    @Test
-    void givenExpressionResolvingToArray_whenEvaluateExpression_thenThrowLogicalSourceResolverException()
-            throws IOException {
+    static Stream<Arguments> invalidExpressionCases() {
+        return Stream.of(
+                // definite path returning an array should throw
+                arguments("$.food", "JSONPath expression '$.food' evaluated to an array"),
+                // $$$$: caught by Jayway's InvalidPathException
+                arguments("$$$$", "Invalid JSONPath expression: $$$$"),
+                // mimics RMLIOREGTC0002c: expression with semicolons that Jayway silently accepts; caught by
+                // containsInvalidBareNameChars validation (Jayway would return null, not throw)
+                arguments("Dhkef;esfkdleshfjdls;fk", "Invalid JSONPath expression: Dhkef;esfkdleshfjdls;fk"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidExpressionCases")
+    void givenInvalidExpression_whenEvaluateExpression_thenThrowLogicalSourceResolverException(
+            String expression, String expectedMessagePrefix) throws IOException {
         // Given
         var foodSource = CarmlLogicalSource.builder()
                 .source(CarmlFilePath.of("food.json"))
-                .iterator("$.foo")
+                .iterator("$")
                 .referenceFormulation(JSON_PATH)
                 .build();
 
@@ -446,9 +461,10 @@ class JsonPathResolverTest {
         var expressionEvaluationFactory = jsonPathResolver.getExpressionEvaluationFactory();
         var expressionEvaluation = expressionEvaluationFactory.apply(objectMapper.readTree(food));
 
-        // When / Then — definite path returning an array should throw
-        var exception = assertThrows(LogicalSourceResolverException.class, () -> expressionEvaluation.apply("$.food"));
-        assertThat(exception.getMessage(), startsWith("JSONPath expression '$.food' evaluated to an array"));
+        // When / Then
+        var exception =
+                assertThrows(LogicalSourceResolverException.class, () -> expressionEvaluation.apply(expression));
+        assertThat(exception.getMessage()).startsWith(expectedMessagePrefix);
     }
 
     @Test
@@ -505,7 +521,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(new ObjectMapper().createObjectNode().put("val", 42));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.val"), is(Optional.of(XSD.INTEGER)));
+        assertThat(datatypeMapper.apply("$.val")).isEqualTo(Optional.of(XSD.INTEGER));
     }
 
     @Test
@@ -515,7 +531,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(new ObjectMapper().createObjectNode().put("val", 3.14));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.val"), is(Optional.of(XSD.DOUBLE)));
+        assertThat(datatypeMapper.apply("$.val")).isEqualTo(Optional.of(XSD.DOUBLE));
     }
 
     @Test
@@ -525,7 +541,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(new ObjectMapper().createObjectNode().put("val", true));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.val"), is(Optional.of(XSD.BOOLEAN)));
+        assertThat(datatypeMapper.apply("$.val")).isEqualTo(Optional.of(XSD.BOOLEAN));
     }
 
     @Test
@@ -535,7 +551,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(new ObjectMapper().createObjectNode().put("val", "hello"));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.val"), is(Optional.empty()));
+        assertThat(datatypeMapper.apply("$.val")).isEmpty();
     }
 
     @Test
@@ -545,7 +561,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(new ObjectMapper().createObjectNode().putNull("nullField"));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.nullField"), is(Optional.empty()));
+        assertThat(datatypeMapper.apply("$.nullField")).isEmpty();
     }
 
     @Test
@@ -555,7 +571,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(new ObjectMapper().createObjectNode().put("name", "test"));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.nonExistent"), is(Optional.empty()));
+        assertThat(datatypeMapper.apply("$.nonExistent")).isEmpty();
     }
 
     @Test
@@ -567,7 +583,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(objectMapper.createObjectNode().set("numbers", arrayNode));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.numbers"), is(Optional.of(XSD.INTEGER)));
+        assertThat(datatypeMapper.apply("$.numbers")).isEqualTo(Optional.of(XSD.INTEGER));
     }
 
     @Test
@@ -579,7 +595,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(objectMapper.createObjectNode().set("vals", arrayNode));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.vals"), is(Optional.of(XSD.DOUBLE)));
+        assertThat(datatypeMapper.apply("$.vals")).isEqualTo(Optional.of(XSD.DOUBLE));
     }
 
     @Test
@@ -590,7 +606,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(objectMapper.createObjectNode().set("empty", objectMapper.createArrayNode()));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.empty"), is(Optional.empty()));
+        assertThat(datatypeMapper.apply("$.empty")).isEmpty();
     }
 
     @Test
@@ -602,7 +618,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(objectMapper.createObjectNode().set("nullArray", arrayNode));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.nullArray"), is(Optional.empty()));
+        assertThat(datatypeMapper.apply("$.nullArray")).isEmpty();
     }
 
     @Test
@@ -614,7 +630,7 @@ class JsonPathResolverTest {
                 createDatatypeMapper(objectMapper.createObjectNode().set("nested", nested));
 
         // When / Then
-        assertThat(datatypeMapper.apply("$.nested"), is(Optional.empty()));
+        assertThat(datatypeMapper.apply("$.nested")).isEmpty();
     }
 
     @Test
@@ -629,54 +645,6 @@ class JsonPathResolverTest {
         var factory = JsonPathResolver.factory(-1);
         var source = CarmlFilePath.of("food.json");
         assertThrows(IllegalArgumentException.class, () -> factory.apply(source));
-    }
-
-    @Test
-    void givenInvalidJsonPathExpression_whenEvaluateExpression_thenThrowLogicalSourceResolverException()
-            throws IOException {
-        // Given
-        var foodSource = CarmlLogicalSource.builder()
-                .source(CarmlFilePath.of("food.json"))
-                .iterator("$")
-                .referenceFormulation(JSON_PATH)
-                .build();
-
-        var food = IOUtils.toString(
-                Objects.requireNonNull(JsonPathResolverTest.class.getResourceAsStream("food.json")),
-                StandardCharsets.UTF_8);
-        var objectMapper = new ObjectMapper();
-
-        var jsonPathResolver = jsonPathResolverFactory.apply(foodSource.getSource());
-        var expressionEvaluationFactory = jsonPathResolver.getExpressionEvaluationFactory();
-        var expressionEvaluation = expressionEvaluationFactory.apply(objectMapper.readTree(food));
-
-        // When / Then — $$$$: caught by Jayway's InvalidPathException
-        var exception = assertThrows(LogicalSourceResolverException.class, () -> expressionEvaluation.apply("$$$$"));
-        assertThat(exception.getMessage(), startsWith("Invalid JSONPath expression: $$$$"));
-    }
-
-    @Test
-    void givenGibberishExpression_whenEvaluateExpression_thenThrowLogicalSourceResolverException() throws IOException {
-        // Given — mimics RMLIOREGTC0002c: expression with semicolons that Jayway silently accepts
-        var foodSource = CarmlLogicalSource.builder()
-                .source(CarmlFilePath.of("food.json"))
-                .iterator("$")
-                .referenceFormulation(JSON_PATH)
-                .build();
-
-        var food = IOUtils.toString(
-                Objects.requireNonNull(JsonPathResolverTest.class.getResourceAsStream("food.json")),
-                StandardCharsets.UTF_8);
-        var objectMapper = new ObjectMapper();
-
-        var jsonPathResolver = jsonPathResolverFactory.apply(foodSource.getSource());
-        var expressionEvaluationFactory = jsonPathResolver.getExpressionEvaluationFactory();
-        var expressionEvaluation = expressionEvaluationFactory.apply(objectMapper.readTree(food));
-
-        // When / Then — caught by containsInvalidBareNameChars validation (Jayway would return null, not throw)
-        var exception = assertThrows(
-                LogicalSourceResolverException.class, () -> expressionEvaluation.apply("Dhkef;esfkdleshfjdls;fk"));
-        assertThat(exception.getMessage(), startsWith("Invalid JSONPath expression: Dhkef;esfkdleshfjdls;fk"));
     }
 
     @Test
@@ -697,7 +665,7 @@ class JsonPathResolverTest {
 
         // When / Then — bracket notation works for keys with hyphens
         var result = expressionEvaluation.apply("$['my-field']");
-        assertThat(result, is(Optional.of("hello")));
+        assertThat(result).isEqualTo(Optional.of("hello"));
     }
 
     @Test
@@ -709,7 +677,7 @@ class JsonPathResolverTest {
 
         // When / Then
         var exception = assertThrows(LogicalSourceResolverException.class, () -> datatypeMapper.apply("$$$$"));
-        assertThat(exception.getMessage(), startsWith("Invalid JSONPath expression: $$$$"));
+        assertThat(exception.getMessage()).startsWith("Invalid JSONPath expression: $$$$");
     }
 
     @Test
@@ -776,9 +744,9 @@ class JsonPathResolverTest {
 
         var result = parser.apply("{\"name\":\"alice\"}");
 
-        assertThat(result.size(), is(1));
-        assertThat(result.get(0).isObject(), is(true));
-        assertThat(result.get(0).get("name").asText(), is("alice"));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).isObject()).isTrue();
+        assertThat(result.get(0).get("name").asText()).isEqualTo("alice");
     }
 
     @Test
@@ -788,8 +756,8 @@ class JsonPathResolverTest {
 
         var result = parser.apply("[{\"a\":1},{\"b\":2}]");
 
-        assertThat(result.size(), is(1));
-        assertThat(result.get(0).isArray(), is(true));
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).isArray()).isTrue();
     }
 
     @Test
@@ -798,7 +766,7 @@ class JsonPathResolverTest {
         var parser = jsonPathResolver.getInlineRecordParser().orElseThrow();
 
         var exception = assertThrows(LogicalSourceResolverException.class, () -> parser.apply("{malformed"));
-        assertThat(exception.getMessage(), is("Error parsing inline JSON text for iterable field evaluation"));
+        assertThat(exception.getMessage()).isEqualTo("Error parsing inline JSON text for iterable field evaluation");
     }
 
     private DatatypeMapper createDatatypeMapper(JsonNode jsonNode) {

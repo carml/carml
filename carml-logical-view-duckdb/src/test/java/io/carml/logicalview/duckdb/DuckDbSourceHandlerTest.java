@@ -1,10 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -45,71 +41,71 @@ class DuckDbSourceHandlerTest {
         void qlJsonPath_returnsJsonPathHandler() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Ql.JsonPath);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get(), instanceOf(JsonPathSourceHandler.class));
+            assertThat(result).isPresent();
+            assertThat(result.get()).isInstanceOf(JsonPathSourceHandler.class);
         }
 
         @Test
         void rmlJsonPath_returnsJsonPathHandler() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Rml.JsonPath);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get(), instanceOf(JsonPathSourceHandler.class));
+            assertThat(result).isPresent();
+            assertThat(result.get()).isInstanceOf(JsonPathSourceHandler.class);
         }
 
         @Test
         void qlCsv_returnsCsvHandler() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Ql.Csv);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get(), instanceOf(CsvSourceHandler.class));
+            assertThat(result).isPresent();
+            assertThat(result.get()).isInstanceOf(CsvSourceHandler.class);
         }
 
         @Test
         void rmlCsv_returnsCsvHandler() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Rml.Csv);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get(), instanceOf(CsvSourceHandler.class));
+            assertThat(result).isPresent();
+            assertThat(result.get()).isInstanceOf(CsvSourceHandler.class);
         }
 
         @Test
         void qlRdb_returnsSqlHandler() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Ql.Rdb);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get(), instanceOf(SqlSourceHandler.class));
+            assertThat(result).isPresent();
+            assertThat(result.get()).isInstanceOf(SqlSourceHandler.class);
         }
 
         @Test
         void rmlSql2008Table_returnsSqlHandler() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Rml.SQL2008Table);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get(), instanceOf(SqlSourceHandler.class));
+            assertThat(result).isPresent();
+            assertThat(result.get()).isInstanceOf(SqlSourceHandler.class);
         }
 
         @Test
         void rmlSql2008Query_returnsSqlHandler() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Rml.SQL2008Query);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get(), instanceOf(SqlSourceHandler.class));
+            assertThat(result).isPresent();
+            assertThat(result.get()).isInstanceOf(SqlSourceHandler.class);
         }
 
         @Test
         void rmlRdb_returnsSqlHandler() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Rml.Rdb);
 
-            assertThat(result.isPresent(), is(true));
-            assertThat(result.get(), instanceOf(SqlSourceHandler.class));
+            assertThat(result).isPresent();
+            assertThat(result.get()).isInstanceOf(SqlSourceHandler.class);
         }
 
         @Test
         void qlXPath_returnsEmpty() {
             var result = DuckDbSourceHandler.forFormulation(Rdf.Ql.XPath);
 
-            assertThat(result, is(Optional.empty()));
+            assertThat(result).isEmpty();
         }
 
         @Test
@@ -117,7 +113,7 @@ class DuckDbSourceHandlerTest {
             var unknownIri = SimpleValueFactory.getInstance().createIRI("http://example.org/unknown");
             var result = DuckDbSourceHandler.forFormulation(unknownIri);
 
-            assertThat(result, is(Optional.empty()));
+            assertThat(result).isEmpty();
         }
     }
 
@@ -130,7 +126,7 @@ class DuckDbSourceHandlerTest {
         void fileSource_returnsTrue() {
             var logicalSource = mockLogicalSourceWithFileSource("data.json");
 
-            assertThat(handler.isCompatible(logicalSource), is(true));
+            assertThat(handler.isCompatible(logicalSource)).isTrue();
         }
 
         @Test
@@ -143,7 +139,7 @@ class DuckDbSourceHandlerTest {
             var logicalSource = newLogicalSourceMock();
             when(logicalSource.getSource()).thenReturn(distribution);
 
-            assertThat(handler.isCompatible(logicalSource), is(true));
+            assertThat(handler.isCompatible(logicalSource)).isTrue();
         }
 
         @Test
@@ -152,7 +148,7 @@ class DuckDbSourceHandlerTest {
             var logicalSource = newLogicalSourceMock();
             when(logicalSource.getSource()).thenReturn(source);
 
-            assertThat(handler.isCompatible(logicalSource), is(false));
+            assertThat(handler.isCompatible(logicalSource)).isFalse();
         }
 
         @ParameterizedTest
@@ -162,7 +158,7 @@ class DuckDbSourceHandlerTest {
             var logicalSource = mockLogicalSourceWithFileSource("data.json");
             when(logicalSource.getIterator()).thenReturn(iterator);
 
-            assertThat(handler.isCompatible(logicalSource), is(true));
+            assertThat(handler.isCompatible(logicalSource)).isTrue();
         }
     }
 
@@ -175,7 +171,7 @@ class DuckDbSourceHandlerTest {
         void fileSource_returnsTrue() {
             var logicalSource = mockLogicalSourceWithFileSource("data.csv");
 
-            assertThat(handler.isCompatible(logicalSource), is(true));
+            assertThat(handler.isCompatible(logicalSource)).isTrue();
         }
 
         @Test
@@ -185,7 +181,7 @@ class DuckDbSourceHandlerTest {
             var logicalSource = newLogicalSourceMock();
             when(logicalSource.getSource()).thenReturn(csvwTable);
 
-            assertThat(handler.isCompatible(logicalSource), is(true));
+            assertThat(handler.isCompatible(logicalSource)).isTrue();
         }
 
         @Test
@@ -198,7 +194,7 @@ class DuckDbSourceHandlerTest {
             var logicalSource = newLogicalSourceMock();
             when(logicalSource.getSource()).thenReturn(distribution);
 
-            assertThat(handler.isCompatible(logicalSource), is(true));
+            assertThat(handler.isCompatible(logicalSource)).isTrue();
         }
 
         @Test
@@ -207,7 +203,7 @@ class DuckDbSourceHandlerTest {
             var logicalSource = newLogicalSourceMock();
             when(logicalSource.getSource()).thenReturn(source);
 
-            assertThat(handler.isCompatible(logicalSource), is(false));
+            assertThat(handler.isCompatible(logicalSource)).isFalse();
         }
     }
 
@@ -220,7 +216,7 @@ class DuckDbSourceHandlerTest {
         void alwaysReturnsTrue() {
             var logicalSource = newLogicalSourceMock();
 
-            assertThat(handler.isCompatible(logicalSource), is(true));
+            assertThat(handler.isCompatible(logicalSource)).isTrue();
         }
     }
 
@@ -237,10 +233,10 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("json_extract"));
-            assertThat(result.sourceSql(), containsString("unnest"));
-            assertThat(result.sourceSql(), containsString("read_text"));
-            assertThat(result.strategy(), instanceOf(JsonIteratorSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("json_extract");
+            assertThat(result.sourceSql()).contains("unnest");
+            assertThat(result.sourceSql()).contains("read_text");
+            assertThat(result.strategy()).isInstanceOf(JsonIteratorSourceStrategy.class);
         }
 
         @ParameterizedTest
@@ -258,12 +254,12 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("json_extract"));
-            assertThat(result.sourceSql(), containsString("unnest"));
-            assertThat(result.sourceSql(), containsString("read_text"));
-            assertThat(result.sourceSql(), containsString("'$'"));
-            assertThat(result.sourceSql(), not(containsString("read_json_auto")));
-            assertThat(result.strategy(), instanceOf(JsonIteratorSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("json_extract");
+            assertThat(result.sourceSql()).contains("unnest");
+            assertThat(result.sourceSql()).contains("read_text");
+            assertThat(result.sourceSql()).contains("'$'");
+            assertThat(result.sourceSql()).doesNotContain("read_json_auto");
+            assertThat(result.strategy()).isInstanceOf(JsonIteratorSourceStrategy.class);
         }
 
         @Test
@@ -275,9 +271,9 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("'$.people[*]'"));
-            assertThat(result.sourceSql(), not(containsString("read_json_auto")));
-            assertThat(result.strategy(), instanceOf(JsonIteratorSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("'$.people[*]'");
+            assertThat(result.sourceSql()).doesNotContain("read_json_auto");
+            assertThat(result.strategy()).isInstanceOf(JsonIteratorSourceStrategy.class);
         }
 
         @Test
@@ -287,8 +283,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("read_parquet"));
-            assertThat(result.strategy(), instanceOf(ColumnSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("read_parquet");
+            assertThat(result.strategy()).isInstanceOf(ColumnSourceStrategy.class);
         }
 
         @Test
@@ -299,8 +295,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("where"));
-            assertThat(result.strategy(), instanceOf(JsonIteratorSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("where");
+            assertThat(result.strategy()).isInstanceOf(JsonIteratorSourceStrategy.class);
         }
     }
 
@@ -316,9 +312,9 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("read_csv("));
-            assertThat(result.sourceSql(), containsString("all_varchar = true"));
-            assertThat(result.strategy(), instanceOf(ColumnSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("read_csv(");
+            assertThat(result.sourceSql()).contains("all_varchar = true");
+            assertThat(result.strategy()).isInstanceOf(ColumnSourceStrategy.class);
         }
 
         @Test
@@ -328,8 +324,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("read_parquet"));
-            assertThat(result.strategy(), instanceOf(ColumnSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("read_parquet");
+            assertThat(result.strategy()).isInstanceOf(ColumnSourceStrategy.class);
         }
 
         @Test
@@ -339,10 +335,10 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("read_csv("));
-            assertThat(result.sourceSql(), containsString("delim = "));
-            assertThat(result.sourceSql(), containsString(";"));
-            assertThat(result.strategy(), instanceOf(ColumnSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("read_csv(");
+            assertThat(result.sourceSql()).contains("delim = ");
+            assertThat(result.sourceSql()).contains(";");
+            assertThat(result.strategy()).isInstanceOf(ColumnSourceStrategy.class);
         }
 
         @Test
@@ -352,9 +348,9 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("read_csv("));
-            assertThat(result.sourceSql(), containsString("quote = "));
-            assertThat(result.sourceSql(), containsString("'"));
+            assertThat(result.sourceSql()).contains("read_csv(");
+            assertThat(result.sourceSql()).contains("quote = ");
+            assertThat(result.sourceSql()).contains("'");
         }
 
         @Test
@@ -364,9 +360,9 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("read_csv("));
-            assertThat(result.sourceSql(), containsString("encoding = "));
-            assertThat(result.sourceSql(), containsString("UTF-8"));
+            assertThat(result.sourceSql()).contains("read_csv(");
+            assertThat(result.sourceSql()).contains("encoding = ");
+            assertThat(result.sourceSql()).contains("UTF-8");
         }
 
         @Test
@@ -377,9 +373,9 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("read_csv("));
-            assertThat(result.sourceSql(), containsString("nullstr = "));
-            assertThat(result.sourceSql(), containsString("NULL"));
+            assertThat(result.sourceSql()).contains("read_csv(");
+            assertThat(result.sourceSql()).contains("nullstr = ");
+            assertThat(result.sourceSql()).contains("NULL");
         }
 
         @Test
@@ -393,8 +389,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("read_csv("));
-            assertThat(result.sourceSql(), containsString("all_varchar = true"));
+            assertThat(result.sourceSql()).contains("read_csv(");
+            assertThat(result.sourceSql()).contains("all_varchar = true");
         }
 
         @Test
@@ -406,8 +402,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("trim(columns(*)"));
-            assertThat(result.sourceSql(), containsString("read_csv("));
+            assertThat(result.sourceSql()).contains("trim(columns(*)");
+            assertThat(result.sourceSql()).contains("read_csv(");
         }
 
         @Test
@@ -419,8 +415,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("comment = "));
-            assertThat(result.sourceSql(), containsString("#"));
+            assertThat(result.sourceSql()).contains("comment = ");
+            assertThat(result.sourceSql()).contains("#");
         }
 
         @Test
@@ -430,7 +426,7 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("all_varchar = true"));
+            assertThat(result.sourceSql()).contains("all_varchar = true");
         }
 
         @Test
@@ -442,7 +438,7 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("skip = 2"));
+            assertThat(result.sourceSql()).contains("skip = 2");
         }
 
         @Test
@@ -454,7 +450,7 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("escape = "));
+            assertThat(result.sourceSql()).contains("escape = ");
         }
 
         @Test
@@ -465,7 +461,7 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("nullstr = ["));
+            assertThat(result.sourceSql()).contains("nullstr = [");
         }
 
         @Test
@@ -475,7 +471,7 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString(CsvSourceHandler.NO_NULL_SENTINEL));
+            assertThat(result.sourceSql()).contains(CsvSourceHandler.NO_NULL_SENTINEL);
         }
     }
 
@@ -492,8 +488,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), is("(SELECT * FROM people)"));
-            assertThat(result.strategy(), instanceOf(ColumnSourceStrategy.class));
+            assertThat(result.sourceSql()).isEqualTo("(SELECT * FROM people)");
+            assertThat(result.strategy()).isInstanceOf(ColumnSourceStrategy.class);
         }
 
         @Test
@@ -505,8 +501,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("employees"));
-            assertThat(result.strategy(), instanceOf(ColumnSourceStrategy.class));
+            assertThat(result.sourceSql()).contains("employees");
+            assertThat(result.strategy()).isInstanceOf(ColumnSourceStrategy.class);
         }
 
         @Test
@@ -521,8 +517,8 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), is("(SELECT id, name FROM departments)"));
-            assertThat(result.strategy(), instanceOf(ColumnSourceStrategy.class));
+            assertThat(result.sourceSql()).isEqualTo("(SELECT id, name FROM departments)");
+            assertThat(result.strategy()).isInstanceOf(ColumnSourceStrategy.class);
         }
 
         @Test
@@ -534,7 +530,7 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), containsString("employees"));
+            assertThat(result.sourceSql()).contains("employees");
         }
 
         @Test
@@ -549,7 +545,7 @@ class DuckDbSourceHandlerTest {
 
             var result = handler.compileSource(logicalSource, fields, CTE_ALIAS);
 
-            assertThat(result.sourceSql(), is("(SELECT 1)"));
+            assertThat(result.sourceSql()).isEqualTo("(SELECT 1)");
         }
 
         @Test
@@ -591,7 +587,7 @@ class DuckDbSourceHandlerTest {
             var condition = JsonPathSourceHandler.compileFilterCondition(filter, COLUMN);
             var sql = DSL.using(SQLDialect.DUCKDB).renderInlined(condition);
 
-            assertThat(sql, containsString("and"));
+            assertThat(sql).contains("and");
         }
 
         @Test
@@ -603,7 +599,7 @@ class DuckDbSourceHandlerTest {
             var condition = JsonPathSourceHandler.compileFilterCondition(filter, COLUMN);
             var sql = DSL.using(SQLDialect.DUCKDB).renderInlined(condition);
 
-            assertThat(sql, containsString("or"));
+            assertThat(sql).contains("or");
         }
 
         @Test
@@ -613,7 +609,7 @@ class DuckDbSourceHandlerTest {
             var condition = JsonPathSourceHandler.compileFilterCondition(filter, COLUMN);
             var sql = DSL.using(SQLDialect.DUCKDB).renderInlined(condition);
 
-            assertThat(sql, containsString("not"));
+            assertThat(sql).contains("not");
         }
 
         @Test
@@ -623,10 +619,11 @@ class DuckDbSourceHandlerTest {
             var condition = JsonPathSourceHandler.compileFilterCondition(filter, COLUMN);
             var sql = DSL.using(SQLDialect.DUCKDB).renderInlined(condition);
 
-            assertThat(sql, containsString("json_array_length"));
-            assertThat(sql, containsString("json_extract_string"));
-            assertThat(sql, containsString("CASE"));
-            assertThat(sql, containsString("> 2"));
+            assertThat(sql)
+                    .contains("json_array_length")
+                    .contains("json_extract_string")
+                    .contains("CASE")
+                    .contains("> 2");
         }
 
         @Test
@@ -636,9 +633,10 @@ class DuckDbSourceHandlerTest {
             var condition = JsonPathSourceHandler.compileFilterCondition(filter, COLUMN);
             var sql = DSL.using(SQLDialect.DUCKDB).renderInlined(condition);
 
-            assertThat(sql, containsString("regexp_full_match"));
-            assertThat(sql, containsString("json_extract_string"));
-            assertThat(sql, containsString("foo.*"));
+            assertThat(sql)
+                    .contains("regexp_full_match")
+                    .contains("json_extract_string")
+                    .contains("foo.*");
         }
 
         @Test
@@ -648,9 +646,10 @@ class DuckDbSourceHandlerTest {
             var condition = JsonPathSourceHandler.compileFilterCondition(filter, COLUMN);
             var sql = DSL.using(SQLDialect.DUCKDB).renderInlined(condition);
 
-            assertThat(sql, containsString("regexp_matches"));
-            assertThat(sql, containsString("json_extract_string"));
-            assertThat(sql, containsString("bar"));
+            assertThat(sql)
+                    .contains("regexp_matches")
+                    .contains("json_extract_string")
+                    .contains("bar");
         }
     }
 
@@ -733,22 +732,25 @@ class DuckDbSourceHandlerTest {
 
         @Test
         void normalizeChildWildcard_childWildcard_replacedWithArrayWildcard() {
-            assertThat(JsonPathSourceHandler.normalizeChildWildcard("$.items.*"), is("$.items[*]"));
+            assertThat(JsonPathSourceHandler.normalizeChildWildcard("$.items.*"))
+                    .isEqualTo("$.items[*]");
         }
 
         @Test
         void normalizeChildWildcard_multipleChildWildcards_allReplaced() {
-            assertThat(JsonPathSourceHandler.normalizeChildWildcard("$.a.*.b.*"), is("$.a[*].b[*]"));
+            assertThat(JsonPathSourceHandler.normalizeChildWildcard("$.a.*.b.*"))
+                    .isEqualTo("$.a[*].b[*]");
         }
 
         @Test
         void normalizeChildWildcard_noWildcards_unchangedPath() {
-            assertThat(JsonPathSourceHandler.normalizeChildWildcard("$.items"), is("$.items"));
+            assertThat(JsonPathSourceHandler.normalizeChildWildcard("$.items")).isEqualTo("$.items");
         }
 
         @Test
         void normalizeChildWildcard_arrayWildcard_unchangedPath() {
-            assertThat(JsonPathSourceHandler.normalizeChildWildcard("$.items[*]"), is("$.items[*]"));
+            assertThat(JsonPathSourceHandler.normalizeChildWildcard("$.items[*]"))
+                    .isEqualTo("$.items[*]");
         }
     }
 }

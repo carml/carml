@@ -1,8 +1,6 @@
 package io.carml.logicalview;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import io.carml.model.LogicalView;
@@ -18,7 +16,7 @@ class DefaultLogicalViewEvaluatorFactoryTest {
 
         var result = factory.match(view);
 
-        assertThat(result.isPresent(), is(true));
+        assertThat(result).isPresent();
     }
 
     @Test
@@ -27,8 +25,8 @@ class DefaultLogicalViewEvaluatorFactoryTest {
 
         var result = factory.match(view);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get().getMatchScore().getScore(), is(1));
+        assertThat(result).isPresent();
+        assertThat(result.get().getMatchScore().getScore()).isEqualTo(1);
     }
 
     @Test
@@ -37,7 +35,7 @@ class DefaultLogicalViewEvaluatorFactoryTest {
 
         var result = factory.match(view);
 
-        assertThat(result.isPresent(), is(true));
-        assertThat(result.get().getLogicalViewEvaluator(), instanceOf(DefaultLogicalViewEvaluator.class));
+        assertThat(result).isPresent();
+        assertThat(result.get().getLogicalViewEvaluator()).isInstanceOf(DefaultLogicalViewEvaluator.class);
     }
 }

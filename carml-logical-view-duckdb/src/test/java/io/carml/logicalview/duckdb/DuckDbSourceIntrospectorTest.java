@@ -1,10 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -68,19 +64,19 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.hasFields(), is(true));
-                        assertThat(schema.fields(), hasSize(3));
+                        assertThat(schema.hasFields()).isTrue();
+                        assertThat(schema.fields()).hasSize(3);
 
                         var nameField = findField(schema, "name");
-                        assertThat(nameField.type(), is("VARCHAR"));
-                        assertThat(nameField.iterable(), is(false));
-                        assertThat(nameField.hasNestedFields(), is(false));
+                        assertThat(nameField.type()).isEqualTo("VARCHAR");
+                        assertThat(nameField.iterable()).isFalse();
+                        assertThat(nameField.hasNestedFields()).isFalse();
 
                         var ageField = findField(schema, "age");
-                        assertThat(ageField.type(), is("BIGINT"));
+                        assertThat(ageField.type()).isEqualTo("BIGINT");
 
                         var activeField = findField(schema, "active");
-                        assertThat(activeField.type(), is("BOOLEAN"));
+                        assertThat(activeField.type()).isEqualTo("BOOLEAN");
                     })
                     .verifyComplete();
         }
@@ -99,10 +95,10 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.hasFields(), is(true));
+                        assertThat(schema.hasFields()).isTrue();
                         var nameField = findField(schema, "name");
                         // DuckDB infers nullability from the data
-                        assertThat(nameField.nullable(), is(true));
+                        assertThat(nameField.nullable()).isTrue();
                     })
                     .verifyComplete();
         }
@@ -122,7 +118,7 @@ class DuckDbSourceIntrospectorTest {
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
                         var valueField = findField(schema, "value");
-                        assertThat(valueField.type(), is("DOUBLE"));
+                        assertThat(valueField.type()).isEqualTo("DOUBLE");
                     })
                     .verifyComplete();
         }
@@ -144,11 +140,11 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.fields(), hasSize(1));
+                        assertThat(schema.fields()).hasSize(1);
                         // Top-level structure is discovered, not the iterator-extracted view
                         var eventsField = findField(schema, "events");
-                        assertThat(eventsField.iterable(), is(true));
-                        assertThat(eventsField.hasNestedFields(), is(true));
+                        assertThat(eventsField.iterable()).isTrue();
+                        assertThat(eventsField.hasNestedFields()).isTrue();
                     })
                     .verifyComplete();
         }
@@ -173,18 +169,18 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.hasFields(), is(true));
-                        assertThat(schema.fields(), hasSize(3));
+                        assertThat(schema.hasFields()).isTrue();
+                        assertThat(schema.fields()).hasSize(3);
 
                         var nameField = findField(schema, "name");
-                        assertThat(nameField.type(), is("VARCHAR"));
-                        assertThat(nameField.iterable(), is(false));
+                        assertThat(nameField.type()).isEqualTo("VARCHAR");
+                        assertThat(nameField.iterable()).isFalse();
 
                         var scoreField = findField(schema, "score");
-                        assertThat(scoreField.type(), is("BIGINT"));
+                        assertThat(scoreField.type()).isEqualTo("BIGINT");
 
                         var ratingField = findField(schema, "rating");
-                        assertThat(ratingField.type(), is("DOUBLE"));
+                        assertThat(ratingField.type()).isEqualTo("DOUBLE");
                     })
                     .verifyComplete();
         }
@@ -202,10 +198,10 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.fields(), hasSize(3));
-                        assertThat(findField(schema, "first_name").type(), is("VARCHAR"));
-                        assertThat(findField(schema, "last_name").type(), is("VARCHAR"));
-                        assertThat(findField(schema, "email").type(), is("VARCHAR"));
+                        assertThat(schema.fields()).hasSize(3);
+                        assertThat(findField(schema, "first_name").type()).isEqualTo("VARCHAR");
+                        assertThat(findField(schema, "last_name").type()).isEqualTo("VARCHAR");
+                        assertThat(findField(schema, "email").type()).isEqualTo("VARCHAR");
                     })
                     .verifyComplete();
         }
@@ -230,28 +226,28 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.fields(), hasSize(2));
+                        assertThat(schema.fields()).hasSize(2);
 
                         var nameField = findField(schema, "name");
-                        assertThat(nameField.type(), is("VARCHAR"));
-                        assertThat(nameField.hasNestedFields(), is(false));
+                        assertThat(nameField.type()).isEqualTo("VARCHAR");
+                        assertThat(nameField.hasNestedFields()).isFalse();
 
                         var addressField = findField(schema, "address");
-                        assertThat(addressField.type(), is("STRUCT"));
-                        assertThat(addressField.hasNestedFields(), is(true));
-                        assertThat(addressField.nestedFields(), hasSize(2));
+                        assertThat(addressField.type()).isEqualTo("STRUCT");
+                        assertThat(addressField.hasNestedFields()).isTrue();
+                        assertThat(addressField.nestedFields()).hasSize(2);
 
                         var cityField = addressField.nestedFields().stream()
                                 .filter(f -> f.name().equals("city"))
                                 .findFirst()
                                 .orElseThrow();
-                        assertThat(cityField.type(), is("VARCHAR"));
+                        assertThat(cityField.type()).isEqualTo("VARCHAR");
 
                         var zipField = addressField.nestedFields().stream()
                                 .filter(f -> f.name().equals("zip"))
                                 .findFirst()
                                 .orElseThrow();
-                        assertThat(zipField.type(), is("VARCHAR"));
+                        assertThat(zipField.type()).isEqualTo("VARCHAR");
                     })
                     .verifyComplete();
         }
@@ -270,10 +266,10 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.fields(), hasSize(2));
+                        assertThat(schema.fields()).hasSize(2);
 
                         var scoresField = findField(schema, "scores");
-                        assertThat(scoresField.iterable(), is(true));
+                        assertThat(scoresField.iterable()).isTrue();
                     })
                     .verifyComplete();
         }
@@ -292,23 +288,23 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.fields(), hasSize(2));
+                        assertThat(schema.fields()).hasSize(2);
 
                         var itemsField = findField(schema, "items");
-                        assertThat(itemsField.iterable(), is(true));
-                        assertThat(itemsField.hasNestedFields(), is(true));
+                        assertThat(itemsField.iterable()).isTrue();
+                        assertThat(itemsField.hasNestedFields()).isTrue();
 
                         var typeNested = itemsField.nestedFields().stream()
                                 .filter(f -> f.name().equals("type"))
                                 .findFirst()
                                 .orElseThrow();
-                        assertThat(typeNested.type(), is("VARCHAR"));
+                        assertThat(typeNested.type()).isEqualTo("VARCHAR");
 
                         var countNested = itemsField.nestedFields().stream()
                                 .filter(f -> f.name().equals("count"))
                                 .findFirst()
                                 .orElseThrow();
-                        assertThat(countNested.type(), is("BIGINT"));
+                        assertThat(countNested.type()).isEqualTo("BIGINT");
                     })
                     .verifyComplete();
         }
@@ -326,19 +322,19 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.fields(), hasSize(1));
+                        assertThat(schema.fields()).hasSize(1);
 
                         var personField = findField(schema, "person");
-                        assertThat(personField.type(), is("STRUCT"));
-                        assertThat(personField.hasNestedFields(), is(true));
+                        assertThat(personField.type()).isEqualTo("STRUCT");
+                        assertThat(personField.hasNestedFields()).isTrue();
 
                         var locationField = personField.nestedFields().stream()
                                 .filter(f -> f.name().equals("location"))
                                 .findFirst()
                                 .orElseThrow();
-                        assertThat(locationField.type(), is("STRUCT"));
-                        assertThat(locationField.hasNestedFields(), is(true));
-                        assertThat(locationField.nestedFields(), hasSize(2));
+                        assertThat(locationField.type()).isEqualTo("STRUCT");
+                        assertThat(locationField.hasNestedFields()).isTrue();
+                        assertThat(locationField.nestedFields()).hasSize(2);
                     })
                     .verifyComplete();
         }
@@ -368,8 +364,8 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.hasFields(), is(true));
-                        assertThat(findField(schema, "id").type(), is("BIGINT"));
+                        assertThat(schema.hasFields()).isTrue();
+                        assertThat(findField(schema, "id").type()).isEqualTo("BIGINT");
                     })
                     .verifyComplete();
         }
@@ -420,22 +416,22 @@ class DuckDbSourceIntrospectorTest {
         @Test
         void parseFieldDescriptor_scalarTypes_returnsLeafDescriptor() {
             var varchar = DuckDbSourceIntrospector.parseFieldDescriptor("col", "VARCHAR", true);
-            assertThat(varchar.name(), is("col"));
-            assertThat(varchar.type(), is("VARCHAR"));
-            assertThat(varchar.nullable(), is(true));
-            assertThat(varchar.iterable(), is(false));
-            assertThat(varchar.hasNestedFields(), is(false));
+            assertThat(varchar.name()).isEqualTo("col");
+            assertThat(varchar.type()).isEqualTo("VARCHAR");
+            assertThat(varchar.nullable()).isTrue();
+            assertThat(varchar.iterable()).isFalse();
+            assertThat(varchar.hasNestedFields()).isFalse();
         }
 
         @Test
         void parseFieldDescriptor_structType_returnsNestedDescriptor() {
             var struct =
                     DuckDbSourceIntrospector.parseFieldDescriptor("addr", "STRUCT(city VARCHAR, zip INTEGER)", null);
-            assertThat(struct.name(), is("addr"));
-            assertThat(struct.type(), is("STRUCT"));
-            assertThat(struct.iterable(), is(false));
-            assertThat(struct.hasNestedFields(), is(true));
-            assertThat(struct.nestedFields(), hasSize(2));
+            assertThat(struct.name()).isEqualTo("addr");
+            assertThat(struct.type()).isEqualTo("STRUCT");
+            assertThat(struct.iterable()).isFalse();
+            assertThat(struct.hasNestedFields()).isTrue();
+            assertThat(struct.nestedFields()).hasSize(2);
         }
 
         @Test
@@ -443,105 +439,104 @@ class DuckDbSourceIntrospectorTest {
             // DuckDB quotes reserved words like "type" in STRUCT definitions
             var struct = DuckDbSourceIntrospector.parseFieldDescriptor(
                     "event", "STRUCT(\"type\" VARCHAR, count BIGINT)", null);
-            assertThat(struct.type(), is("STRUCT"));
-            assertThat(struct.hasNestedFields(), is(true));
+            assertThat(struct.type()).isEqualTo("STRUCT");
+            assertThat(struct.hasNestedFields()).isTrue();
 
             var typeField = struct.nestedFields().stream()
                     .filter(f -> f.name().equals("type"))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("Expected field named 'type'"));
-            assertThat(typeField.type(), is("VARCHAR"));
+            assertThat(typeField.type()).isEqualTo("VARCHAR");
         }
 
         @Test
         void parseFieldDescriptor_listType_bracketSyntax_returnsIterableDescriptor() {
             var list = DuckDbSourceIntrospector.parseFieldDescriptor("tags", "VARCHAR[]", null);
-            assertThat(list.name(), is("tags"));
-            assertThat(list.iterable(), is(true));
-            assertThat(list.hasNestedFields(), is(false));
+            assertThat(list.name()).isEqualTo("tags");
+            assertThat(list.iterable()).isTrue();
+            assertThat(list.hasNestedFields()).isFalse();
         }
 
         @Test
         void parseFieldDescriptor_listType_parenSyntax_returnsIterableDescriptor() {
             var list = DuckDbSourceIntrospector.parseFieldDescriptor("tags", "LIST(VARCHAR)", null);
-            assertThat(list.name(), is("tags"));
-            assertThat(list.iterable(), is(true));
-            assertThat(list.hasNestedFields(), is(false));
+            assertThat(list.name()).isEqualTo("tags");
+            assertThat(list.iterable()).isTrue();
+            assertThat(list.hasNestedFields()).isFalse();
         }
 
         @Test
         void parseFieldDescriptor_listOfStruct_bracketSyntax_returnsIterableWithNestedFields() {
             var list = DuckDbSourceIntrospector.parseFieldDescriptor(
                     "items", "STRUCT(name VARCHAR, count BIGINT)[]", null);
-            assertThat(list.name(), is("items"));
-            assertThat(list.iterable(), is(true));
-            assertThat(list.hasNestedFields(), is(true));
-            assertThat(list.nestedFields(), hasSize(2));
+            assertThat(list.name()).isEqualTo("items");
+            assertThat(list.iterable()).isTrue();
+            assertThat(list.hasNestedFields()).isTrue();
+            assertThat(list.nestedFields()).hasSize(2);
         }
 
         @Test
         void parseFieldDescriptor_listOfStruct_parenSyntax_returnsIterableWithNestedFields() {
             var list = DuckDbSourceIntrospector.parseFieldDescriptor(
                     "items", "LIST(STRUCT(name VARCHAR, count BIGINT))", null);
-            assertThat(list.name(), is("items"));
-            assertThat(list.iterable(), is(true));
-            assertThat(list.hasNestedFields(), is(true));
-            assertThat(list.nestedFields(), hasSize(2));
+            assertThat(list.name()).isEqualTo("items");
+            assertThat(list.iterable()).isTrue();
+            assertThat(list.hasNestedFields()).isTrue();
+            assertThat(list.nestedFields()).hasSize(2);
         }
 
         @Test
         void parseFieldDescriptor_nullType_returnsLeafWithNullType() {
             var field = DuckDbSourceIntrospector.parseFieldDescriptor("unknown", null, null);
-            assertThat(field.name(), is("unknown"));
-            assertThat(field.getType().isEmpty(), is(true));
-            assertThat(field.iterable(), is(false));
+            assertThat(field.name()).isEqualTo("unknown");
+            assertThat(field.getType()).isEmpty();
+            assertThat(field.iterable()).isFalse();
         }
 
         @Test
         void splitTopLevelCommas_simpleFields_splitsCorrectly() {
             var parts = DuckDbSourceIntrospector.splitTopLevelCommas("a INTEGER, b VARCHAR");
-            assertThat(parts, hasSize(2));
-            assertThat(parts, contains("a INTEGER", " b VARCHAR"));
+            assertThat(parts).hasSize(2).containsExactly("a INTEGER", " b VARCHAR");
         }
 
         @Test
         void splitTopLevelCommas_singleField_returnsSingleElementList() {
             var parts = DuckDbSourceIntrospector.splitTopLevelCommas("a INTEGER");
-            assertThat(parts, hasSize(1));
-            assertThat(parts.get(0), is("a INTEGER"));
+            assertThat(parts).hasSize(1);
+            assertThat(parts.get(0)).isEqualTo("a INTEGER");
         }
 
         @Test
         void splitTopLevelCommas_nestedStruct_doesNotSplitInsideParens() {
             var parts = DuckDbSourceIntrospector.splitTopLevelCommas("a INTEGER, b STRUCT(x VARCHAR, y INTEGER)");
-            assertThat(parts, hasSize(2));
-            assertThat(parts.get(1).trim(), is("b STRUCT(x VARCHAR, y INTEGER)"));
+            assertThat(parts).hasSize(2);
+            assertThat(parts.get(1).trim()).isEqualTo("b STRUCT(x VARCHAR, y INTEGER)");
         }
 
         @Test
         void splitTopLevelCommas_bracketSyntax_doesNotSplitInsideBrackets() {
             var parts = DuckDbSourceIntrospector.splitTopLevelCommas("tags VARCHAR[], id INTEGER");
-            assertThat(parts, hasSize(2));
-            assertThat(parts.get(0), is("tags VARCHAR[]"));
+            assertThat(parts).hasSize(2);
+            assertThat(parts.get(0)).isEqualTo("tags VARCHAR[]");
         }
 
         @Test
         void parseStructFields_parsesNestedStructCorrectly() {
             var fields = DuckDbSourceIntrospector.parseStructFields("name VARCHAR, info STRUCT(x INTEGER, y INTEGER)");
-            assertThat(fields, hasSize(2));
-            assertThat(fields.get(0).name(), is("name"));
-            assertThat(fields.get(0).type(), is("VARCHAR"));
-            assertThat(fields.get(1).name(), is("info"));
-            assertThat(fields.get(1).type(), is("STRUCT"));
-            assertThat(fields.get(1).hasNestedFields(), is(true));
+            assertThat(fields).hasSize(2);
+            assertThat(fields.get(0).name()).isEqualTo("name");
+            assertThat(fields.get(0).type()).isEqualTo("VARCHAR");
+            assertThat(fields.get(1).name()).isEqualTo("info");
+            assertThat(fields.get(1).type()).isEqualTo("STRUCT");
+            assertThat(fields.get(1).hasNestedFields()).isTrue();
         }
 
         @Test
         void parseStructFields_entryWithNoSpace_createsLeafWithNoType() {
             var fields = DuckDbSourceIntrospector.parseStructFields("justAName");
-            assertThat(fields, hasSize(1));
-            assertThat(fields.get(0).name(), is("justAName"));
-            assertThat(fields.get(0).getType().isEmpty(), is(true));
+            assertThat(fields).hasSize(1);
+            assertThat(fields.get(0).name()).isEqualTo("justAName");
+            assertThat(fields.get(0).getType()).isEmpty();
         }
     }
 
@@ -566,11 +561,11 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.hasFields(), is(true));
+                        assertThat(schema.hasFields()).isTrue();
                         var notNullConstraints = schema.constraints().stream()
                                 .filter(c -> c.type() == ConstraintDescriptor.ConstraintType.NOT_NULL)
                                 .toList();
-                        assertThat(notNullConstraints, is(empty()));
+                        assertThat(notNullConstraints).isEmpty();
                     })
                     .verifyComplete();
         }
@@ -588,17 +583,17 @@ class DuckDbSourceIntrospectorTest {
 
                 StepVerifier.create(introspector.introspect(logicalSource, null))
                         .assertNext(schema -> {
-                            assertThat(schema.hasFields(), is(true));
-                            assertThat(schema.fields(), hasSize(2));
+                            assertThat(schema.hasFields()).isTrue();
+                            assertThat(schema.fields()).hasSize(2);
 
-                            assertThat(findField(schema, "id").type(), is("INTEGER"));
-                            assertThat(findField(schema, "name").type(), is("VARCHAR"));
+                            assertThat(findField(schema, "id").type()).isEqualTo("INTEGER");
+                            assertThat(findField(schema, "name").type()).isEqualTo("VARCHAR");
 
                             var pkConstraints = schema.constraints().stream()
                                     .filter(c -> c.type() == ConstraintDescriptor.ConstraintType.PRIMARY_KEY)
                                     .toList();
-                            assertThat(pkConstraints, hasSize(1));
-                            assertThat(pkConstraints.get(0).columns(), contains("id"));
+                            assertThat(pkConstraints).hasSize(1);
+                            assertThat(pkConstraints.get(0).columns()).containsExactly("id");
                         })
                         .verifyComplete();
             } finally {
@@ -624,8 +619,8 @@ class DuckDbSourceIntrospectorTest {
                             var uniqueConstraints = schema.constraints().stream()
                                     .filter(c -> c.type() == ConstraintDescriptor.ConstraintType.UNIQUE)
                                     .toList();
-                            assertThat(uniqueConstraints, hasSize(1));
-                            assertThat(uniqueConstraints.get(0).columns(), contains("email"));
+                            assertThat(uniqueConstraints).hasSize(1);
+                            assertThat(uniqueConstraints.get(0).columns()).containsExactly("email");
                         })
                         .verifyComplete();
             } finally {
@@ -652,9 +647,9 @@ class DuckDbSourceIntrospectorTest {
                             var pkConstraints = schema.constraints().stream()
                                     .filter(c -> c.type() == ConstraintDescriptor.ConstraintType.PRIMARY_KEY)
                                     .toList();
-                            assertThat(pkConstraints, hasSize(1));
-                            assertThat(pkConstraints.get(0).columns(), hasSize(2));
-                            assertThat(pkConstraints.get(0).columns(), contains("a", "b"));
+                            assertThat(pkConstraints).hasSize(1);
+                            assertThat(pkConstraints.get(0).columns()).hasSize(2);
+                            assertThat(pkConstraints.get(0).columns()).containsExactly("a", "b");
                         })
                         .verifyComplete();
             } finally {
@@ -681,14 +676,14 @@ class DuckDbSourceIntrospectorTest {
                             var pkConstraints = schema.constraints().stream()
                                     .filter(c -> c.type() == ConstraintDescriptor.ConstraintType.PRIMARY_KEY)
                                     .toList();
-                            assertThat(pkConstraints, hasSize(1));
-                            assertThat(pkConstraints.get(0).columns(), contains("id"));
+                            assertThat(pkConstraints).hasSize(1);
+                            assertThat(pkConstraints.get(0).columns()).containsExactly("id");
 
                             var uniqueConstraints = schema.constraints().stream()
                                     .filter(c -> c.type() == ConstraintDescriptor.ConstraintType.UNIQUE)
                                     .toList();
-                            assertThat(uniqueConstraints, hasSize(1));
-                            assertThat(uniqueConstraints.get(0).columns(), contains("email"));
+                            assertThat(uniqueConstraints).hasSize(1);
+                            assertThat(uniqueConstraints.get(0).columns()).containsExactly("email");
                         })
                         .verifyComplete();
             } finally {
@@ -714,8 +709,8 @@ class DuckDbSourceIntrospectorTest {
                             var notNullConstraints = schema.constraints().stream()
                                     .filter(c -> c.type() == ConstraintDescriptor.ConstraintType.NOT_NULL)
                                     .toList();
-                            assertThat(notNullConstraints, hasSize(1));
-                            assertThat(notNullConstraints.get(0).columns(), contains("id"));
+                            assertThat(notNullConstraints).hasSize(1);
+                            assertThat(notNullConstraints.get(0).columns()).containsExactly("id");
                         })
                         .verifyComplete();
             } finally {
@@ -800,8 +795,8 @@ class DuckDbSourceIntrospectorTest {
             var factory = new DuckDbSourceIntrospectorFactory(connection);
 
             var match = factory.match(logicalSource);
-            assertThat(match.isPresent(), is(true));
-            assertThat(match.get().getMatchScore().getScore(), is(2));
+            assertThat(match).isPresent();
+            assertThat(match.get().getMatchScore().getScore()).isEqualTo(2);
         }
 
         @Test
@@ -810,8 +805,8 @@ class DuckDbSourceIntrospectorTest {
             var factory = new DuckDbSourceIntrospectorFactory(connection);
 
             var match = factory.match(logicalSource);
-            assertThat(match.isPresent(), is(true));
-            assertThat(match.get().getMatchScore().getScore(), is(2));
+            assertThat(match).isPresent();
+            assertThat(match.get().getMatchScore().getScore()).isEqualTo(2);
         }
 
         @Test
@@ -820,8 +815,8 @@ class DuckDbSourceIntrospectorTest {
             var factory = new DuckDbSourceIntrospectorFactory(connection);
 
             var match = factory.match(logicalSource);
-            assertThat(match.isPresent(), is(true));
-            assertThat(match.get().getMatchScore().getScore(), is(2));
+            assertThat(match).isPresent();
+            assertThat(match.get().getMatchScore().getScore()).isEqualTo(2);
         }
 
         @Test
@@ -833,7 +828,7 @@ class DuckDbSourceIntrospectorTest {
             lenient().when(logicalSource.getReferenceFormulation()).thenReturn(refFormulation);
 
             var factory = new DuckDbSourceIntrospectorFactory(connection);
-            assertThat(factory.match(logicalSource).isPresent(), is(true));
+            assertThat(factory.match(logicalSource)).isPresent();
         }
 
         @Test
@@ -845,7 +840,7 @@ class DuckDbSourceIntrospectorTest {
             lenient().when(logicalSource.getReferenceFormulation()).thenReturn(refFormulation);
 
             var factory = new DuckDbSourceIntrospectorFactory(connection);
-            assertThat(factory.match(logicalSource).isPresent(), is(true));
+            assertThat(factory.match(logicalSource)).isPresent();
         }
 
         @Test
@@ -859,7 +854,7 @@ class DuckDbSourceIntrospectorTest {
             var factory = new DuckDbSourceIntrospectorFactory(connection);
 
             var match = factory.match(logicalSource);
-            assertThat(match.isPresent(), is(false));
+            assertThat(match).isNotPresent();
         }
 
         @Test
@@ -870,7 +865,7 @@ class DuckDbSourceIntrospectorTest {
             var factory = new DuckDbSourceIntrospectorFactory(connection);
 
             var match = factory.match(logicalSource);
-            assertThat(match.isPresent(), is(false));
+            assertThat(match).isNotPresent();
         }
 
         @Test
@@ -878,7 +873,7 @@ class DuckDbSourceIntrospectorTest {
             try (var factory = new DuckDbSourceIntrospectorFactory()) {
                 var logicalSource = createJsonLogicalSource("/dummy.json", null);
                 var match = factory.match(logicalSource);
-                assertThat(match.isPresent(), is(true));
+                assertThat(match).isPresent();
             }
         }
     }
@@ -900,8 +895,8 @@ class DuckDbSourceIntrospectorTest {
 
             StepVerifier.create(introspector.introspect(logicalSource, null))
                     .assertNext(schema -> {
-                        assertThat(schema.fields(), hasSize(1));
-                        assertThat(schema.constraints(), is(empty()));
+                        assertThat(schema.fields()).hasSize(1);
+                        assertThat(schema.constraints()).isEmpty();
                     })
                     .verifyComplete();
         }

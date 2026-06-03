@@ -1,8 +1,7 @@
 package io.carml.logicalsourceresolver.sourceresolver;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -14,7 +13,7 @@ import io.carml.model.impl.CarmlFilePath;
 import io.carml.vocab.Rdf.Rml;
 import java.io.IOException;
 import java.net.MalformedURLException;
-import java.net.URL;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -47,7 +46,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("foo,bar,baz"));
+                        assertThat(actual).startsWith("foo,bar,baz");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -75,7 +74,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("foo,bar,baz"));
+                        assertThat(actual).startsWith("foo,bar,baz");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -102,7 +101,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("foo,bar,baz"));
+                        assertThat(actual).startsWith("foo,bar,baz");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -129,7 +128,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("baz,bar,foo"));
+                        assertThat(actual).startsWith("baz,bar,foo");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -157,7 +156,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("foo,bar,baz"));
+                        assertThat(actual).startsWith("foo,bar,baz");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -181,7 +180,7 @@ class InternalFileResolverTest {
         var exception = assertThrows(SourceResolverException.class, () -> resolver.resolve(source, mapping));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("Could not resolve classpath resource foo/input.csv for source"));
+        assertThat(exception.getMessage()).startsWith("Could not resolve classpath resource foo/input.csv for source");
     }
 
     @Test
@@ -208,7 +207,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("foo,bar,baz"));
+                        assertThat(actual).startsWith("foo,bar,baz");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -239,9 +238,8 @@ class InternalFileResolverTest {
         var exception = assertThrows(SourceResolverException.class, () -> resolver.resolve(source, mapping));
 
         // Then
-        assertThat(
-                exception.getMessage(),
-                startsWith("Multiple mapping directories found, where only one was expected, for source"));
+        assertThat(exception.getMessage())
+                .startsWith("Multiple mapping directories found, where only one was expected, for source");
     }
 
     @Test
@@ -262,7 +260,7 @@ class InternalFileResolverTest {
         var exception = assertThrows(SourceResolverException.class, () -> resolver.resolve(source, mapping));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("No mapping file paths provided for source"));
+        assertThat(exception.getMessage()).startsWith("No mapping file paths provided for source");
     }
 
     @Test
@@ -286,7 +284,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("baz,bar,foo"));
+                        assertThat(actual).startsWith("baz,bar,foo");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -298,7 +296,7 @@ class InternalFileResolverTest {
     @Test
     @SuppressWarnings("ReactiveStreamsUnusedPublisher")
     void givenAbsolutePathStringAndPathRelativeToWorkingDir_whenResolve_thenTreatAsAbsoluteAndThrowIfMissing() {
-        // Absolute rml:path values bypass rml:root resolution. The legacy behaviour of stripping
+        // Absolute rml:path values bypass rml:root resolution. The legacy behavior of stripping
         // a leading slash and re-anchoring against the working directory is incorrect; the
         // resolver now hands the absolute path through verbatim so the caller observes a normal
         // file-not-found error when the path does not exist on disk.
@@ -316,7 +314,7 @@ class InternalFileResolverTest {
         var exception = assertThrows(SourceResolverException.class, () -> resolver.resolve(source, mapping));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("File does not exist at path"));
+        assertThat(exception.getMessage()).startsWith("File does not exist at path");
     }
 
     @Test
@@ -336,7 +334,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("baz,bar,foo"));
+                        assertThat(actual).startsWith("baz,bar,foo");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -361,7 +359,7 @@ class InternalFileResolverTest {
         var exception = assertThrows(SourceResolverException.class, () -> resolver.resolve(source, mapping));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("File does not exist at path"));
+        assertThat(exception.getMessage()).startsWith("File does not exist at path");
     }
 
     @Test
@@ -383,7 +381,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("foo,bar,baz"));
+                        assertThat(actual).startsWith("foo,bar,baz");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -409,7 +407,7 @@ class InternalFileResolverTest {
                 .expectNextMatches(inputStream -> {
                     try {
                         var actual = IOUtils.toString(inputStream, UTF_8);
-                        assertThat(actual, startsWith("foo,bar,baz"));
+                        assertThat(actual).startsWith("foo,bar,baz");
                         return true;
                     } catch (IOException e) {
                         throw new RuntimeException(e);
@@ -424,14 +422,14 @@ class InternalFileResolverTest {
         var source = CarmlDcatDistribution.builder().build();
         var mapping = Mapping.builder().build();
         var resolver = InternalFileResolver.builder()
-                .url(new URL("https://example.foo/bar.csv"))
+                .url(URI.create("https://example.foo/bar.csv").toURL())
                 .build();
 
         try (MockedStatic<GetHttpUrl> getHttpUrlMockedStatic = Mockito.mockStatic(GetHttpUrl.class)) {
             var getHttpUrl = mock(GetHttpUrl.class);
             getHttpUrlMockedStatic.when(GetHttpUrl::getInstance).thenReturn(getHttpUrl);
 
-            when(getHttpUrl.apply(new URL("https://example.foo/bar.csv")))
+            when(getHttpUrl.apply(URI.create("https://example.foo/bar.csv").toURL()))
                     .thenReturn(Mono.just(IOUtils.toInputStream("foo,bar,baz", UTF_8)));
 
             // When
@@ -442,7 +440,7 @@ class InternalFileResolverTest {
                     .expectNextMatches(inputStream -> {
                         try {
                             var actual = IOUtils.toString(inputStream, UTF_8);
-                            assertThat(actual, startsWith("foo,bar,baz"));
+                            assertThat(actual).startsWith("foo,bar,baz");
                             return true;
                         } catch (IOException e) {
                             throw new RuntimeException(e);
@@ -458,14 +456,15 @@ class InternalFileResolverTest {
         // Given
         var source = CarmlDcatDistribution.builder().build();
         var mapping = Mapping.builder().build();
-        var resolver =
-                InternalFileResolver.builder().url(new URL("ftp://foo/bar")).build();
+        var resolver = InternalFileResolver.builder()
+                .url(URI.create("ftp://foo/bar").toURL())
+                .build();
 
         // When
         var exception = assertThrows(SourceResolverException.class, () -> resolver.resolve(source, mapping));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("Unsupported protocol ftp for source"));
+        assertThat(exception.getMessage()).startsWith("Unsupported protocol ftp for source");
     }
 
     @Test
@@ -480,7 +479,7 @@ class InternalFileResolverTest {
         var exception = assertThrows(SourceResolverException.class, () -> resolver.resolve(source, mapping));
 
         // Then
-        assertThat(exception.getMessage(), startsWith("No path or URL provided for source"));
+        assertThat(exception.getMessage()).startsWith("No path or URL provided for source");
     }
 
     private Path createTestFile(Path path, String resourceLocation) {

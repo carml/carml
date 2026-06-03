@@ -1,9 +1,6 @@
 package io.carml.engine.rdf.cc;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.greaterThan;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.ArrayList;
@@ -50,7 +47,7 @@ class RdfCollectionsAndContainersStreamingTest {
         var statements = Flux.from(rdfContainer.getResults()).count().block();
         assertNotNull(statements);
         // 1 type triple + 100,000 member triples
-        assertThat(statements, is(equalTo(100_001L)));
+        assertThat(statements).isEqualTo(100_001L);
     }
 
     @Test
@@ -70,7 +67,7 @@ class RdfCollectionsAndContainersStreamingTest {
         var statements = Flux.from(rdfList.getResults()).count().block();
         assertNotNull(statements);
         // For each of 100,000 elements: one rdf:first + one rdf:rest = 200,000 statements total
-        assertThat(statements, is(equalTo(200_000L)));
+        assertThat(statements).isEqualTo(200_000L);
     }
 
     @Test
@@ -93,10 +90,10 @@ class RdfCollectionsAndContainersStreamingTest {
         var firstFive =
                 Flux.from(rdfContainer.getResults()).take(5).collectList().block();
         assertNotNull(firstFive);
-        assertThat(firstFive.size(), is(5));
+        assertThat(firstFive).hasSize(5);
         // First emitted statement is the type triple, followed by member predicates rdf:_1...rdf:_4
-        assertThat(firstFive.get(0).getPredicate(), is(RDF.TYPE));
-        assertThat(firstFive.get(0).getObject(), is(RDF.BAG));
+        assertThat(firstFive.get(0).getPredicate()).isEqualTo(RDF.TYPE);
+        assertThat(firstFive.get(0).getObject()).isEqualTo(RDF.BAG);
     }
 
     @Test
@@ -112,20 +109,20 @@ class RdfCollectionsAndContainersStreamingTest {
 
         var statements = Flux.from(rdfContainer.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(statements.size(), is(4));
+        assertThat(statements).hasSize(4);
 
         var memberStatements = statements.stream()
                 .filter(s -> s.getPredicate().stringValue().startsWith(RDF.NAMESPACE + "_"))
                 .toList();
-        assertThat(memberStatements.size(), is(3));
+        assertThat(memberStatements).hasSize(3);
 
         // Members should be ordered _1, _2, _3 with values a, b, c
-        assertThat(memberStatements.get(0).getPredicate().stringValue(), is(RDF.NAMESPACE + "_1"));
-        assertThat(memberStatements.get(0).getObject(), is(VF.createLiteral("a")));
-        assertThat(memberStatements.get(1).getPredicate().stringValue(), is(RDF.NAMESPACE + "_2"));
-        assertThat(memberStatements.get(1).getObject(), is(VF.createLiteral("b")));
-        assertThat(memberStatements.get(2).getPredicate().stringValue(), is(RDF.NAMESPACE + "_3"));
-        assertThat(memberStatements.get(2).getObject(), is(VF.createLiteral("c")));
+        assertThat(memberStatements.get(0).getPredicate().stringValue()).isEqualTo(RDF.NAMESPACE + "_1");
+        assertThat(memberStatements.get(0).getObject()).isEqualTo(VF.createLiteral("a"));
+        assertThat(memberStatements.get(1).getPredicate().stringValue()).isEqualTo(RDF.NAMESPACE + "_2");
+        assertThat(memberStatements.get(1).getObject()).isEqualTo(VF.createLiteral("b"));
+        assertThat(memberStatements.get(2).getPredicate().stringValue()).isEqualTo(RDF.NAMESPACE + "_3");
+        assertThat(memberStatements.get(2).getObject()).isEqualTo(VF.createLiteral("c"));
     }
 
     @Test
@@ -144,9 +141,9 @@ class RdfCollectionsAndContainersStreamingTest {
         var restStatements = statements.stream()
                 .filter(s -> s.getPredicate().equals(RDF.REST))
                 .toList();
-        assertThat(restStatements.size(), is(2));
+        assertThat(restStatements).hasSize(2);
         // Last rdf:rest should point to rdf:nil
-        assertThat(restStatements.get(restStatements.size() - 1).getObject(), is(RDF.NIL));
+        assertThat(restStatements.get(restStatements.size() - 1).getObject()).isEqualTo(RDF.NIL);
     }
 
     @Test
@@ -172,9 +169,11 @@ class RdfCollectionsAndContainersStreamingTest {
         var emitted = Flux.from(rdfContainer.getResults()).count().block();
         long durationMs = (System.nanoTime() - start) / 1_000_000;
 
-        assertThat(emitted, is(equalTo(100_001L)));
+        assertThat(emitted).isEqualTo(100_001L);
         // 5-second ceiling is generous; healthy CI machines typically complete in <500ms.
-        assertThat("Streaming 100K-element container should complete well under 5s", durationMs < 5_000, is(true));
+        assertThat(durationMs)
+                .as("Streaming 100K-element container should complete well under 5s")
+                .isLessThan(5_000);
     }
 
     @Test
@@ -191,9 +190,9 @@ class RdfCollectionsAndContainersStreamingTest {
         var statements = Flux.from(rdfContainer.getResults()).collectList().block();
         assertNotNull(statements);
         // 1 type + 3 members
-        assertThat(statements.size(), is(equalTo(4)));
+        assertThat(statements).hasSize(4);
         // First-emitted is the type triple
-        assertThat(statements.get(0).getPredicate(), is(RDF.TYPE));
+        assertThat(statements.get(0).getPredicate()).isEqualTo(RDF.TYPE);
     }
 
     @Test
@@ -207,9 +206,9 @@ class RdfCollectionsAndContainersStreamingTest {
 
         var statements = Flux.from(rdfContainer.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(statements.size(), is(1));
-        assertThat(statements.get(0).getPredicate(), is(RDF.TYPE));
-        assertThat(statements.get(0).getObject(), is(RDF.BAG));
+        assertThat(statements).hasSize(1);
+        assertThat(statements.get(0).getPredicate()).isEqualTo(RDF.TYPE);
+        assertThat(statements.get(0).getObject()).isEqualTo(RDF.BAG);
     }
 
     @Test
@@ -222,7 +221,7 @@ class RdfCollectionsAndContainersStreamingTest {
 
         var statements = Flux.from(rdfList.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(statements.size(), is(0));
+        assertThat(statements).isEmpty();
     }
 
     @Test
@@ -244,11 +243,11 @@ class RdfCollectionsAndContainersStreamingTest {
                 .build();
 
         // The container exposes elements (the gathered values) directly, not a Model.
-        assertThat(rdfContainer.getElements().size(), is(equalTo(1000)));
+        assertThat(rdfContainer.getElements()).hasSize(1000);
 
         // Emission produces statements lazily on demand
         var emittedCount = Flux.from(rdfContainer.getResults()).count().block();
-        assertThat(emittedCount, is(equalTo(1001L)));
+        assertThat(emittedCount).isEqualTo(1001L);
     }
 
     @Test
@@ -267,14 +266,14 @@ class RdfCollectionsAndContainersStreamingTest {
 
         var statements = Flux.from(rdfContainer.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(statements.size(), is(equalTo(51)));
+        assertThat(statements).hasSize(51);
         // 50 distinct member predicates rdf:_1 through rdf:_50
         var memberPredicates = statements.stream()
                 .map(Statement::getPredicate)
                 .filter(predicate -> predicate.stringValue().startsWith(RDF.NAMESPACE + "_"))
                 .distinct()
                 .count();
-        assertThat(memberPredicates, is(equalTo(50L)));
+        assertThat(memberPredicates).isEqualTo(50L);
     }
 
     @Test
@@ -289,6 +288,6 @@ class RdfCollectionsAndContainersStreamingTest {
                 .build();
 
         var emitted = Flux.from(rdfContainer.getResults()).count().block();
-        assertThat(emitted, is(greaterThan(0L)));
+        assertThat(emitted).isGreaterThan(0L);
     }
 }

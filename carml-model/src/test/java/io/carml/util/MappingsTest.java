@@ -1,7 +1,6 @@
 package io.carml.util;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.model.Resource;
 import io.carml.model.TriplesMap;
@@ -27,8 +26,7 @@ class MappingsTest {
         // Then
         var filteredResourceIds = filtered.stream().map(Resource::getId).collect(Collectors.toSet());
 
-        assertThat(
-                filteredResourceIds,
-                containsInAnyOrder("http://example.org/TriplesMap", "http://example.org/FileSourceTM"));
+        assertThat(filteredResourceIds)
+                .containsExactlyInAnyOrder("http://example.org/TriplesMap", "http://example.org/FileSourceTM");
     }
 }

@@ -1,7 +1,6 @@
 package io.carml.util.benchmark;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.util.CartesianProduct;
 import java.util.List;
@@ -58,8 +57,8 @@ class CartesianProductGatherBenchmarkTest {
                 elapsedMillis,
                 heapDelta);
 
-        assertThat(count, is(TUPLES_TO_CONSUME));
-        assertThat(heapDelta < MAX_PEAK_HEAP_DELTA_BYTES, is(true));
+        assertThat(count).isEqualTo(TUPLES_TO_CONSUME);
+        assertThat(heapDelta).isLessThan(MAX_PEAK_HEAP_DELTA_BYTES);
     }
 
     private static long usedHeap() {

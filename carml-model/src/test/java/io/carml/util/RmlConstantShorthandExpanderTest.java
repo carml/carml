@@ -1,9 +1,6 @@
 package io.carml.util;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.core.Is.is;
-import static org.hamcrest.core.IsInstanceOf.instanceOf;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.collect.Iterators;
 import io.carml.vocab.Rdf.Rr;
@@ -35,7 +32,7 @@ class RmlConstantShorthandExpanderTest {
     Model model;
 
     @BeforeEach
-    public void setupModel() {
+    void setupModel() {
         model = new LinkedHashModel();
     }
 
@@ -72,29 +69,28 @@ class RmlConstantShorthandExpanderTest {
         Statement toExpand = VF.createStatement(TM, Rr.subject, SM, context);
         Model expanded = expandAndTestShorthandStatement(toExpand, Rr.subjectMap);
 
-        int nrOfstatementsWithContext =
+        int nrOfStatementsWithContext =
                 (int) expanded.stream().filter(st -> st.getContext() != null).count();
 
-        assertThat(nrOfstatementsWithContext, is(2));
+        assertThat(nrOfStatementsWithContext).isEqualTo(2);
 
-        assertThat(expanded.contexts().size(), is(1));
-        assertThat(expanded.contexts(), hasItem(context));
+        assertThat(expanded.contexts()).hasSize(1).contains(context);
     }
 
     private Model expandAndTestShorthandStatement(Statement toExpand, IRI expandedPredicate) {
         model.add(toExpand);
         Model expanded = SHORTHAND_EXPANDER.apply(model);
-        assertThat(expanded.size(), is(2));
+        assertThat(expanded).hasSize(2);
 
         Statement firstStatement = Iterators.getOnlyElement(
                 expanded.filter(null, expandedPredicate, null).iterator());
-        assertThat(firstStatement.getSubject(), is(toExpand.getSubject()));
-        assertThat(firstStatement.getObject(), instanceOf(BNode.class));
+        assertThat(firstStatement.getSubject()).isEqualTo(toExpand.getSubject());
+        assertThat(firstStatement.getObject()).isInstanceOf(BNode.class);
 
         Statement otherSt = Iterators.getOnlyElement(expanded.filter((Resource) firstStatement.getObject(), null, null)
                 .iterator());
-        assertThat(otherSt.getPredicate(), is(Rr.constant));
-        assertThat(otherSt.getObject(), is(toExpand.getObject()));
+        assertThat(otherSt.getPredicate()).isEqualTo(Rr.constant);
+        assertThat(otherSt.getObject()).isEqualTo(toExpand.getObject());
 
         return expanded;
     }

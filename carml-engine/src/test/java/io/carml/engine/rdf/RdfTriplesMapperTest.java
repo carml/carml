@@ -1,17 +1,10 @@
 package io.carml.engine.rdf;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Statements.statement;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.eclipse.rdf4j.model.util.Values.getValueFactory;
 import static org.eclipse.rdf4j.model.util.Values.iri;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.nullValue;
-import static org.hamcrest.Matchers.sameInstance;
-import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -78,9 +71,6 @@ class RdfTriplesMapperTest {
 
     @Mock
     private SubjectMap subjectMap;
-
-    @Mock
-    private TriplesMap triplesMap2;
 
     @Mock
     private TermGenerator<Resource> subjectGenerator2;
@@ -157,8 +147,8 @@ class RdfTriplesMapperTest {
         RdfTriplesMapper<?> rdfTriplesMapper = RdfTriplesMapper.of(triplesMap, logicalSourceResolver, rdfMappingConfig);
 
         // Then
-        assertThat(rdfTriplesMapper, is(not(nullValue())));
-        assertThat(rdfTriplesMapper.getTriplesMap(), is(triplesMap));
+        assertThat(rdfTriplesMapper).isNotNull();
+        assertThat(rdfTriplesMapper.getTriplesMap()).isEqualTo(triplesMap);
     }
 
     @Test
@@ -174,8 +164,8 @@ class RdfTriplesMapperTest {
         RdfTriplesMapper<?> rdfTriplesMapper = RdfTriplesMapper.of(triplesMap, logicalSourceResolver, rdfMapperConfig);
 
         // Then
-        assertThat(rdfTriplesMapper, is(not(nullValue())));
-        assertThat(rdfTriplesMapper.getTriplesMap(), is(triplesMap));
+        assertThat(rdfTriplesMapper).isNotNull();
+        assertThat(rdfTriplesMapper.getTriplesMap()).isEqualTo(triplesMap);
     }
 
     @Test
@@ -192,9 +182,8 @@ class RdfTriplesMapperTest {
                 () -> RdfTriplesMapper.of(triplesMap, logicalSourceResolver, rdfMapperConfig));
 
         // Then
-        assertThat(
-                exception.getMessage(),
-                startsWith("Subject map must be specified in triples map blank node resource _:triplesMap in:"));
+        assertThat(exception.getMessage())
+                .startsWith("Subject map must be specified in triples map blank node resource _:triplesMap in:");
     }
 
     @Test
@@ -495,9 +484,10 @@ class RdfTriplesMapperTest {
         var exception = assertThrows(TriplesMapperException.class, () -> rdfTriplesMapper.map(viewIteration));
 
         // Then
-        assertThat(exception.getMessage(), is("Error evaluating reference '$.name' in TriplesMap :studentMapping"));
-        assertThat(exception.getCause(), is(not(nullValue())));
-        assertThat(exception.getCause().getMessage(), containsString("nonExistentKey"));
+        assertThat(exception.getMessage())
+                .isEqualTo("Error evaluating reference '$.name' in TriplesMap :studentMapping");
+        assertThat(exception.getCause()).isNotNull();
+        assertThat(exception.getCause().getMessage()).contains("nonExistentKey");
     }
 
     @Test
@@ -537,9 +527,9 @@ class RdfTriplesMapperTest {
         var exception = assertThrows(TriplesMapperException.class, () -> rdfTriplesMapper.map(viewIteration));
 
         // Then — error message includes the bounded TermMap description from LogUtil.exception()
-        assertThat(exception.getMessage(), startsWith("Error evaluating reference '$.name' in "));
-        assertThat(exception.getMessage(), containsString("http://example.org/subjectMap1"));
-        assertThat(exception.getCause(), is(not(nullValue())));
+        assertThat(exception.getMessage()).startsWith("Error evaluating reference '$.name' in ");
+        assertThat(exception.getMessage()).contains("http://example.org/subjectMap1");
+        assertThat(exception.getCause()).isNotNull();
     }
 
     @Test
@@ -576,11 +566,10 @@ class RdfTriplesMapperTest {
         var exception = assertThrows(TriplesMapperException.class, () -> rdfTriplesMapper.map(viewIteration));
 
         // Then
-        assertThat(
-                exception.getMessage(),
-                is("Error evaluating field 'name' (reference '$.name') in TriplesMap :studentMapping"));
-        assertThat(exception.getCause(), is(not(nullValue())));
-        assertThat(exception.getCause().getMessage(), containsString("name"));
+        assertThat(exception.getMessage())
+                .isEqualTo("Error evaluating field 'name' (reference '$.name') in TriplesMap :studentMapping");
+        assertThat(exception.getCause()).isNotNull();
+        assertThat(exception.getCause().getMessage()).contains("name");
     }
 
     @Test
@@ -608,8 +597,8 @@ class RdfTriplesMapperTest {
 
         // When & Then — the original error propagates unchanged (not a TriplesMapperException)
         var exception = assertThrows(RuntimeException.class, () -> rdfTriplesMapper.map(viewIteration));
-        assertThat(exception, is(not(instanceOf(TriplesMapperException.class))));
-        assertThat(exception.getMessage(), containsString("nonExistentKey"));
+        assertThat(exception).isNotInstanceOf(TriplesMapperException.class);
+        assertThat(exception.getMessage()).contains("nonExistentKey");
     }
 
     @Test
@@ -639,8 +628,8 @@ class RdfTriplesMapperTest {
 
         // When & Then — no FieldOrigin match, so original error propagates unchanged
         var exception = assertThrows(RuntimeException.class, () -> rdfTriplesMapper.map(viewIteration));
-        assertThat(exception, is(not(instanceOf(TriplesMapperException.class))));
-        assertThat(exception.getMessage(), containsString("nonExistentKey"));
+        assertThat(exception).isNotInstanceOf(TriplesMapperException.class);
+        assertThat(exception.getMessage()).contains("nonExistentKey");
     }
 
     // --- Observer wiring ---
@@ -893,7 +882,7 @@ class RdfTriplesMapperTest {
         // logicalTargets is the empty set (neither the subject map nor the rdf:type/class terms
         // declare logical targets).
         verify(observer, times(2))
-                .onStatementGenerated(eq(resolvedMapping), isNull(), any(Statement.class), eq(Set.<LogicalTarget>of()));
+                .onStatementGenerated(eq(resolvedMapping), isNull(), any(Statement.class), eq(Set.of()));
     }
 
     @Test
@@ -931,8 +920,7 @@ class RdfTriplesMapperTest {
 
         // Then — source is the view iteration, not null.
         verify(observer)
-                .onStatementGenerated(
-                        eq(resolvedMapping), eq(viewIteration), any(Statement.class), eq(Set.<LogicalTarget>of()));
+                .onStatementGenerated(eq(resolvedMapping), eq(viewIteration), any(Statement.class), eq(Set.of()));
     }
 
     @Test
@@ -996,7 +984,7 @@ class RdfTriplesMapperTest {
         var firstResult = rdfTriplesMapper.map(logicalSourceRecord).blockFirst();
 
         // Then — the MappingResult is a plain MappedStatement (no wrapper decoration).
-        assertThat(firstResult, instanceOf(MappedStatement.class));
+        assertThat(firstResult).isInstanceOf(MappedStatement.class);
     }
 
     // --- Per-term-map provenance: LogicalTargets carried on the MappedValue surface to the
@@ -1048,7 +1036,7 @@ class RdfTriplesMapperTest {
         ArgumentCaptor<Set<LogicalTarget>> targetsCaptor = ArgumentCaptor.forClass(Set.class);
         verify(observer)
                 .onStatementGenerated(eq(resolvedMapping), isNull(), any(Statement.class), targetsCaptor.capture());
-        assertThat(targetsCaptor.getValue(), is(Set.of(logicalTarget)));
+        assertThat(targetsCaptor.getValue()).isEqualTo(Set.of(logicalTarget));
     }
 
     // --- MergeableMappingResult bypass ---
@@ -1088,7 +1076,7 @@ class RdfTriplesMapperTest {
 
         // Then — same instance returned (identity bypass), preserving the
         // `instanceof MergeableMappingResult` check downstream.
-        assertThat(result, sameInstance(mergeable));
+        assertThat(result).isSameAs(mergeable);
 
         // And — subscribing the bypassed result must NOT fire the observer.
         StepVerifier.create(reactor.core.publisher.Flux.from(result.getResults()))

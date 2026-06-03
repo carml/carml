@@ -1,8 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.FileInputStream;
@@ -98,13 +96,12 @@ class DuckDbDirectSerializerTest {
             var count = DuckDbDirectSerializer.serialize(
                     connection, "SELECT * FROM nt_test WHERE object_type = 'IRI'", "nt", outputPath);
 
-            assertThat(count, is(1L));
+            assertThat(count).isEqualTo(1L);
             var lines = Files.readAllLines(outputPath);
-            assertThat(lines.size(), is(1));
-            assertThat(
-                    lines.get(0),
-                    is(
-                            "<http://example.org/s1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> ."));
+            assertThat(lines).hasSize(1);
+            assertThat(lines.get(0))
+                    .isEqualTo(
+                            "<http://example.org/s1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> .");
         }
 
         static Stream<Arguments> literalVariants() {
@@ -131,9 +128,9 @@ class DuckDbDirectSerializerTest {
 
             var count = DuckDbDirectSerializer.serialize(connection, query, "nt", outputPath);
 
-            assertThat(count, is(1L));
+            assertThat(count).isEqualTo(1L);
             var lines = Files.readAllLines(outputPath);
-            assertThat(lines.get(0), is(expectedLine));
+            assertThat(lines.get(0)).isEqualTo(expectedLine);
         }
 
         @Test
@@ -142,9 +139,9 @@ class DuckDbDirectSerializerTest {
 
             var count = DuckDbDirectSerializer.serialize(connection, "SELECT * FROM nt_test", "nt", outputPath);
 
-            assertThat(count, is(4L));
+            assertThat(count).isEqualTo(4L);
             var lines = Files.readAllLines(outputPath);
-            assertThat(lines.size(), is(4));
+            assertThat(lines).hasSize(4);
         }
 
         @Test
@@ -154,7 +151,7 @@ class DuckDbDirectSerializerTest {
             DuckDbDirectSerializer.serialize(connection, "SELECT * FROM nt_test", "nt", outputPath);
 
             var model = parseNTriples(outputPath);
-            assertThat(model.size(), is(4));
+            assertThat(model).hasSize(4);
         }
     }
 
@@ -180,12 +177,11 @@ class DuckDbDirectSerializerTest {
                     "nq",
                     outputPath);
 
-            assertThat(count, is(1L));
+            assertThat(count).isEqualTo(1L);
             var lines = Files.readAllLines(outputPath);
-            assertThat(
-                    lines.get(0),
-                    is(
-                            "<http://example.org/s1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> <http://example.org/graph1> ."));
+            assertThat(lines.get(0))
+                    .isEqualTo(
+                            "<http://example.org/s1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Person> <http://example.org/graph1> .");
         }
 
         @Test
@@ -195,10 +191,10 @@ class DuckDbDirectSerializerTest {
             var count = DuckDbDirectSerializer.serialize(
                     connection, "SELECT * FROM nq_test WHERE graph IS NULL", "nq", outputPath);
 
-            assertThat(count, is(1L));
+            assertThat(count).isEqualTo(1L);
             var lines = Files.readAllLines(outputPath);
             // When graph is NULL in N-Quads, line looks like N-Triple (no graph field)
-            assertThat(lines.get(0), is("<http://example.org/s1> <http://example.org/label> \"Bob\" ."));
+            assertThat(lines.get(0)).isEqualTo("<http://example.org/s1> <http://example.org/label> \"Bob\" .");
         }
 
         @Test
@@ -207,9 +203,9 @@ class DuckDbDirectSerializerTest {
 
             var count = DuckDbDirectSerializer.serialize(connection, "SELECT * FROM nq_test", "nq", outputPath);
 
-            assertThat(count, is(3L));
+            assertThat(count).isEqualTo(3L);
             var lines = Files.readAllLines(outputPath);
-            assertThat(lines.size(), is(3));
+            assertThat(lines).hasSize(3);
         }
 
         @Test
@@ -219,7 +215,7 @@ class DuckDbDirectSerializerTest {
             DuckDbDirectSerializer.serialize(connection, "SELECT * FROM nq_test", "nq", outputPath);
 
             var model = parseNQuads(outputPath);
-            assertThat(model.size(), is(3));
+            assertThat(model).hasSize(3);
         }
     }
 
@@ -241,9 +237,9 @@ class DuckDbDirectSerializerTest {
             var count = DuckDbDirectSerializer.serialize(
                     connection, "SELECT * FROM bnode_test WHERE subject LIKE '_:%'", "nt", outputPath);
 
-            assertThat(count, is(1L));
+            assertThat(count).isEqualTo(1L);
             var lines = Files.readAllLines(outputPath);
-            assertThat(lines.get(0), is("_:b1 <http://example.org/name> \"Alice\" ."));
+            assertThat(lines.get(0)).isEqualTo("_:b1 <http://example.org/name> \"Alice\" .");
         }
 
         @Test
@@ -253,9 +249,9 @@ class DuckDbDirectSerializerTest {
             var count = DuckDbDirectSerializer.serialize(
                     connection, "SELECT * FROM bnode_test WHERE object_type = 'BNODE'", "nt", outputPath);
 
-            assertThat(count, is(1L));
+            assertThat(count).isEqualTo(1L);
             var lines = Files.readAllLines(outputPath);
-            assertThat(lines.get(0), is("<http://example.org/s1> <http://example.org/knows> _:b2 ."));
+            assertThat(lines.get(0)).isEqualTo("<http://example.org/s1> <http://example.org/knows> _:b2 .");
         }
 
         @Test
@@ -265,7 +261,7 @@ class DuckDbDirectSerializerTest {
             DuckDbDirectSerializer.serialize(connection, "SELECT * FROM bnode_test", "nt", outputPath);
 
             var model = parseNTriples(outputPath);
-            assertThat(model.size(), is(2));
+            assertThat(model).hasSize(2);
         }
     }
 
@@ -309,7 +305,7 @@ class DuckDbDirectSerializerTest {
                 DuckDbDirectSerializer.serialize(connection, "SELECT * FROM escape_test", "nt", outputPath);
 
                 var content = Files.readString(outputPath).trim();
-                assertThat(content, is(expectedLine));
+                assertThat(content).isEqualTo(expectedLine);
             } finally {
                 try (var stmt = connection.createStatement()) {
                     stmt.execute("DELETE FROM escape_test");
@@ -328,7 +324,8 @@ class DuckDbDirectSerializerTest {
                 DuckDbDirectSerializer.serialize(connection, "SELECT * FROM escape_test", "nt", outputPath);
 
                 var content = Files.readString(outputPath);
-                assertThat(content.trim(), is("<http://example.org/s1> <http://example.org/text> \"line1\\nline2\" ."));
+                assertThat(content.trim())
+                        .isEqualTo("<http://example.org/s1> <http://example.org/text> \"line1\\nline2\" .");
             } finally {
                 try (var stmt = connection.createStatement()) {
                     stmt.execute("DELETE FROM escape_test");
@@ -348,9 +345,9 @@ class DuckDbDirectSerializerTest {
                 DuckDbDirectSerializer.serialize(connection, "SELECT * FROM escape_test", "nt", outputPath);
 
                 var content = Files.readString(outputPath);
-                assertThat(
-                        content.trim(),
-                        is("<http://example.org/s1> <http://example.org/text> \"he said \\\"hi\\\\\\n\\there\\\"\" ."));
+                assertThat(content.trim())
+                        .isEqualTo(
+                                "<http://example.org/s1> <http://example.org/text> \"he said \\\"hi\\\\\\n\\there\\\"\" .");
             } finally {
                 try (var stmt = connection.createStatement()) {
                     stmt.execute("DELETE FROM escape_test");
@@ -373,7 +370,7 @@ class DuckDbDirectSerializerTest {
                 DuckDbDirectSerializer.serialize(connection, "SELECT * FROM escape_test", "nt", outputPath);
 
                 var model = parseNTriples(outputPath);
-                assertThat(model.size(), is(3));
+                assertThat(model).hasSize(3);
             } finally {
                 try (var stmt = connection.createStatement()) {
                     stmt.execute("DELETE FROM escape_test");
@@ -393,8 +390,8 @@ class DuckDbDirectSerializerTest {
                     IllegalArgumentException.class,
                     () -> DuckDbDirectSerializer.serialize(connection, "SELECT 1", "turtle", outputPath));
 
-            assertThat(exception.getMessage(), containsString("Unsupported RDF format"));
-            assertThat(exception.getMessage(), containsString("turtle"));
+            assertThat(exception.getMessage()).contains("Unsupported RDF format");
+            assertThat(exception.getMessage()).contains("turtle");
         }
 
         @Test
@@ -452,10 +449,10 @@ class DuckDbDirectSerializerTest {
 
             var count = DuckDbDirectSerializer.serialize(connection, "SELECT * FROM empty_test", "nt", outputPath);
 
-            assertThat(count, is(0L));
-            assertThat(Files.exists(outputPath), is(true));
+            assertThat(count).isZero();
+            assertThat(Files.exists(outputPath)).isTrue();
             var content = Files.readString(outputPath);
-            assertThat(content.isEmpty(), is(true));
+            assertThat(content).isEmpty();
         }
     }
 
@@ -464,13 +461,13 @@ class DuckDbDirectSerializerTest {
 
         @Test
         void columnConstants_haveExpectedValues() {
-            assertThat(DuckDbDirectSerializer.SUBJECT_COL, is("subject"));
-            assertThat(DuckDbDirectSerializer.PREDICATE_COL, is("predicate"));
-            assertThat(DuckDbDirectSerializer.OBJECT_COL, is("object"));
-            assertThat(DuckDbDirectSerializer.OBJECT_TYPE_COL, is("object_type"));
-            assertThat(DuckDbDirectSerializer.OBJECT_LANG_COL, is("object_lang"));
-            assertThat(DuckDbDirectSerializer.OBJECT_DATATYPE_COL, is("object_datatype"));
-            assertThat(DuckDbDirectSerializer.GRAPH_COL, is("graph"));
+            assertThat(DuckDbDirectSerializer.SUBJECT_COL).isEqualTo("subject");
+            assertThat(DuckDbDirectSerializer.PREDICATE_COL).isEqualTo("predicate");
+            assertThat(DuckDbDirectSerializer.OBJECT_COL).isEqualTo("object");
+            assertThat(DuckDbDirectSerializer.OBJECT_TYPE_COL).isEqualTo("object_type");
+            assertThat(DuckDbDirectSerializer.OBJECT_LANG_COL).isEqualTo("object_lang");
+            assertThat(DuckDbDirectSerializer.OBJECT_DATATYPE_COL).isEqualTo("object_datatype");
+            assertThat(DuckDbDirectSerializer.GRAPH_COL).isEqualTo("graph");
         }
     }
 
@@ -489,9 +486,10 @@ class DuckDbDirectSerializerTest {
 
             var count = DuckDbDirectSerializer.serialize(connection, subquery, "nt", outputPath);
 
-            assertThat(count, is(1L));
+            assertThat(count).isEqualTo(1L);
             var lines = Files.readAllLines(outputPath);
-            assertThat(lines.get(0), is("<http://example.org/s1> <http://example.org/p1> <http://example.org/o1> ."));
+            assertThat(lines.get(0))
+                    .isEqualTo("<http://example.org/s1> <http://example.org/p1> <http://example.org/o1> .");
         }
     }
 
@@ -502,18 +500,14 @@ class DuckDbDirectSerializerTest {
         void buildSerializationSql_ntFormat_containsExpectedExpressions() {
             var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nt");
 
-            assertThat(sql, containsString("REPLACE"));
-            assertThat(sql, containsString("CASE WHEN"));
-            assertThat(sql, containsString("test_table"));
+            assertThat(sql).contains("REPLACE").contains("CASE WHEN").contains("test_table");
         }
 
         @Test
         void buildSerializationSql_nqFormat_containsGraphExpression() {
             var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq");
 
-            assertThat(sql, containsString("REPLACE"));
-            assertThat(sql, containsString("CASE WHEN"));
-            assertThat(sql, containsString("\"graph\""));
+            assertThat(sql).contains("REPLACE").contains("CASE WHEN").contains("\"graph\"");
         }
     }
 
@@ -532,7 +526,7 @@ class DuckDbDirectSerializerTest {
 
             var lines = Files.readAllLines(outputPath);
             // Language tag should take precedence in the CASE expression
-            assertThat(lines.get(0), is("<http://example.org/s1> <http://example.org/label> \"Hello\"@en ."));
+            assertThat(lines.get(0)).isEqualTo("<http://example.org/s1> <http://example.org/label> \"Hello\"@en .");
         }
     }
 }

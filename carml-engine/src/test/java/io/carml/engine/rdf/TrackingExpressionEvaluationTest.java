@@ -1,9 +1,6 @@
 package io.carml.engine.rdf;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import java.util.List;
@@ -24,8 +21,8 @@ class TrackingExpressionEvaluationTest {
         var result = tracking.apply("$.name");
 
         // Then
-        assertThat(result.isPresent(), is(true));
-        assertThat(matchedExpressions, contains("$.name"));
+        assertThat(result).isPresent();
+        assertThat(matchedExpressions).containsExactly("$.name");
     }
 
     @Test
@@ -39,8 +36,8 @@ class TrackingExpressionEvaluationTest {
         var result = tracking.apply("$.nonExistent");
 
         // Then
-        assertThat(result.isPresent(), is(false));
-        assertThat(matchedExpressions, is(empty()));
+        assertThat(result).isNotPresent();
+        assertThat(matchedExpressions).isEmpty();
     }
 
     @Test
@@ -61,8 +58,8 @@ class TrackingExpressionEvaluationTest {
         tracking.apply("$.alsoNonExistent");
 
         // Then
-        assertThat(matchedExpressions.size(), is(1));
-        assertThat(matchedExpressions, contains("$.name"));
+        assertThat(matchedExpressions).hasSize(1);
+        assertThat(matchedExpressions).containsExactly("$.name");
     }
 
     @Test
@@ -76,8 +73,8 @@ class TrackingExpressionEvaluationTest {
         var result = tracking.apply("$.emptyArray");
 
         // Then
-        assertThat(result.isPresent(), is(true));
-        assertThat(matchedExpressions, contains("$.emptyArray"));
+        assertThat(result).isPresent();
+        assertThat(matchedExpressions).containsExactly("$.emptyArray");
     }
 
     @Test
@@ -107,8 +104,8 @@ class TrackingExpressionEvaluationTest {
         tracker2.apply("$.age");
 
         // Then
-        assertThat(matchedExpressions.size(), is(2));
-        assertThat(matchedExpressions.contains("$.name"), is(true));
-        assertThat(matchedExpressions.contains("$.age"), is(true));
+        assertThat(matchedExpressions).hasSize(2);
+        assertThat(matchedExpressions).contains("$.name");
+        assertThat(matchedExpressions).contains("$.age");
     }
 }

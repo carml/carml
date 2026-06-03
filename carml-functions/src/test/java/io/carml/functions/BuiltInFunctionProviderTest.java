@@ -1,9 +1,6 @@
 package io.carml.functions;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.vocab.Rdf.Grel;
@@ -30,32 +27,32 @@ class BuiltInFunctionProviderTest {
 
     @Test
     void getFunctions_returnsExactly5Functions() {
-        assertThat(provider.getFunctions(), hasSize(5));
+        assertThat(provider.getFunctions()).hasSize(5);
     }
 
     @Test
     void getFunctions_containsIsNull() {
-        assertThat(findDescriptor(IdlabFn.isNull).getFunctionIri(), is(IdlabFn.isNull));
+        assertThat(findDescriptor(IdlabFn.isNull).getFunctionIri()).isEqualTo(IdlabFn.isNull);
     }
 
     @Test
     void getFunctions_containsIsNotNull() {
-        assertThat(findDescriptor(IdlabFn.isNotNull).getFunctionIri(), is(IdlabFn.isNotNull));
+        assertThat(findDescriptor(IdlabFn.isNotNull).getFunctionIri()).isEqualTo(IdlabFn.isNotNull);
     }
 
     @Test
     void getFunctions_containsEquals() {
-        assertThat(findDescriptor(IdlabFn.equal).getFunctionIri(), is(IdlabFn.equal));
+        assertThat(findDescriptor(IdlabFn.equal).getFunctionIri()).isEqualTo(IdlabFn.equal);
     }
 
     @Test
     void getFunctions_containsNotEquals() {
-        assertThat(findDescriptor(IdlabFn.notEqual).getFunctionIri(), is(IdlabFn.notEqual));
+        assertThat(findDescriptor(IdlabFn.notEqual).getFunctionIri()).isEqualTo(IdlabFn.notEqual);
     }
 
     @Test
     void getFunctions_containsIf() {
-        assertThat(findDescriptor(Grel.controls_if).getFunctionIri(), is(Grel.controls_if));
+        assertThat(findDescriptor(Grel.controls_if).getFunctionIri()).isEqualTo(Grel.controls_if);
     }
 
     // -- isNull --
@@ -63,9 +60,9 @@ class BuiltInFunctionProviderTest {
     @Test
     void isNull_hasOneOptionalParameter() {
         var descriptor = findDescriptor(IdlabFn.isNull);
-        assertThat(descriptor.getParameters(), hasSize(1));
-        assertThat(descriptor.getParameters().get(0).parameterIri(), is(IdlabFn.str));
-        assertThat(descriptor.getParameters().get(0).required(), is(false));
+        assertThat(descriptor.getParameters()).hasSize(1);
+        assertThat(descriptor.getParameters().get(0).parameterIri()).isEqualTo(IdlabFn.str);
+        assertThat(descriptor.getParameters().get(0).required()).isFalse();
     }
 
     @Test
@@ -74,21 +71,21 @@ class BuiltInFunctionProviderTest {
         var params = new HashMap<IRI, Object>();
         params.put(IdlabFn.str, null);
 
-        assertThat(descriptor.execute(params), is(true));
+        assertThat(descriptor.execute(params)).isEqualTo(true);
     }
 
     @Test
     void isNull_returnsFalse_givenNonNull() {
         var descriptor = findDescriptor(IdlabFn.isNull);
 
-        assertThat(descriptor.execute(Map.of(IdlabFn.str, "hello")), is(false));
+        assertThat(descriptor.execute(Map.of(IdlabFn.str, "hello"))).isEqualTo(false);
     }
 
     @Test
     void isNull_returnsTrue_givenMissingKey() {
         var descriptor = findDescriptor(IdlabFn.isNull);
 
-        assertThat(descriptor.execute(Map.of()), is(true));
+        assertThat(descriptor.execute(Map.of())).isEqualTo(true);
     }
 
     // -- isNotNull --
@@ -96,9 +93,9 @@ class BuiltInFunctionProviderTest {
     @Test
     void isNotNull_hasOneOptionalParameter() {
         var descriptor = findDescriptor(IdlabFn.isNotNull);
-        assertThat(descriptor.getParameters(), hasSize(1));
-        assertThat(descriptor.getParameters().get(0).parameterIri(), is(IdlabFn.str));
-        assertThat(descriptor.getParameters().get(0).required(), is(false));
+        assertThat(descriptor.getParameters()).hasSize(1);
+        assertThat(descriptor.getParameters().get(0).parameterIri()).isEqualTo(IdlabFn.str);
+        assertThat(descriptor.getParameters().get(0).required()).isFalse();
     }
 
     @Test
@@ -107,21 +104,21 @@ class BuiltInFunctionProviderTest {
         var params = new HashMap<IRI, Object>();
         params.put(IdlabFn.str, null);
 
-        assertThat(descriptor.execute(params), is(false));
+        assertThat(descriptor.execute(params)).isEqualTo(false);
     }
 
     @Test
     void isNotNull_returnsTrue_givenNonNull() {
         var descriptor = findDescriptor(IdlabFn.isNotNull);
 
-        assertThat(descriptor.execute(Map.of(IdlabFn.str, "hello")), is(true));
+        assertThat(descriptor.execute(Map.of(IdlabFn.str, "hello"))).isEqualTo(true);
     }
 
     @Test
     void isNotNull_returnsFalse_givenMissingKey() {
         var descriptor = findDescriptor(IdlabFn.isNotNull);
 
-        assertThat(descriptor.execute(Map.of()), is(false));
+        assertThat(descriptor.execute(Map.of())).isEqualTo(false);
     }
 
     // -- equals --
@@ -129,25 +126,27 @@ class BuiltInFunctionProviderTest {
     @Test
     void equals_hasTwoRequiredParameters() {
         var descriptor = findDescriptor(IdlabFn.equal);
-        assertThat(descriptor.getParameters(), hasSize(2));
-        assertThat(descriptor.getParameters().get(0).parameterIri(), is(Grel.valueParam));
-        assertThat(descriptor.getParameters().get(0).required(), is(true));
-        assertThat(descriptor.getParameters().get(1).parameterIri(), is(Grel.valueParam2));
-        assertThat(descriptor.getParameters().get(1).required(), is(true));
+        assertThat(descriptor.getParameters()).hasSize(2);
+        assertThat(descriptor.getParameters().get(0).parameterIri()).isEqualTo(Grel.valueParam);
+        assertThat(descriptor.getParameters().get(0).required()).isTrue();
+        assertThat(descriptor.getParameters().get(1).parameterIri()).isEqualTo(Grel.valueParam2);
+        assertThat(descriptor.getParameters().get(1).required()).isTrue();
     }
 
     @Test
     void equals_returnsTrue_givenEqualValues() {
         var descriptor = findDescriptor(IdlabFn.equal);
 
-        assertThat(descriptor.execute(Map.of(Grel.valueParam, "abc", Grel.valueParam2, "abc")), is(true));
+        assertThat(descriptor.execute(Map.of(Grel.valueParam, "abc", Grel.valueParam2, "abc")))
+                .isEqualTo(true);
     }
 
     @Test
     void equals_returnsFalse_givenDifferentValues() {
         var descriptor = findDescriptor(IdlabFn.equal);
 
-        assertThat(descriptor.execute(Map.of(Grel.valueParam, "abc", Grel.valueParam2, "xyz")), is(false));
+        assertThat(descriptor.execute(Map.of(Grel.valueParam, "abc", Grel.valueParam2, "xyz")))
+                .isEqualTo(false);
     }
 
     @Test
@@ -157,7 +156,7 @@ class BuiltInFunctionProviderTest {
         params.put(Grel.valueParam, null);
         params.put(Grel.valueParam2, null);
 
-        assertThat(descriptor.execute(params), is(true));
+        assertThat(descriptor.execute(params)).isEqualTo(true);
     }
 
     // -- notEquals --
@@ -165,25 +164,27 @@ class BuiltInFunctionProviderTest {
     @Test
     void notEquals_hasTwoRequiredParameters() {
         var descriptor = findDescriptor(IdlabFn.notEqual);
-        assertThat(descriptor.getParameters(), hasSize(2));
-        assertThat(descriptor.getParameters().get(0).parameterIri(), is(Grel.valueParam));
-        assertThat(descriptor.getParameters().get(0).required(), is(true));
-        assertThat(descriptor.getParameters().get(1).parameterIri(), is(Grel.valueParam2));
-        assertThat(descriptor.getParameters().get(1).required(), is(true));
+        assertThat(descriptor.getParameters()).hasSize(2);
+        assertThat(descriptor.getParameters().get(0).parameterIri()).isEqualTo(Grel.valueParam);
+        assertThat(descriptor.getParameters().get(0).required()).isTrue();
+        assertThat(descriptor.getParameters().get(1).parameterIri()).isEqualTo(Grel.valueParam2);
+        assertThat(descriptor.getParameters().get(1).required()).isTrue();
     }
 
     @Test
     void notEquals_returnsFalse_givenEqualValues() {
         var descriptor = findDescriptor(IdlabFn.notEqual);
 
-        assertThat(descriptor.execute(Map.of(Grel.valueParam, "abc", Grel.valueParam2, "abc")), is(false));
+        assertThat(descriptor.execute(Map.of(Grel.valueParam, "abc", Grel.valueParam2, "abc")))
+                .isEqualTo(false);
     }
 
     @Test
     void notEquals_returnsTrue_givenDifferentValues() {
         var descriptor = findDescriptor(IdlabFn.notEqual);
 
-        assertThat(descriptor.execute(Map.of(Grel.valueParam, "abc", Grel.valueParam2, "xyz")), is(true));
+        assertThat(descriptor.execute(Map.of(Grel.valueParam, "abc", Grel.valueParam2, "xyz")))
+                .isEqualTo(true);
     }
 
     @Test
@@ -193,7 +194,7 @@ class BuiltInFunctionProviderTest {
         params.put(Grel.valueParam, null);
         params.put(Grel.valueParam2, null);
 
-        assertThat(descriptor.execute(params), is(false));
+        assertThat(descriptor.execute(params)).isEqualTo(false);
     }
 
     // -- IF --
@@ -201,13 +202,13 @@ class BuiltInFunctionProviderTest {
     @Test
     void if_hasThreeParameters_firstRequiredOthersOptional() {
         var descriptor = findDescriptor(Grel.controls_if);
-        assertThat(descriptor.getParameters(), hasSize(3));
-        assertThat(descriptor.getParameters().get(0).parameterIri(), is(Grel.bool_b));
-        assertThat(descriptor.getParameters().get(0).required(), is(true));
-        assertThat(descriptor.getParameters().get(1).parameterIri(), is(Grel.any_true));
-        assertThat(descriptor.getParameters().get(1).required(), is(false));
-        assertThat(descriptor.getParameters().get(2).parameterIri(), is(Grel.any_false));
-        assertThat(descriptor.getParameters().get(2).required(), is(false));
+        assertThat(descriptor.getParameters()).hasSize(3);
+        assertThat(descriptor.getParameters().get(0).parameterIri()).isEqualTo(Grel.bool_b);
+        assertThat(descriptor.getParameters().get(0).required()).isTrue();
+        assertThat(descriptor.getParameters().get(1).parameterIri()).isEqualTo(Grel.any_true);
+        assertThat(descriptor.getParameters().get(1).required()).isFalse();
+        assertThat(descriptor.getParameters().get(2).parameterIri()).isEqualTo(Grel.any_false);
+        assertThat(descriptor.getParameters().get(2).required()).isFalse();
     }
 
     @Test
@@ -216,7 +217,7 @@ class BuiltInFunctionProviderTest {
 
         var result = descriptor.execute(Map.of(Grel.bool_b, Boolean.TRUE, Grel.any_true, "yes", Grel.any_false, "no"));
 
-        assertThat(result, is("yes"));
+        assertThat(result).isEqualTo("yes");
     }
 
     @Test
@@ -225,7 +226,7 @@ class BuiltInFunctionProviderTest {
 
         var result = descriptor.execute(Map.of(Grel.bool_b, Boolean.FALSE, Grel.any_true, "yes", Grel.any_false, "no"));
 
-        assertThat(result, is("no"));
+        assertThat(result).isEqualTo("no");
     }
 
     static Stream<Arguments> stringConditionCases() {
@@ -239,7 +240,7 @@ class BuiltInFunctionProviderTest {
 
         var result = descriptor.execute(Map.of(Grel.bool_b, condition, Grel.any_true, "yes", Grel.any_false, "no"));
 
-        assertThat(result, is(expected));
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
@@ -248,7 +249,7 @@ class BuiltInFunctionProviderTest {
 
         var result = descriptor.execute(Map.of(Grel.bool_b, 42, Grel.any_true, "yes", Grel.any_false, "no"));
 
-        assertThat(result, is("no"));
+        assertThat(result).isEqualTo("no");
     }
 
     @Test
@@ -257,7 +258,7 @@ class BuiltInFunctionProviderTest {
 
         var result = descriptor.execute(Map.of(Grel.bool_b, Boolean.TRUE));
 
-        assertThat(result, is(nullValue()));
+        assertThat(result).isNull();
     }
 
     @Test
@@ -266,7 +267,7 @@ class BuiltInFunctionProviderTest {
 
         var result = descriptor.execute(Map.of(Grel.bool_b, Boolean.FALSE));
 
-        assertThat(result, is(nullValue()));
+        assertThat(result).isNull();
     }
 
     // -- Immutability --

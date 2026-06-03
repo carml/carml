@@ -1,8 +1,6 @@
 package io.carml.engine;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -110,20 +108,23 @@ class DefaultMappingExecutionTest {
         var checkpoints = captor.getAllValues();
 
         // First checkpoint: 3 incremental, 3 cumulative
-        assertThat(checkpoints.get(0).statementsGeneratedSinceLastCheckpoint(), is(3L));
-        assertThat(checkpoints.get(0).totalStatementsGenerated(), is(3L));
-        assertThat(checkpoints.get(0).iterationsProcessedSinceLastCheckpoint(), is(0L));
-        assertThat(checkpoints.get(0).totalIterationsProcessed(), is(0L));
+        assertThat(checkpoints.get(0).statementsGeneratedSinceLastCheckpoint()).isEqualTo(3L);
+        assertThat(checkpoints.get(0).totalStatementsGenerated()).isEqualTo(3L);
+        assertThat(checkpoints.get(0).iterationsProcessedSinceLastCheckpoint()).isZero();
+        assertThat(checkpoints.get(0).totalIterationsProcessed()).isZero();
 
         // Second checkpoint: 0 incremental, 3 cumulative
-        assertThat(checkpoints.get(1).statementsGeneratedSinceLastCheckpoint(), is(0L));
-        assertThat(checkpoints.get(1).totalStatementsGenerated(), is(3L));
-        assertThat(checkpoints.get(1).iterationsProcessedSinceLastCheckpoint(), is(0L));
-        assertThat(checkpoints.get(1).totalIterationsProcessed(), is(0L));
+        assertThat(checkpoints.get(1).statementsGeneratedSinceLastCheckpoint()).isZero();
+        assertThat(checkpoints.get(1).totalStatementsGenerated()).isEqualTo(3L);
+        assertThat(checkpoints.get(1).iterationsProcessedSinceLastCheckpoint()).isZero();
+        assertThat(checkpoints.get(1).totalIterationsProcessed()).isZero();
 
         // Monotonicity: second totalDuration >= first totalDuration
-        assertThat(
-                checkpoints.get(1).totalDuration().compareTo(checkpoints.get(0).totalDuration()) >= 0, is(true));
+        assertThat(checkpoints
+                        .get(1)
+                        .totalDuration()
+                        .compareTo(checkpoints.get(0).totalDuration()))
+                .isGreaterThanOrEqualTo(0);
     }
 
     @Test
@@ -135,8 +136,8 @@ class DefaultMappingExecutionTest {
         var metrics = execution.currentMetrics();
 
         // Then
-        assertThat(metrics.statementsProduced(), is(0L));
-        assertThat(metrics.errorsEncountered(), is(0L));
+        assertThat(metrics.statementsProduced()).isZero();
+        assertThat(metrics.errorsEncountered()).isZero();
     }
 
     @Test
@@ -153,7 +154,7 @@ class DefaultMappingExecutionTest {
         var metrics = execution.currentMetrics();
 
         // Then
-        assertThat(metrics.statementsProduced(), is(3L));
+        assertThat(metrics.statementsProduced()).isEqualTo(3L);
     }
 
     @Test
@@ -171,8 +172,8 @@ class DefaultMappingExecutionTest {
         var metrics = execution.currentMetrics();
 
         // Then
-        assertThat(metrics.statementsProduced(), is(1L));
-        assertThat(metrics.errorsEncountered(), is(1L));
+        assertThat(metrics.statementsProduced()).isEqualTo(1L);
+        assertThat(metrics.errorsEncountered()).isEqualTo(1L);
     }
 
     @Test
@@ -184,7 +185,7 @@ class DefaultMappingExecutionTest {
         var metrics = execution.currentMetrics();
 
         // Then
-        assertThat(metrics.startedAt(), is(notNullValue()));
+        assertThat(metrics.startedAt()).isNotNull();
     }
 
     @Test
@@ -196,7 +197,7 @@ class DefaultMappingExecutionTest {
         var metrics = execution.currentMetrics();
 
         // Then
-        assertThat(metrics.elapsed().isNegative(), is(false));
+        assertThat(metrics.elapsed().isNegative()).isFalse();
     }
 
     @Test
@@ -240,8 +241,8 @@ class DefaultMappingExecutionTest {
                 .verify();
 
         // Then
-        assertThat(execution.currentMetrics().statementsProduced(), is(2L));
-        assertThat(execution.currentMetrics().errorsEncountered(), is(1L));
+        assertThat(execution.currentMetrics().statementsProduced()).isEqualTo(2L);
+        assertThat(execution.currentMetrics().errorsEncountered()).isEqualTo(1L);
     }
 
     @Test
@@ -262,7 +263,7 @@ class DefaultMappingExecutionTest {
                 .verify();
 
         // Then
-        assertThat(execution.currentMetrics().statementsProduced(), is(2L));
+        assertThat(execution.currentMetrics().statementsProduced()).isEqualTo(2L);
     }
 
     @Test
@@ -278,8 +279,8 @@ class DefaultMappingExecutionTest {
         // Then
         var captor = ArgumentCaptor.forClass(CheckpointInfo.class);
         verify(observer).onCheckpoint(eq(mapping), captor.capture());
-        assertThat(captor.getValue().statementsGeneratedSinceLastCheckpoint(), is(0L));
-        assertThat(captor.getValue().totalStatementsGenerated(), is(0L));
+        assertThat(captor.getValue().statementsGeneratedSinceLastCheckpoint()).isZero();
+        assertThat(captor.getValue().totalStatementsGenerated()).isZero();
     }
 
     @Test
@@ -320,7 +321,7 @@ class DefaultMappingExecutionTest {
         verify(observer).onCheckpoint(eq(mapping), captor.capture());
         var checkpoint = captor.getValue();
 
-        assertThat(checkpoint.timeSinceLastCheckpoint().isNegative(), is(false));
-        assertThat(checkpoint.totalDuration().isNegative(), is(false));
+        assertThat(checkpoint.timeSinceLastCheckpoint().isNegative()).isFalse();
+        assertThat(checkpoint.totalDuration().isNegative()).isFalse();
     }
 }

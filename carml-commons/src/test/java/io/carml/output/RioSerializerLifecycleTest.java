@@ -1,8 +1,6 @@
 package io.carml.output;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -44,9 +42,7 @@ class RioSerializerLifecycleTest {
 
         var result = output.toString(StandardCharsets.UTF_8);
         // With the ex: prefix registered, Turtle output shortens IRIs.
-        assertThat(result, containsString("@prefix ex:"));
-        assertThat(result, containsString("ex:s"));
-        assertThat(result, containsString("ex:Thing"));
+        assertThat(result).contains("@prefix ex:").contains("ex:s").contains("ex:Thing");
     }
 
     @Test
@@ -62,10 +58,9 @@ class RioSerializerLifecycleTest {
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(
-                result,
-                containsString("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
-                        + " <http://example.org/Thing> ."));
+        assertThat(result)
+                .contains("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> .");
     }
 
     // ---- pretty: buffers until end, then emits complete document ----
@@ -80,14 +75,13 @@ class RioSerializerLifecycleTest {
             serializer.start(output, Map.of("ex", "http://example.org/"));
             serializer.write(statement);
             // Before end() the output stream should still be empty — pretty mode buffers.
-            assertThat(output.size(), is(0));
+            assertThat(output.size()).isZero();
             serializer.end();
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
         // Prefix was registered, so pretty output uses it (ex:s rather than the full IRI).
-        assertThat(result, containsString("@prefix ex:"));
-        assertThat(result, containsString("ex:s"));
+        assertThat(result).contains("@prefix ex:").contains("ex:s");
     }
 
     @Test
@@ -105,9 +99,10 @@ class RioSerializerLifecycleTest {
         }
 
         var result = output.toString(StandardCharsets.UTF_8);
-        assertThat(result, containsString("http://example.org/s1"));
-        assertThat(result, containsString("http://example.org/s2"));
-        assertThat(result, containsString("hello"));
+        assertThat(result)
+                .contains("http://example.org/s1")
+                .contains("http://example.org/s2")
+                .contains("hello");
     }
 
     // ---- write() guards: streaming ----
@@ -119,7 +114,7 @@ class RioSerializerLifecycleTest {
 
         try (var serializer = new RioStreamingSerializer(RDFFormat.NTRIPLES)) {
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -135,7 +130,7 @@ class RioSerializerLifecycleTest {
             serializer.end();
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -152,7 +147,7 @@ class RioSerializerLifecycleTest {
         serializer.close();
 
         var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-        assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+        assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
     }
 
     @Test
@@ -165,7 +160,7 @@ class RioSerializerLifecycleTest {
             serializer.start(output, Map.of());
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.start(secondOutput, emptyMap));
-            assertThat(thrown.getMessage(), is("start() called while a session is already active"));
+            assertThat(thrown.getMessage()).isEqualTo("start() called while a session is already active");
 
             serializer.end();
         }
@@ -180,7 +175,7 @@ class RioSerializerLifecycleTest {
 
         try (var serializer = new RioModelSerializer(RDFFormat.TURTLE)) {
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -196,7 +191,7 @@ class RioSerializerLifecycleTest {
             serializer.end();
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-            assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+            assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
         }
     }
 
@@ -213,7 +208,7 @@ class RioSerializerLifecycleTest {
         serializer.close();
 
         var thrown = assertThrows(IllegalStateException.class, () -> serializer.write(statement));
-        assertThat(thrown.getMessage(), is("write() called outside of an active serialization session"));
+        assertThat(thrown.getMessage()).isEqualTo("write() called outside of an active serialization session");
     }
 
     @Test
@@ -226,7 +221,7 @@ class RioSerializerLifecycleTest {
             serializer.start(output, Map.of());
 
             var thrown = assertThrows(IllegalStateException.class, () -> serializer.start(secondOutput, emptyMap));
-            assertThat(thrown.getMessage(), is("start() called while a session is already active"));
+            assertThat(thrown.getMessage()).isEqualTo("start() called while a session is already active");
 
             serializer.end();
         }
@@ -285,7 +280,7 @@ class RioSerializerLifecycleTest {
             serializer.end();
         }
 
-        assertThat(closeSpy.wasClosed, is(false));
+        assertThat(closeSpy.wasClosed).isFalse();
     }
 
     @Test
@@ -299,7 +294,7 @@ class RioSerializerLifecycleTest {
             serializer.end();
         }
 
-        assertThat(closeSpy.wasClosed, is(false));
+        assertThat(closeSpy.wasClosed).isFalse();
     }
 
     @Test
@@ -313,7 +308,7 @@ class RioSerializerLifecycleTest {
 
         var sizeBeforeRedundantEnd = output.size();
         serializer.end();
-        assertThat(output.size(), is(sizeBeforeRedundantEnd));
+        assertThat(output.size()).isEqualTo(sizeBeforeRedundantEnd);
     }
 
     @Test
@@ -327,7 +322,7 @@ class RioSerializerLifecycleTest {
 
         var sizeBeforeRedundantEnd = output.size();
         serializer.end();
-        assertThat(output.size(), is(sizeBeforeRedundantEnd));
+        assertThat(output.size()).isEqualTo(sizeBeforeRedundantEnd);
     }
 
     // ---- byte-level encoding is not supported ----
@@ -336,8 +331,8 @@ class RioSerializerLifecycleTest {
     void supportsByteEncoding_returnsFalse() {
         try (var streaming = new RioStreamingSerializer(RDFFormat.NTRIPLES);
                 var pretty = new RioModelSerializer(RDFFormat.TURTLE)) {
-            assertThat(streaming.supportsByteEncoding(), is(false));
-            assertThat(pretty.supportsByteEncoding(), is(false));
+            assertThat(streaming.supportsByteEncoding()).isFalse();
+            assertThat(pretty.supportsByteEncoding()).isFalse();
         }
     }
 
@@ -359,13 +354,13 @@ class RioSerializerLifecycleTest {
                 VF.createIRI("http://example.org/s"), RDF.TYPE, VF.createIRI("http://example.org/Thing"));
 
         var ex = assertThrows(RdfSerializationException.class, () -> runPrettyLifecycle(RDFFormat.TURTLE, statement));
-        assertThat(ex.getMessage(), containsString("Turtle"));
+        assertThat(ex.getMessage()).contains("Turtle");
     }
 
     @Test
     void end_streamingWrapsRdfHandlerException() {
-        // Rio's N-Triples writer buffers the line-encoded output in an internal java.io.Writer;
-        // the underlying OutputStream is only touched on endRDF()'s flush. A FailingOutputStream
+        // Rio's N-Triples writer buffers the line-encoded output in an internal java.io.Writer.
+        // The underlying OutputStream is only touched on endRDF()'s flush. A FailingOutputStream
         // therefore surfaces an RDFHandlerException during end(), which the streaming serializer
         // must wrap in RdfSerializationException.
         var statement = VF.createStatement(
@@ -373,7 +368,7 @@ class RioSerializerLifecycleTest {
 
         var ex = assertThrows(
                 RdfSerializationException.class, () -> runStreamingLifecycle(RDFFormat.NTRIPLES, statement));
-        assertThat(ex.getMessage(), containsString("N-Triples"));
+        assertThat(ex.getMessage()).contains("N-Triples");
     }
 
     private void runPrettyLifecycle(RDFFormat format, Statement statement) {
