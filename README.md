@@ -4,7 +4,7 @@
 
 CARML
 =====================
-**A pretty sweet RML engine**
+**A reactive RML engine for turning your data into RDF**
 
 [![Build](https://github.com/carml/carml/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/carml/carml/actions/workflows/build.yml)
 [![Maven Central](https://maven-badges.herokuapp.com/maven-central/io.carml/carml/badge.svg)](https://maven-badges.herokuapp.com/maven-central/io.carml/carml)
@@ -15,61 +15,95 @@ Table of Contents
 -----------------
 
 - [Introduction](#introduction)
+- [Modules at a glance](#modules-at-a-glance)
 - [Getting started](#getting-started)
 - [Reactive streams](#reactive-streams)
-- [Support for Apache Jena](#support-for-apache-jena)
-- [Input stream extension](#input-stream-extension)
-- [Function extension](#function-extension)
-- [XML namespace extension](#xml-namespace-extension)
-- [CARML in RML Test Cases](#carml-in-rml-test-cases)
+- [Data sources](#data-sources)
+- [Logical Views](#logical-views)
+- [Functions](#functions)
+- [Logical Targets](#logical-targets)
+- [Scaling to large data](#scaling-to-large-data)
+- [Apache Jena support](#apache-jena-support)
+- [Extensions](#extensions)
+- [RML conformance](#rml-conformance)
+- [Command line interface](#command-line-interface)
+- [Documentation](#documentation)
 - [Projects using CARML](#projects-using-carml)
 - [About CARML](#about-carml)
 
 Introduction
 ------------
-CARML is a java library that transforms structured sources to RDF as declared in an [RML](http://rml.io) mapping,
-in accordance with the [RML spec](http://rml.io/spec.html).
+CARML is a Java library that transforms structured data sources into RDF, as declared in an
+[RML](https://w3id.org/rml/portal) mapping. It implements the modular [RML specification](https://w3id.org/rml/portal)
+— `rml:` = `http://w3id.org/rml/` — and remains backward compatible with legacy RML
+(`http://semweb.mmlab.be/ns/rml#`) and [R2RML](https://www.w3.org/TR/r2rml/).
 
-The best place to start learning about RML is at the [source](http://rml.io), but basically RML is defined as a superset
-of [R2RML](https://www.w3.org/TR/r2rml/) which is a W3C recommendation that describes a language for expressing mappings
-from relational databases to RDF datasets. RML allows not only the expression of mappings for relational databases, but
-generalizes this to any structured source. All you need is a way to iterate over and query the source.
+RML generalizes R2RML — a W3C Recommendation for mapping relational databases to RDF — to *any* structured source.
+All you need is a way to iterate over and query the source. CARML supports JSON, XML, CSV, and SQL (MySQL,
+PostgreSQL), as well as in-process SQL evaluation over JSON and CSV via DuckDB.
 
-> NOTE: If you have questions about RML in general, the best place to ask them is at
+CARML is built for both correctness and scale:
+
+- **Reactive & streaming** — pipelines are built on [Project Reactor](https://projectreactor.io/), so mappings stream
+  and apply backpressure instead of materializing everything in memory.
+- **One unified pipeline** — every mapping is evaluated as a *Logical View*, which lets the engine apply structural
+  optimizations (join pushdown, deduplication, view decomposition) uniformly.
+- **Pluggable evaluators** — the engine picks the best execution strategy per view: a reactive streaming evaluator, a
+  native reactive SQL evaluator, or an in-process DuckDB evaluator — with optional spill-to-disk for
+  larger-than-memory workloads.
+
+> If you have questions about RML in general, the best place to ask them is at
 > [RML questions](https://github.com/kg-construct/rml-questions).
+
+Modules at a glance
+-------------------
+CARML is a Maven multi-module project. Resolvers, evaluators, functions, and serializers are discovered at runtime
+via Java's `ServiceLoader` — **you select capabilities simply by putting the right modules on the classpath.**
+
+| Module | Responsibility |
+|--------|----------------|
+| `carml-engine` | The mapping engine: `RdfRmlMapper`, the pipeline, and RDF term generation (core) |
+| `carml-model` | RML domain model + vocabularies + `RmlMappingLoader` (core) |
+| `carml-logical-view` | The unified Logical View pipeline and the default reactive evaluator (core) |
+| `carml-functions` | Function SPI and built-in FNML condition functions (core) |
+| `carml-logical-source-resolver-jsonpath` | JSON source resolver (JsonPath) |
+| `carml-logical-source-resolver-xpath` | XML source resolver (XPath / Saxon) |
+| `carml-logical-source-resolver-csv` | CSV source resolver (FastCSV) |
+| `carml-logical-view-duckdb` | In-process DuckDB evaluator (JSON/CSV/SQL, spill-to-disk) |
+| `carml-logical-view-sql-mysql` / `-postgresql` | Native reactive SQL evaluators (Vert.x) |
+| `carml-converters-jena` / `carml-serializer-jena` | Apache Jena interop and output |
+| `carml-observability-micrometer` | Micrometer metrics and Prometheus integration |
 
 Getting started
 ---------------
-
-CARML is available as a runnable jar with CLI: [CARML jar](https://github.com/carml/carml-jar).
-
-CARML is also available from the Central Maven Repository.
+CARML is available from Maven Central, and as a ready-to-run CLI: [carml-jar](https://github.com/carml/carml-jar).
 
 ### JDK requirements
 
 - **Consuming CARML as a library**: Java 17 or newer. Published artifacts target Java 17 bytecode
-  (`maven.compiler.release=17`), so downstream projects on Java 17 can embed CARML unchanged. Consumers
-  that themselves invoke FNML idlab functions at runtime need Java 21, because the upstream
-  `be.ugent.idlab.knows:idlab-functions-java` artifact on Maven Central ships Java 21 bytecode.
-- **Building and testing CARML itself**: Java 21 or newer. This is enforced by the
-  `maven-enforcer-plugin` (`requireJavaVersion [21,)`), so a Java 17 build environment fails fast
-  with a clear message instead of producing a cryptic `UnsupportedClassVersionError` during the
-  FNML conformance tests. The repo ships a `.sdkmanrc` for contributors using SDKMAN.
+  (`maven.compiler.release=17`). Consumers that themselves invoke FNML idlab functions at runtime need Java 21,
+  because the upstream `be.ugent.idlab.knows:idlab-functions-java` artifact on Maven Central ships Java 21 bytecode.
+- **Building CARML itself**: Java 21 or newer, enforced by the `maven-enforcer-plugin` (`requireJavaVersion [21,)`).
+  The repo ships a `.sdkmanrc` for contributors using SDKMAN.
+
+### Dependencies
+
+Add the engine plus a resolver for each source format you need. Resolvers register themselves automatically — there is
+no code to wire them up.
 
 ```xml
-
 <dependency>
     <groupId>io.carml</groupId>
     <artifactId>carml-engine</artifactId>
     <version>${carml.version}</version>
 </dependency>
 
-    <!-- Choose the resolvers to suit your need -->
+<!-- Add a resolver for each source format you map -->
 <dependency>
     <groupId>io.carml</groupId>
     <artifactId>carml-logical-source-resolver-jsonpath</artifactId>
     <version>${carml.version}</version>
-    </dependency>
+</dependency>
 <dependency>
     <groupId>io.carml</groupId>
     <artifactId>carml-logical-source-resolver-xpath</artifactId>
@@ -80,85 +114,225 @@ CARML is also available from the Central Maven Repository.
     <artifactId>carml-logical-source-resolver-csv</artifactId>
     <version>${carml.version}</version>
 </dependency>
-
 ```
 
-Example usage:
+Optional add-ons (all auto-discovered):
+
+- `carml-logical-view-duckdb` — in-process DuckDB evaluator (also enables `ATTACH`-based SQL).
+- `carml-logical-view-sql-mysql` / `carml-logical-view-sql-postgresql` — native reactive SQL evaluation.
+- `carml-converters-jena` / `carml-serializer-jena` — Apache Jena output.
+- `carml-observability-micrometer` — execution metrics.
+
+### Map a source to RDF
+
+Given a mapping in RML:
+
+```turtle
+@prefix rml:  <http://w3id.org/rml/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+
+<TriplesMap1> a rml:TriplesMap ;
+  rml:logicalSource [ a rml:LogicalSource ;
+      rml:source [ a rml:RelativePathSource ;
+          rml:root rml:MappingDirectory ;
+          rml:path "student.json" ] ;
+      rml:referenceFormulation rml:JSONPath ;
+      rml:iterator "$.students[*]" ] ;
+  rml:subjectMap [ rml:template "http://example.com/{$.Name}" ] ;
+  rml:predicateObjectMap [
+      rml:predicate foaf:name ;
+      rml:objectMap [ rml:reference "$.Name" ] ] .
+```
+
+load it and run the mapping:
 
 ```java
-Set<TriplesMap> mapping = RmlMappingLoader.build()
-    .load(RDFFormat.TURTLE, Paths.get("path-to-mapping-file"));
+Mapping mapping = Mapping.of(RDFFormat.TURTLE, Paths.get("path-to-mapping-file"));
 
 RdfRmlMapper mapper = RdfRmlMapper.builder()
-    // add mappings
-    .triplesMaps(mapping)
-    // Add the resolvers to suit your need
-    .setLogicalSourceResolver(Rdf.Ql.JsonPath, JsonPathResolver::getInstance)
-    .setLogicalSourceResolver(Rdf.Ql.XPath, XPathResolver::getInstance)
-    .setLogicalSourceResolver(Rdf.Ql.Csv, CsvResolver::getInstance)
+    .mapping(mapping)
     //-- optional: --
-    // specify base IRI to use for relative IRIs in mapping results
-    // default is "http://example.org/"
+    // base IRI for relative IRIs in the result (default "http://example.org/")
     .baseIri("http://foo.bar")
-    // specify IRI unicode normalization form (default = NFC)
-    // see http://www.unicode.org/unicode/reports/tr15/tr15-23.html
+    // IRI unicode normalization form (default = NFC)
     .iriUnicodeNormalization(Form.NFKC)
-    // set file directory for sources in mapping
-    .fileResolver("/some/dir/")
-    // set classpath basepath for sources in mapping
+    // resolve file sources relative to a directory
+    .fileResolver(Paths.get("/some/dir"))
+    // resolve classpath sources relative to a base path
     .classPathResolver("some/path")
-    // specify casing of hex numbers in IRI percent encoding (default = true)
-    // added for backwards compatibility with IRI encoding up until v0.2.3
-    .iriUpperCasePercentEncoding(false)
-    // Specify a custom value factory supplier
+    // a custom RDF4J value factory
     .valueFactorySupplier(ValidatingValueFactory::new)
     //---------------
-
     .build();
 
 Model result = mapper.mapToModel();
 ```
 
-Reactive Streams
-----------------
-CARML leverages [Project Reactor's](https://projectreactor.io/) implementation of
-[reactive streams](https://www.reactive-streams.org/) to achieve streaming and (potentially) non-blocking processing of
-mappings.
+> **Note**: in earlier versions you registered resolvers manually with `setLogicalSourceResolver(...)`. That method
+> has been removed — resolvers (and evaluators, functions and serializers) are now discovered from the classpath via
+> `ServiceLoader`. Put the module on the classpath and it just works. To opt a resolver *out*, use
+> `excludeLogicalSourceResolver(...)`.
 
-CARML exposes Reactor's [Flux](https://projectreactor.io/docs/core/release/reference/#flux) data structure. When you
-execute a RML mapping using one of the `Flux` returning methods you get a `Flux<Statement>` as result.
-This allows for further processing with
-[the many reactive operators](https://projectreactor.io/docs/core/release/api/reactor/core/publisher/Flux.html)
-available for Flux.
+`Mapping.of(...)` carries the mapping-file locations, so sources declared with `rml:RelativePathSource` /
+`rml:root rml:MappingDirectory` resolve relative to the mapping. If you already have a `Set<TriplesMap>` (e.g. from
+`RmlMappingLoader.build().load(...)`), you can pass it with `.triplesMaps(...)` instead.
+
+Reactive streams
+----------------
+CARML leverages [Project Reactor](https://projectreactor.io/) for streaming, backpressured, and potentially
+non-blocking processing.
+
+`map()` returns a `Flux<Statement>` of RDF4J statements, which you can compose with
+[the many reactive operators](https://projectreactor.io/docs/core/release/reference/#flux) available for `Flux`:
 
 ```java
 Flux<Statement> statements = mapper.map();
-// do some operations
-Model result = statements.collect(ModelCollector.toModel())
-    .block();
+// ... compose further ...
+Model result = statements.collect(ModelCollector.toModel()).block();
 ```
 
-Support for Apache Jena
--------------------------
-As CARML is built on [RDF4J](https://rdf4j.org/), the default output is either a
-[`Flux`](https://projectreactor.io/docs/core/release/api/reactor/core/publisher/Flux.html) of RDF4J 
-[`Statement`](https://rdf4j.org/javadoc/latest/org/eclipse/rdf4j/model/Statement.html)s, or an RDF4J 
-[`Model`](https://rdf4j.org/javadoc/latest/org/eclipse/rdf4j/model/Model.html).
+`mapToModel()` is the convenience equivalent — it collects the stream into an RDF4J `Model` and blocks until complete.
+For larger-than-memory N-Triples / N-Quads output, `mapToNTriplesBytes()` and `mapToNQuadsBytes()` return a
+`Flux<byte[]>` you can write straight to a sink without ever building an in-memory model.
 
-However, CARML provides utilities to transform this output to equivalent Jena datastructures.
+Data sources
+------------
+CARML resolves each `rml:LogicalSource` against a registered resolver, selected by its `rml:referenceFormulation`:
 
-To use these utilities one needs to import the `io.carml.carml-converters-jena` dependency.
+| Source | Reference formulation | Provided by |
+|--------|-----------------------|-------------|
+| JSON | `rml:JSONPath` | `carml-logical-source-resolver-jsonpath` |
+| XML | `rml:XPath` | `carml-logical-source-resolver-xpath` |
+| CSV | `rml:CSV` | `carml-logical-source-resolver-csv` |
+| SQL (MySQL, PostgreSQL) | `rml:SQL2008Query` / `rml:SQL2008Table` | `carml-logical-view-sql-mysql` / `-postgresql`, or `carml-logical-view-duckdb` |
 
-```xml
-<dependency>
-    <groupId>io.carml</groupId>
-    <artifactId>carml-converters-jena</artifactId>
-    <version>${carml.version}</version>
-</dependency>
+Sources can be read from the local filesystem, the classpath, **HTTP(S) URLs**, and `dcat:Distribution` descriptions,
+optionally `gzip`/`zip`-compressed.
+
+A relational source is declared with a `d2rq:Database` connection:
+
+```turtle
+@prefix rml:  <http://w3id.org/rml/> .
+@prefix d2rq: <http://www.wiwiss.fu-berlin.de/suhl/bizer/D2RQ/0.1#> .
+
+<#Students> a rml:LogicalSource ;
+  rml:source <#DB> ;
+  rml:referenceFormulation rml:SQL2008Query ;
+  rml:query "SELECT name FROM student" .
+
+<#DB> a d2rq:Database ;
+  d2rq:jdbcDSN    "jdbc:postgresql://localhost:5432/db" ;
+  d2rq:jdbcDriver "org.postgresql.Driver" ;
+  d2rq:username   "postgres" ;
+  d2rq:password   "" .
 ```
 
-The following example shows the streaming transformation of RDF Statements to Jena Quads and subsequent collection into
-a Jena Dataset using the provided utilities.
+SQL databases are reached either by the native reactive SQL evaluators (add the matching
+`carml-logical-view-sql-*` module) or by the DuckDB evaluator via `ATTACH`.
+
+Logical Views
+-------------
+A **Logical View** (`rml:LogicalView`, RML-LV) lets you declare named *fields*, nested iteration, and joins once, then
+map over the resulting view — instead of repeating reference expressions and reference-object joins across triples
+maps. Internally, *every* mapping is evaluated as a Logical View: bare `rml:LogicalSource` mappings are transparently
+wrapped, so the same join-pushdown and deduplication optimizations apply to all mappings.
+
+```turtle
+@prefix rml: <http://w3id.org/rml/> .
+
+:personView a rml:LogicalView ;
+  rml:viewOn :jsonSource ;
+  rml:field [ a rml:ExpressionField ; rml:fieldName "name" ; rml:reference "$.name" ] ;
+  rml:field [ a rml:IterableField ;   rml:fieldName "item" ; rml:iterator "$.items[*]" ;
+      rml:field [ rml:fieldName "type" ; rml:reference "$.type" ] ] .
+
+:personMap a rml:TriplesMap ;
+  rml:logicalSource :personView ;
+  rml:subjectMap [ rml:template "http://example.org/person/{name}" ] ;
+  rml:predicateObjectMap [ rml:predicate :hasItem ; rml:objectMap [ rml:reference "item.type" ] ] .
+```
+
+See the [documentation](#documentation) for fields, joins, and view decomposition in depth.
+
+Functions
+---------
+RML functions ([FNML](https://w3id.org/rml/fnml/spec)) compute term values with custom logic. The idiomatic way is to
+add an existing function library (e.g. GREL or IDLab) as a dependency and register its FnO descriptions — no glue code,
+since the library's JAR bundles both the implementations and their FnO bindings:
+
+```java
+RdfRmlMapper mapper = RdfRmlMapper.builder()
+    .mapping(mapping)
+    .addFunctionDescriptions(MyApp.class.getResourceAsStream("/grel_java_mapping.ttl"), RDFFormat.TURTLE)
+    .build();
+```
+
+Then call the function from your mapping:
+
+```turtle
+@prefix rml:  <http://w3id.org/rml/> .
+@prefix grel: <http://users.ugent.be/~bjdmeest/function/grel.ttl#> .
+
+rml:objectMap [
+  rml:functionExecution [
+    rml:function grel:toUpperCase ;
+    rml:input [ rml:parameter grel:valueParam ; rml:inputValueMap [ rml:reference "Name" ] ] ] ;
+  rml:return grel:stringOut
+] .
+```
+
+CARML also ships built-in condition functions (`isNull`, `isNotNull`, `equal`, `notEqual`, `controls_if`) for
+`rml:condition`, and offers several other ways to register functions — a `FunctionProvider` ServiceLoader SPI, a fluent
+`function(...)` lambda builder, and `@RmlFunction`-annotated classes. See the
+[Functions guide](https://carml.github.io/carml/guides/functions/) for all options, ordered by preference.
+
+Logical Targets
+---------------
+With RML-IO Logical Targets you can route generated triples to one or more outputs directly from the mapping, each with
+its own serialization, encoding, and compression:
+
+```turtle
+@prefix rml:     <http://w3id.org/rml/> .
+@prefix formats: <http://www.w3.org/ns/formats/> .
+
+rml:subjectMap [
+  rml:template "http://example.com/{id}" ;
+  rml:logicalTarget [
+    rml:target [ a rml:FilePath ; rml:root rml:MappingDirectory ; rml:path "out/people.nt" ] ;
+    rml:serialization formats:N-Triples ;
+    rml:compression rml:gzip ] ] .
+```
+
+Provide a `TargetRouter` via `RdfRmlMapper.builder().targetRouter(...)` to execute the routing (the
+[CLI](https://github.com/carml/carml-jar) wires this up automatically when a mapping declares targets). Logical
+targets currently support **file** targets.
+
+Scaling to large data
+----------------------
+CARML evaluates each Logical View with the best available **evaluator**, chosen automatically per view:
+
+| Evaluator | Module | Used when |
+|-----------|--------|-----------|
+| Reactive (default) | `carml-logical-view` | universal fallback; streams with backpressure |
+| Native reactive SQL | `carml-logical-view-sql-*` | all sources are the same SQL database |
+| In-process DuckDB | `carml-logical-view-duckdb` | sources are DuckDB-compatible (JSON/CSV/SQL) |
+
+For larger-than-memory workloads, **spill-to-disk** keeps memory bounded: the DuckDB evaluator switches to an on-disk
+database, and the reactive evaluator can route large joins through a spillable DuckDB hash join. **Deduplication** is
+annotation-driven by default — structural annotations (primary key, unique, not-null) let the engine skip dedup where
+the data is provably unique. These knobs are exposed end-to-end by the
+[CLI](https://github.com/carml/carml-jar#usage) (`--evaluator`, `--spill-to-disk`, `--dedup`), and as builder options
+(`logicalViewEvaluatorFactory`, `joinExecutorFactory`, `dedupMode`).
+
+Apache Jena support
+-------------------
+CARML is built on [RDF4J](https://rdf4j.org/), so the default output is a `Flux` of RDF4J
+[`Statement`](https://rdf4j.org/javadoc/latest/org/eclipse/rdf4j/model/Statement.html)s, or an RDF4J
+[`Model`](https://rdf4j.org/javadoc/latest/org/eclipse/rdf4j/model/Model.html). Two modules bridge to
+[Apache Jena](https://jena.apache.org/):
+
+- `carml-converters-jena` — low-level conversion utilities (RDF4J → Jena).
+- `carml-serializer-jena` — a pluggable Jena RIOT output provider (auto-discovered).
 
 ```java
 Flux<Statement> statements = mapper.map();
@@ -167,236 +341,88 @@ Dataset jenaDataset = statements.map(JenaConverters::toQuad)
     .collect(JenaCollectors.toDataset());
 ```
 
-Input stream extension
----------------------
-When it comes to non-database sources, the current RML spec only supports the specification of file based sources in
-an `rml:LogicalSource`. However, it is often very useful to be able to transform stream sources.
+Extensions
+----------
+CARML adds a couple of practical extensions on top of the RML spec, using the `carml:` namespace
+(`http://carml.taxonic.com/carml/`); the ontology lives in [`carml.ttl`](carml.ttl).
 
-To this end CARML introduces the notion of 'Named Streams'. Which follows the ontology
-defined [here](https://github.com/carml/carml/tree/master/carml.ttl).
+### Named input streams
 
-So now, you can define streams in your mapping like so:
+When you want to map an in-memory stream rather than a file, declare a `carml:Stream` source:
 
-```
+```turtle
 :SomeLogicalSource
-  rml:source [
-    a carml:Stream ;
-    # NOTE: name is not mandatory and can be left unspecified, when working with a single stream
-    carml:streamName "stream-A" ;
-  ];
-  rml:referenceFormulation ql:JSONPath;
-  rml:iterator "$"
-.
+  rml:source [ a carml:Stream ; carml:streamName "stream-A" ] ;
+  rml:referenceFormulation rml:JSONPath ;
+  rml:iterator "$" .
 ```
 
-Then the input stream can be mapped by providing a map of named input streams.
+and supply the streams by name:
 
 ```java
-RdfRmlMapper mapper = RdfRmlMapper.builder()
-    .triplesMaps(mapping)    
-    .setLogicalSourceResolver(Rdf.Ql.JsonPath, JsonPathResolver::getInstance)
-    .build();
-
-mapper.map(Map.of("stream-A", inputStream));
+mapper.map(Map.of("stream-A", inputStreamA));
 ```
 
-Note that it is possible to map several input streams. When combining named input streams with an unnamed input stream, 
-the constant `RmlMapper.DEFAULT_STREAM_NAME` can be used as the name for the unnamed input stream. 
+For a single unnamed stream, `carml:streamName` may be omitted and the constant `RmlMapper.DEFAULT_STREAM_NAME` used.
 
-```java
-RdfRmlMapper mapper = RdfRmlMapper.builder()
-    .triplesMaps(mapping)
-    .setLogicalSourceResolver(Rdf.Ql.JsonPath, JsonPathResolver::getInstance)
-    .build();
+### XML namespaces
 
-mapper.map(Map.of("stream-A", inputStreamA, RmlMapper.DEFAULT_STREAM_NAME, defaultInputStream));
+For XML sources, declare namespaces so they can be used in XPath expressions, via `carml:declaresNamespace` on a
+`carml:Stream` or `carml:XmlDocument` source:
+
+```turtle
+rml:source [
+  a carml:Stream ;
+  carml:declaresNamespace [
+    carml:namespacePrefix "ex" ;
+    carml:namespaceName "http://www.example.com/books/1.0/" ] ] ;
+rml:referenceFormulation rml:XPath ;
+rml:iterator "/ex:bookstore/*" .
 ```
 
-Function extension
-------------------
-A recent development related to RML is the possibility of adding functions to the mix. This is a powerful extension that
-increases the expressivity of mappings immensely. Do note that the function ontology is still under development at
-UGhent.
+RML conformance
+---------------
+CARML is tested against the W3C RML test cases (one suite per [RML module](https://w3id.org/rml/portal)). The current
+implementation covers:
 
-Because we believe that this extension can already be of great value, we've already adopted it in CARML.
+| RML module | Status |
+|------------|--------|
+| RML-Core | ✅ |
+| RML-LV (Logical Views) | ✅ |
+| RML-IO (sources + file targets) | ✅ |
+| RML-FNML (functions) | ✅ |
+| RML-CC (Collections & Containers) | ✅ |
+| RML-star | ❌ not yet supported |
 
-<!--- TODO: explain that the function execution is a finisher, that is it runs the normal mapping, which creates the 
-function execution triples, and the described execution is in turn evaluated and results in the term map value. --->
-The way it works is, you describe the execution of a function in terms of the [Function Ontology (FnO)](https://fno.io/)
-.
+See the [conformance page](https://carml.github.io/carml/conformance/) for details, and the
+[RML portal](https://w3id.org/rml/portal) for the specifications.
 
-Take for example the SumFunction example of the [FnO spec](http://users.ugent.be/~bjdmeest/function/#complete-example).
-This defines an instance `ex:sumFunction` of class `fno:Function` that is able to compute the sum of two values provided
-as parameters of the function at execution time.
+Command line interface
+----------------------
+Prefer running mappings from the command line? [**carml-jar**](https://github.com/carml/carml-jar) is the CARML CLI.
+It adds a `map` command (with evaluator selection, spill-to-disk, deduplication, prefixes, and metrics), a `plan`
+command that recommends an execution strategy for a mapping, and `stdin`/`stdout` piping.
 
-It also describes an instance `ex:sumExecution` of `fno:execution`, which `fno:executes` `ex:sumFunction` which descibes
-an instance of an execution of the defined sum function. In this case with parameters 2 and 4.
-
-To be able to use this in RML mappings we use executions of instances of `fno:Function` to determine the value of a term
-map. The execution of a function can be seen as a post-processing step in the evaluation of a term map.
-
-```
-@prefix rr: <http://www.w3.org/ns/r2rml#> .
-@prefix rml: <http://semweb.mmlab.be/ns/rml#> .
-@prefix fnml: <http://semweb.mmlab.be/ns/fnml#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
-@prefix fno: <https://w3id.org/function/ontology#> .
-@prefix ex: <http://example.org/> .
-
-ex:sumValuePredicateObjectMap
-  rr:predicate ex:total ;
-  rr:objectMap [
-    a fnml:FunctionMap ;
-    fnml:functionValue [
-      rml:logicalSource ex:LogicalSource ;
-      rr:subjectMap [
-        rr:template "functionExec";
-        rr:termType rr:BlankNode ;
-        rr:class fno:Execution
-      ] ;
-      rr:predicateObjectMap
-        [
-          rr:predicate fno:executes ;
-          rr:objectMap [
-            rr:constant ex:sumFunction ;
-          ]
-        ] ,
-        [
-          rr:predicate ex:intParameterA ;
-          rr:objectMap [ rml:reference "foo" ]
-        ] ,
-        [
-          rr:predicate ex:intParameterB  ;
-          rr:objectMap [ rml:reference "bar" ]
-        ]
-    ] ;
-    rr:datatype xsd:integer ;
-  ]
-.
-```
-
-A function can be created in any `.java` class. The function should be annotated with `@FnoFunction`, providing the
-string value of the function IRI, and the function parameters with `@FnoParam`, providing the string value of the
-function parameter IRIs.
-
-```java
-public class RmlFunctions {
-
-  @FnoFunction("http://example.org/sumFunction")
-  public int sumFunction(
-      @FnoParam("http://example.org/intParameterA") int intA,
-      @FnoParam("http://example.org/intParameterB") int intB
-  ) {
-    return intA + intB;
-  }
-
-}
-```
-
-The class or classes containing the annotated functions can then be registered on the mapper via
-the `RmlMapper#addFunctions` method.
-
-```java
-RdfRmlMapper mapper = RdfRmlMapper.builder()
-    .triplesMaps(mapping)
-    .setLogicalSourceResolver(Rdf.Ql.JsonPath, JsonPathResolver::getInstance)
-    .addFunctions(new YourRmlFunctions())
-    .build();
-
-Model result=mapper.mapToModel();
-```
-
-It is recommended to describe and publish new functions in terms of FnO for interpretability of mappings, and, possibly,
-reuse of functions, but it's not mandatory for use in CARML.
-
-Note that it is currently possible to specify and use function executions as parameters of other function executions in
-CARML, although this is not (yet?) expressible in FnO.
-
-XML namespace extension
------------------------
-
-When working with XML documents, it is often necessary specify namespaces to identify a node's qualified name. Most
-XPath implementations allow you to register these namespaces, in order to be able to use them in executing XPath
-expressions. In order to convey these expressions to the CARML engine, CARML introduces the class `carml:XmlDocument`
-that can be used as a value of `rml:source`. An instance of  `carml:XmlDocument` can, if it is a file source, specify a
-location via the `carml:url` property, and specify namespace declarations via the `carml:declaresNamespace` property.
-
-For example, given the following XML document:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<ex:bookstore xmlns:ex="http://www.example.com/books/1.0/">
-    <ex:book category="children">
-        <ex:title lang="en">Harry Potter</ex:title>
-        <ex:author>J K. Rowling</ex:author>
-        <ex:year>2005</ex:year>
-        <ex:price>29.99</ex:price>
-    </ex:book>
-</ex:bookstore>
-```
-
-one can now use the following mapping, declaring namespaces, to use them in XPath expressions:
-
-```
-@prefix rr: <http://www.w3.org/ns/r2rml#>.
-@prefix rml: <http://semweb.mmlab.be/ns/rml#>.
-@prefix ql: <http://semweb.mmlab.be/ns/ql#> .
-@prefix carml: <http://carml.taxonic.com/carml/> .
-@prefix ex: <http://www.example.com/> .
-
-<#SubjectMapping> a rr:TriplesMap ;
-  rml:logicalSource [
-    rml:source [
-      a carml:Stream ;
-      # or in case of a file source use:
-      # carml:url "path-to-source" ;
-      carml:declaresNamespace [
-        carml:namespacePrefix "ex" ;
-        carml:namespaceName "http://www.example.com/books/1.0/" ;
-      ] ;
-    ] ;
-    rml:referenceFormulation ql:XPath ;
-    rml:iterator "/ex:bookstore/*" ;
-  ] ;
-
-  rr:subjectMap [
-    rr:template "http://www.example.com/{./ex:title}" ;
-    rr:class ex:Book ;
-    rr:termType rr:IRI ;
-  ] ;
-.
-
-```
-
-which yields:
-
-```
-<http://www.example.com/Harry%20Potter> a <http://www.example.com/Book> .
-```
-
-CARML in RML Test Cases
------------------------
-See the [RML implementation Report](https://rml.io/implementation-report/) for how CARML does in
-the [RML test cases](https://rml.io/test-cases/).
-
-> Note: currently we've raised [issues](https://github.com/RMLio/rml-test-cases/issues?q=is%3Aissue+author%3Apmaria+) 
-> for some of the test cases which we believe are incorrect, or have an adverse effect on mapping data.
+Documentation
+-------------
+Full documentation — concepts, guides, and reference — lives at **[carml.github.io/carml](https://carml.github.io/carml/)**.
 
 Projects using CARML
 --------------------
-These projects are using CARML.
+These projects are using CARML:
 
-* [carml-service](https://github.com/zazuko/carml-service/) - A project by [Zazuko](https://zazuko.com/) which creates a
-  web service around CARML. 
-* [barnard59](https://github.com/zazuko/barnard59) - A project by [Zazuko](https://zazuko.com/) which provides a toolkit
-  to automate extract, transform and load (ETL) tasks. Its main focus is on creating Linked Data.
-* [DotWebStack](https://github.com/dotwebstack/dotwebstack-framework) - A Framework for publishing rich data services.
-  DotWebStack provides [an extension](https://dotwebstack.org/dotwebstack-framework/#/ext/rml) to provide support for 
-  Linked data URI dereferencing, which uses CARML to transform data on the fly.
+* [carml-service](https://github.com/zazuko/carml-service/) — a project by [Zazuko](https://zazuko.com/) that wraps
+  CARML in a web service.
+* [barnard59](https://github.com/zazuko/barnard59) — a project by [Zazuko](https://zazuko.com/) providing a toolkit to
+  automate extract, transform and load (ETL) tasks, focused on Linked Data.
+* [DotWebStack](https://github.com/dotwebstack/dotwebstack-framework) — a framework for publishing rich data services,
+  whose [RML extension](https://dotwebstack.org/dotwebstack-framework/#/ext/rml) uses CARML to transform data on the fly.
 
-Are you using CARML? Let us know, so we can add you to this list. Or better yet, open a PR.
+Are you using CARML? Let us know so we can add you to this list — or better yet, open a PR.
 
 About CARML
 -----------
-CARML was first developed by [Taxonic](http://www.taxonic.com) in cooperation with [Kadaster](https://www.kadaster.com/)
-. And is now being maintained and developed further by [Skemu](https://skemu.com).
+CARML was first developed by [Taxonic](http://www.taxonic.com) in cooperation with
+[Kadaster](https://www.kadaster.com/), and is now maintained and developed further by [Skemu](https://skemu.com).
+
+Licensed under the [MIT License](LICENSE.md).

@@ -1,0 +1,96 @@
+site_name: CARML
+site_description: A reactive RML engine for turning structured data into RDF
+site_url: https://carml.github.io/carml/
+repo_url: https://github.com/carml/carml
+repo_name: carml/carml
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2017 Taxonic B.V., 2020 Skemu — MIT License
+docs_dir: docs
+
+theme:
+  name: material
+  language: en
+  # To use the CARML logo, drop the PNG into docs/assets/ and replace `icon.logo` with `logo: assets/carml-logo.png`.
+  icon:
+    logo: material/vector-triangle
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - navigation.indexes
+    - toc.follow
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - search.suggest
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+plugins:
+  - search
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/carml/carml
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - getting-started/index.md
+      - Use as a library: getting-started/library.md
+      - Use from the CLI: getting-started/cli.md
+  - Concepts:
+      - RML in a nutshell: concepts/rml.md
+      - The LogicalView pipeline: concepts/logical-view-pipeline.md
+      - Evaluators & selection: concepts/evaluators.md
+  - Guides:
+      - Data sources: guides/sources.md
+      - Logical Views: guides/logical-views.md
+      - Functions: guides/functions.md
+      - Logical Targets: guides/targets.md
+      - Scaling & spill-to-disk: guides/scaling.md
+      - Deduplication: guides/deduplication.md
+      - Observability: guides/observability.md
+      - Apache Jena interop: guides/jena.md
+      - Extensions: guides/extensions.md
+  - Reference:
+      - Configuration: reference/configuration.md
+      - Vocabulary & namespaces: reference/vocabulary.md
+      - API (Javadoc): reference/api.md
+  - Conformance: conformance.md
