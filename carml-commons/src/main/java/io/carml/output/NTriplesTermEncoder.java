@@ -13,8 +13,14 @@ import org.eclipse.rdf4j.model.Value;
  * directly from RDF4J {@link Value} instances to UTF-8 bytes. Each encode method returns a complete
  * line including the {@code " .\n"} terminator.
  *
- * <p><strong>Thread safety:</strong> Instances are not thread-safe due to the shared LRU cache.
- * Use one instance per thread or per mapping pipeline.
+ * <p><strong>Thread safety:</strong> Instances are not thread-safe — the LRU term cache is a plain
+ * (access-ordered) {@link java.util.LinkedHashMap} that mutates even on reads. A single instance must
+ * therefore be owned by exactly one concurrent subscription. In the byte pipeline this means one
+ * encoder per mapping subscription (see {@code RmlMapper.mapLogicalViewsToBytes}, which takes a
+ * {@link java.util.function.Supplier} of encoders rather than a shared instance); a shared encoder
+ * across the concurrent outer {@code flatMap} corrupts the cache — observed as
+ * {@code ClassCastException} in {@code HashMap.resize}, silent output truncation, or a livelock
+ * spinning on a cyclic bucket chain.
  */
 public final class NTriplesTermEncoder {
 

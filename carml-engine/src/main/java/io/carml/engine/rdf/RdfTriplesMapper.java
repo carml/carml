@@ -601,6 +601,10 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
                     includeGraph));
         }
 
+        // Byte path MUST stay sequential: the NTriplesTermEncoder (and its LRU cache) is owned per
+        // mapping and is not thread-safe, so all encoding for a mapping runs single-threaded. Unlike
+        // the statement path (Flux.merge, above), do NOT switch these to merge — see RmlMapper's
+        // per-mapping encoder in mapLogicalViewsToBytes.
         var combined = Flux.concat(Flux.concat(subjectByteFluxes), Flux.concat(pomFluxes));
         return new ByteMappingResult<>(combined, allMergeables);
     }

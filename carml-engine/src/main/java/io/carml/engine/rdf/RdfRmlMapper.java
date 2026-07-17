@@ -1071,7 +1071,7 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
      */
     public Flux<byte[]> mapToNTriplesBytes(
             Map<String, InputStream> namedInputStreams, Set<TriplesMap> triplesMapFilter) {
-        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, NTriplesTermEncoder.withDefaults(), false);
+        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, NTriplesTermEncoder::withDefaults, false);
     }
 
     /**
@@ -1096,7 +1096,7 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
      * @return a Flux of N-Quads encoded byte arrays
      */
     public Flux<byte[]> mapToNQuadsBytes(Map<String, InputStream> namedInputStreams, Set<TriplesMap> triplesMapFilter) {
-        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, NTriplesTermEncoder.withDefaults(), true);
+        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, NTriplesTermEncoder::withDefaults, true);
     }
 
     private Model toModel(Flux<Statement> statementFlux) {

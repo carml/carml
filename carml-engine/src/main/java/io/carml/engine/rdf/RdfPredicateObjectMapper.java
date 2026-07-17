@@ -536,6 +536,9 @@ public class RdfPredicateObjectMapper {
             return Flux.empty();
         }
 
+        // Sequential by design: the byte encoder is single-threaded per mapping (see RmlMapper's
+        // per-mapping NTriplesTermEncoder). Do NOT switch to Flux.merge — the statement path does,
+        // but the byte path's shared-per-mapping encoder would then be accessed concurrently.
         return Flux.concat(fluxes);
     }
 

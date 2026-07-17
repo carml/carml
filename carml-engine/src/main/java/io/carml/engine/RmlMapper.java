@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -302,7 +303,9 @@ public abstract class RmlMapper<T, K> {
      *
      * @param namedInputStreams named input streams for resolving sources
      * @param triplesMapFilter filter for specific TriplesMap instances; empty for all
-     * @param encoder the encoder to use for byte serialization
+     * @param encoderFactory supplies a fresh {@link NTriplesTermEncoder} per concurrent subscription;
+     *     encoders (and their LRU term caches) are not thread-safe, so one is created per mapping
+     *     rather than shared across the concurrent outer {@code flatMap}
      * @param includeGraph whether to include the graph field in encoded output (true for N-Quads,
      *     false for N-Triples)
      * @return a Flux of encoded byte arrays
@@ -310,7 +313,7 @@ public abstract class RmlMapper<T, K> {
     protected Flux<byte[]> mapLogicalViewsToBytes(
             Map<String, InputStream> namedInputStreams,
             Set<TriplesMap> triplesMapFilter,
-            NTriplesTermEncoder encoder,
+            Supplier<NTriplesTermEncoder> encoderFactory,
             boolean includeGraph) {
         var prepared = prepareLogicalViewPipeline(namedInputStreams, triplesMapFilter);
         if (prepared == null) {
@@ -321,6 +324,11 @@ public abstract class RmlMapper<T, K> {
                 .flatMap(rm -> {
                     var mapper = lvTriplesMappers.get(rm);
                     var counters = PipelineCounters.create();
+                    // One encoder per mapping: this outer flatMap runs mappings concurrently, and the
+                    // encoder's LRU term cache is not thread-safe (a shared instance would be mutated
+                    // from multiple threads and corrupt). Within a mapping, concatMap serializes access
+                    // to this instance, so no synchronization is needed.
+                    var encoder = encoderFactory.get();
 
                     Flux<byte[]> mapped = evaluateWithObservation(rm, prepared, counters)
                             .concatMap(iteration -> {
@@ -333,7 +341,7 @@ public abstract class RmlMapper<T, K> {
 
                     return withCompletionCallbacks(mapped, rm, counters);
                 })
-                .concatWith(encodeMergeables(encoder, includeGraph));
+                .concatWith(encodeMergeables(encoderFactory, includeGraph));
         return assembleBytes(bytes);
     }
 
@@ -408,23 +416,26 @@ public abstract class RmlMapper<T, K> {
      * Encodes merged mergeable results to bytes. Called after all iterations have been processed
      * to handle cross-iteration collection merging (rml:gather).
      *
-     * @param encoder the encoder to use for byte serialization
+     * @param encoderFactory supplies a fresh {@link NTriplesTermEncoder} per merged group; this
+     *     flatMap also runs groups concurrently, so each group must own its (non-thread-safe) encoder
      * @param includeGraph whether to include the graph field in encoded output (true for N-Quads,
      *     false for N-Triples)
      */
-    private Flux<byte[]> encodeMergeables(NTriplesTermEncoder encoder, boolean includeGraph) {
-        return Flux.fromIterable(mergeables.values())
-                .flatMap(values -> values.stream()
-                        .reduce(MergeableMappingResult::merge)
-                        .map(merged -> Flux.from(merged.getResults()).map(result -> {
-                            var stmt = (org.eclipse.rdf4j.model.Statement) result;
-                            if (includeGraph) {
-                                return encoder.encodeNQuad(
-                                        stmt.getSubject(), stmt.getPredicate(), stmt.getObject(), stmt.getContext());
-                            }
-                            return encoder.encodeNTriple(stmt.getSubject(), stmt.getPredicate(), stmt.getObject());
-                        }))
-                        .orElse(Flux.empty()));
+    private Flux<byte[]> encodeMergeables(Supplier<NTriplesTermEncoder> encoderFactory, boolean includeGraph) {
+        return Flux.fromIterable(mergeables.values()).flatMap(values -> {
+            var encoder = encoderFactory.get();
+            return values.stream()
+                    .reduce(MergeableMappingResult::merge)
+                    .map(merged -> Flux.from(merged.getResults()).map(result -> {
+                        var stmt = (org.eclipse.rdf4j.model.Statement) result;
+                        if (includeGraph) {
+                            return encoder.encodeNQuad(
+                                    stmt.getSubject(), stmt.getPredicate(), stmt.getObject(), stmt.getContext());
+                        }
+                        return encoder.encodeNTriple(stmt.getSubject(), stmt.getPredicate(), stmt.getObject());
+                    }))
+                    .orElse(Flux.empty());
+        });
     }
 
     private ResolvedSource<?> resolveSourceForView(Source source, Map<String, InputStream> namedInputStreams) {

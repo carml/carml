@@ -13,6 +13,12 @@ import org.eclipse.rdf4j.model.Value;
  *
  * <p>Package-private: shared between {@link AbstractFastRdfSerializer} and
  * {@link NTriplesTermEncoder}.
+ *
+ * <p><strong>Not thread-safe.</strong> Access ordering means even {@link #getOrCompute} reads
+ * structurally modify the backing list, so concurrent access corrupts the map. Each cache (and the
+ * encoder/serializer owning it) must be confined to a single concurrent subscription — never shared
+ * across threads. Do not "fix" this by synchronizing here: the owning encoder is created per mapping
+ * subscription precisely to keep this hot path lock-free.
  */
 @SuppressWarnings("java:S2160") // equals/hashCode not needed -- internal cache, never compared
 final class LruTermCache extends LinkedHashMap<Value, byte[]> {
