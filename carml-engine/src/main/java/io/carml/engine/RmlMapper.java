@@ -422,20 +422,26 @@ public abstract class RmlMapper<T, K> {
      *     false for N-Triples)
      */
     private Flux<byte[]> encodeMergeables(Supplier<NTriplesTermEncoder> encoderFactory, boolean includeGraph) {
-        return Flux.fromIterable(mergeables.values()).flatMap(values -> {
-            var encoder = encoderFactory.get();
-            return values.stream()
-                    .reduce(MergeableMappingResult::merge)
-                    .map(merged -> Flux.from(merged.getResults()).map(result -> {
-                        var stmt = (org.eclipse.rdf4j.model.Statement) result;
-                        if (includeGraph) {
-                            return encoder.encodeNQuad(
-                                    stmt.getSubject(), stmt.getPredicate(), stmt.getObject(), stmt.getContext());
-                        }
-                        return encoder.encodeNTriple(stmt.getSubject(), stmt.getPredicate(), stmt.getObject());
-                    }))
-                    .orElse(Flux.empty());
-        });
+        return Flux.fromIterable(mergeables.values())
+                .flatMap(values -> values.stream()
+                        .reduce(MergeableMappingResult::merge)
+                        .map(merged -> {
+                            // Allocate the encoder only for a non-empty merged group; an empty gather group
+                            // reduces to an empty Optional and must not allocate a throwaway encoder.
+                            var encoder = encoderFactory.get();
+                            return Flux.from(merged.getResults()).map(result -> {
+                                var stmt = (org.eclipse.rdf4j.model.Statement) result;
+                                if (includeGraph) {
+                                    return encoder.encodeNQuad(
+                                            stmt.getSubject(),
+                                            stmt.getPredicate(),
+                                            stmt.getObject(),
+                                            stmt.getContext());
+                                }
+                                return encoder.encodeNTriple(stmt.getSubject(), stmt.getPredicate(), stmt.getObject());
+                            });
+                        })
+                        .orElse(Flux.empty()));
     }
 
     private ResolvedSource<?> resolveSourceForView(Source source, Map<String, InputStream> namedInputStreams) {
