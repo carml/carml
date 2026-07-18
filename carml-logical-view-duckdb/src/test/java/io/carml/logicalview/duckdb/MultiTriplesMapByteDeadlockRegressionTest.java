@@ -132,76 +132,191 @@ class MultiTriplesMapByteDeadlockRegressionTest {
     }
 
     /**
-     * High-fan-in byte-pipeline race regression (Task 10.1). At 100K rows per TriplesMap the DuckDb
-     * evaluator streams ~49 Arrow batches per TM, so the concurrent outer {@code flatMap} sustains
-     * parallel access to the byte encoder throughout the run. A shared (non-thread-safe)
+     * High-fan-in byte-pipeline race guard at full trigger scale. At 100K rows per TriplesMap the
+     * DuckDb evaluator streams tens of Arrow batches per TM, so the concurrent outer {@code flatMap}
+     * sustains parallel access to the byte encoder throughout the run. A shared (non-thread-safe)
      * {@code NTriplesTermEncoder} corrupts its LRU cache under that access — surfacing as a
      * {@code ClassCastException} in {@code HashMap.resize}, silently truncated output, or a livelock
      * spinning on a cyclic bucket chain (caught here by the timeout). With a per-mapping encoder the
-     * encoder race is eliminated.
+     * race is eliminated.
      *
-     * <p>Uses an unbounded one-thread-per-task executor (cached platform threads — the core module
-     * targets Java 17, so not virtual threads, but the same per-task fan-out the CLI's virtual-thread
-     * scheduler produces). The default {@code boundedElastic} scheduler barely overlaps the mappings
-     * and does not reliably reproduce the high-fan-in concurrency (QA finding, 2026-07-17). Asserts the
-     * exact triple count (catches
-     * truncation / crash / livelock / deadlock) and, per {@code rdf:type} statement, that the
-     * subject's TM index matches the class object's index (catches a cross-TM cache substitution that
-     * would preserve line count and parseability).
+     * <p>Verifies content, not just volume, at full scale: each byte chunk is folded through a
+     * streaming {@link LineStats} verifier that keeps O(1) memory (nothing is materialized) yet still
+     * asserts the exact triple count, the exact {@code rdf:type} count, and — per {@code rdf:type}
+     * line — that the subject's TM index equals the class object's index. This catches a
+     * count-preserving cross-TM cache substitution at the very scale that reproduces the race, which a
+     * bare newline count would miss.
      *
-     * <p><strong>Expected to fail intermittently until Task 10.22 lands.</strong> This scale + scheduler
-     * also reproduces the still-open multi-TM completion deadlock (Task 10.22) — a separate, pre-existing
-     * bug in the DuckDb-iterator/completion path, not the encoder race fixed here. Kept at full trigger
-     * scale as a deliberate guard for both; it will go green when 10.22 is fixed. {@code @Disabled} it
-     * with a reference to 10.22 if CI flakiness is intolerable before then; do NOT weaken the scale.
+     * <p>A small fixed thread pool drives the fan-out: the default {@code boundedElastic} scheduler
+     * barely overlaps the mappings and does not reliably reproduce the high-fan-in concurrency, while
+     * a bounded pool still forces sustained parallel encoder access and caps the thread count under
+     * load.
+     *
+     * <p><strong>Expected to fail intermittently.</strong> This scale also reproduces a separate,
+     * pre-existing multi-TM completion deadlock in the DuckDb iterator/completion path — unrelated to
+     * the encoder race guarded here. Kept at full trigger scale as a deliberate guard; {@code @Disabled}
+     * this until the multi-TM completion deadlock is fixed if the flakiness is intolerable, but do not
+     * weaken the scale.
      */
     @RepeatedTest(5)
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
-    void mapToNTriplesBytes_highFanInMultiBatch_isRaceFreeAndParseable() throws IOException {
+    void mapToNTriplesBytes_highFanInMultiBatch_isRaceFreeAtFullScale() throws IOException {
         var numTms = 10;
         var rowsPerTm = 100_000;
         var numProps = 5;
         // Each row emits one rdf:type (from rml:class) plus one triple per property.
         var expectedTriples = (long) numTms * rowsPerTm * (numProps + 1);
+        var expectedTypes = (long) numTms * rowsPerTm;
 
         var csvPath = tempDir.resolve("data.csv");
         writeCsv(csvPath, rowsPerTm, numProps);
         var triplesMaps = parseMapping(generateMapping(numTms, numProps, csvPath));
 
-        var scheduler = Schedulers.fromExecutorService(Executors.newCachedThreadPool(), "duckdb-race-test");
-        try {
+        // A bounded pool (not newCachedThreadPool) still reproduces the high fan-in while capping the
+        // thread count, which could otherwise grow without ceiling while the completion deadlock is
+        // unresolved.
+        var scheduler = Schedulers.fromExecutorService(Executors.newFixedThreadPool(4), "duckdb-race-test");
+        // The 3-arg factory takes ownership of the scheduler: close() disposes it (shutting the pool
+        // down) and clears the factory's owned cache directories. The finally still disposes it if the
+        // factory constructor throws before ownership transfers, so the pool never leaks (dispose is
+        // idempotent).
+        try (var factory = new DuckDbLogicalViewEvaluatorFactory(duckDbConnection, tempDir, scheduler)) {
             var mapper = RdfRmlMapper.builder()
                     .triplesMaps(triplesMaps)
                     .fileResolver(tempDir)
-                    .logicalViewEvaluatorFactory(
-                            new DuckDbLogicalViewEvaluatorFactory(duckDbConnection, tempDir, scheduler))
+                    .logicalViewEvaluatorFactory(factory)
                     .build();
 
-            // Stream straight into a single (synchronized) buffer — avoids retaining a multi-million
-            // element List. Concurrent writes are safe and line order is irrelevant to the assertions.
-            var out = new ByteArrayOutputStream();
-            mapper.mapToNTriplesBytes().doOnNext(out::writeBytes).then().block();
-            var bytes = out.toByteArray();
+            // Streaming fold: accumulate counts + a per-TM isolation check across chunks so nothing is
+            // retained. A corrupted encoder surfaces as a wrong triple count, a wrong rdf:type count,
+            // or a cross-TM mismatch (thrown from within the fold).
+            var stats = Objects.requireNonNull(mapper.mapToNTriplesBytes()
+                    .reduce(new LineStats(), LineStats::accept)
+                    .block());
 
-            assertThat(countNewlines(bytes)).isEqualTo(expectedTriples);
-            assertThat(parseAndVerifyPerTm(bytes)).isEqualTo(expectedTriples);
+            assertThat(stats.lines).isEqualTo(expectedTriples);
+            assertThat(stats.types).isEqualTo(expectedTypes);
         } finally {
             scheduler.dispose();
         }
     }
 
-    private static long countNewlines(byte[] data) {
-        long count = 0;
-        for (var b : data) {
-            if (b == '\n') {
-                count++;
-            }
+    /**
+     * Full-parse well-formedness guard for the high-fan-in byte pipeline, at a scale small enough to
+     * materialize safely (~600K triples, ~50 MB). Runs the same concurrent multi-TM fan-out that
+     * stresses the byte encoder, parses the full output through the Rio N-Triples parser (proving every
+     * line is well-formed), and runs the same streaming {@link LineStats} verifier the full-scale guard
+     * relies on — asserting the exact triple and {@code rdf:type} counts and per-TM isolation. Because
+     * this run is deterministic, it also exercises that verifier; the full-scale
+     * {@link #mapToNTriplesBytes_highFanInMultiBatch_isRaceFreeAtFullScale()} owns the content check at
+     * the scale that reproduces the race.
+     *
+     * <p>This shares the multi-TM fan-out, so it can in principle intermittently hit the separate,
+     * pre-existing multi-TM completion deadlock; empirically it completes well within the timeout at
+     * this scale, but it is not immune.
+     */
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    void mapToNTriplesBytes_highFanInMultiBatch_perTmContentIsIsolated() throws IOException {
+        var numTms = 10;
+        var rowsPerTm = 10_000;
+        var numProps = 5;
+        // Each row emits one rdf:type (from rml:class) plus one triple per property.
+        var expectedTriples = (long) numTms * rowsPerTm * (numProps + 1);
+        var expectedTypes = (long) numTms * rowsPerTm;
+
+        var csvPath = tempDir.resolve("data.csv");
+        writeCsv(csvPath, rowsPerTm, numProps);
+        var triplesMaps = parseMapping(generateMapping(numTms, numProps, csvPath));
+
+        var scheduler = Schedulers.fromExecutorService(Executors.newFixedThreadPool(4), "duckdb-race-test");
+        // The factory owns and disposes the scheduler on close(); the finally covers a constructor
+        // failure before ownership transfers (dispose is idempotent).
+        try (var factory = new DuckDbLogicalViewEvaluatorFactory(duckDbConnection, tempDir, scheduler);
+                var out = new ByteArrayOutputStream()) {
+            var mapper = RdfRmlMapper.builder()
+                    .triplesMaps(triplesMaps)
+                    .fileResolver(tempDir)
+                    .logicalViewEvaluatorFactory(factory)
+                    .build();
+
+            // ~50 MB of triples — safe to materialize. Concurrent writes are safe:
+            // ByteArrayOutputStream's mutators are synchronized.
+            mapper.mapToNTriplesBytes().doOnNext(out::writeBytes).then().block();
+            var bytes = out.toByteArray();
+
+            // Rio parse proves every emitted line is well-formed N-Triples.
+            assertThat(parseAndVerifyPerTm(bytes)).isEqualTo(expectedTriples);
+            // Content + per-TM isolation via the streaming verifier (exercised here deterministically).
+            var stats = new LineStats().accept(bytes);
+            assertThat(stats.lines).isEqualTo(expectedTriples);
+            assertThat(stats.types).isEqualTo(expectedTypes);
+        } finally {
+            scheduler.dispose();
         }
-        return count;
     }
 
-    private static final Pattern TM_SUBJECT = Pattern.compile("http://ex\\.com/tm(\\d+)/");
-    private static final Pattern CLASS_OBJECT = Pattern.compile("http://example\\.com/Class(\\d+)$");
+    // generateMapping() emits subject IRIs as SUBJECT_IRI_PREFIX + {tmIndex} + "/" + {id} and class
+    // IRIs as CLASS_IRI_PREFIX + {tmIndex}. Deriving the verification patterns from the same constants
+    // keeps them from drifting out of sync with the generated mapping.
+    private static final String SUBJECT_IRI_PREFIX = "http://ex.com/tm";
+    private static final String CLASS_IRI_PREFIX = "http://example.com/Class";
+    private static final String RDF_TYPE_IRI = RDF.TYPE.stringValue();
+    private static final Pattern TM_SUBJECT = Pattern.compile(Pattern.quote(SUBJECT_IRI_PREFIX) + "(\\d+)/");
+    // CLASS_OBJECT matches the object of a parsed rdf:type Statement (a stringValue with no surrounding
+    // syntax); CLASS_OBJECT_IN_LINE matches the same IRI inside a raw N-Triples line, where it is
+    // wrapped as {@code <...>}.
+    private static final Pattern CLASS_OBJECT = Pattern.compile(Pattern.quote(CLASS_IRI_PREFIX) + "(\\d+)$");
+    private static final Pattern CLASS_OBJECT_IN_LINE = Pattern.compile(Pattern.quote(CLASS_IRI_PREFIX) + "(\\d+)>");
+
+    /**
+     * Streaming, O(1)-memory verifier for the N-Triples byte stream. Fed serially (via {@code reduce},
+     * or once over a materialized buffer), it tallies the total line count and the {@code rdf:type}
+     * line count and, for each {@code rdf:type} line, asserts the subject's TM index equals the class
+     * object's index — catching a cross-TM cache substitution without materializing the output.
+     *
+     * <p>Assumes each fed chunk ends on a line boundary (the byte pipeline emits whole lines); the
+     * guard in {@link #accept(byte[])} fails loudly if that ever stops holding.
+     */
+    private static final class LineStats {
+        private long lines;
+        private long types;
+
+        private LineStats accept(byte[] chunk) {
+            if (chunk.length == 0) {
+                return this;
+            }
+            if (chunk[chunk.length - 1] != '\n') {
+                throw new AssertionError("Expected each byte chunk to end at a line boundary");
+            }
+            for (var line : new String(chunk, StandardCharsets.UTF_8).split("\n", -1)) {
+                if (line.isEmpty()) {
+                    continue;
+                }
+                lines++;
+                if (line.contains(RDF_TYPE_IRI)) {
+                    types++;
+                    verifyPerTm(line);
+                }
+            }
+            return this;
+        }
+
+        private static void verifyPerTm(String typeLine) {
+            var subjectMatcher = TM_SUBJECT.matcher(typeLine);
+            var objectMatcher = CLASS_OBJECT_IN_LINE.matcher(typeLine);
+            if (!subjectMatcher.find()) {
+                throw new AssertionError("rdf:type line subject does not match the expected TM template: " + typeLine);
+            }
+            if (!objectMatcher.find()) {
+                throw new AssertionError("rdf:type line object does not match the expected class IRI: " + typeLine);
+            }
+            if (!subjectMatcher.group(1).equals(objectMatcher.group(1))) {
+                throw new AssertionError("Cross-TM type mismatch: subject tm%s has rdf:type Class%s"
+                        .formatted(subjectMatcher.group(1), objectMatcher.group(1)));
+            }
+        }
+    }
 
     /**
      * Streams the output through the Rio N-Triples parser (proving every line is well-formed) and, for
@@ -215,17 +330,24 @@ class MultiTriplesMapByteDeadlockRegressionTest {
             @Override
             public void handleStatement(Statement statement) {
                 counter.incrementAndGet();
-                if (statement.getPredicate().equals(RDF.TYPE)) {
-                    var subjectMatcher =
-                            TM_SUBJECT.matcher(statement.getSubject().stringValue());
-                    var objectMatcher =
-                            CLASS_OBJECT.matcher(statement.getObject().stringValue());
-                    if (subjectMatcher.find()
-                            && objectMatcher.find()
-                            && !subjectMatcher.group(1).equals(objectMatcher.group(1))) {
-                        throw new AssertionError("Cross-TM type mismatch: subject tm%s has rdf:type Class%s"
-                                .formatted(subjectMatcher.group(1), objectMatcher.group(1)));
-                    }
+                if (!statement.getPredicate().equals(RDF.TYPE)) {
+                    return;
+                }
+                var subject = statement.getSubject().stringValue();
+                var object = statement.getObject().stringValue();
+                var subjectMatcher = TM_SUBJECT.matcher(subject);
+                var objectMatcher = CLASS_OBJECT.matcher(object);
+                // Fail loudly when the IRIs no longer match the generated shape: a silent no-op here
+                // would let a subject/class template change disable the cross-TM check unnoticed.
+                if (!subjectMatcher.find()) {
+                    throw new AssertionError("rdf:type subject does not match the expected TM template: " + subject);
+                }
+                if (!objectMatcher.find()) {
+                    throw new AssertionError("rdf:type object does not match the expected class IRI: " + object);
+                }
+                if (!subjectMatcher.group(1).equals(objectMatcher.group(1))) {
+                    throw new AssertionError("Cross-TM type mismatch: subject tm%s has rdf:type Class%s"
+                            .formatted(subjectMatcher.group(1), objectMatcher.group(1)));
                 }
             }
         });
@@ -266,10 +388,11 @@ class MultiTriplesMapByteDeadlockRegressionTest {
             sb.append("        rml:referenceFormulation ql:CSV ;\n");
             sb.append("        rml:source [ a rml:FilePath ;\n");
             sb.append("            rml:path \"").append(absPath).append("\" ] ] ;\n");
-            sb.append("    rml:subjectMap [ rml:template \"http://ex.com/tm")
+            sb.append("    rml:subjectMap [ rml:template \"")
+                    .append(SUBJECT_IRI_PREFIX)
                     .append(tm)
                     .append("/{id}\" ;\n");
-            sb.append("        rml:class ex:Class").append(tm).append(" ]");
+            sb.append("        rml:class <").append(CLASS_IRI_PREFIX).append(tm).append("> ]");
             for (int p = 0; p < numProps; p++) {
                 sb.append(" ;\n");
                 sb.append("    rml:predicateObjectMap [\n");
