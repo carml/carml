@@ -1,4 +1,4 @@
-package io.carml.engine.rdf.util;
+package io.carml.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,18 +13,19 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Guards the project-wide rule that sequential concatenation is expressed through
- * {@link Fluxes#concatSequential} and nowhere else, so the operator choice documented on
- * {@link Fluxes} cannot be undone by a stray {@code concatWith} in new code.
+ * Guards the project-wide rule that sequential concatenation is expressed through {@link Fluxes} and
+ * nowhere else, so the operator choice documented on that class cannot be undone by a stray
+ * {@code concatWith} or {@code thenMany} in new code.
  *
  * <p>Scanning source text rather than bytecode keeps the failure message pointed at the file a
- * developer has to edit, and catches the pattern in comments and javadoc snippets too.
+ * developer has to edit, and catches the pattern in comments and javadoc snippets too. Javadoc
+ * references to the forbidden operators therefore use the {@code Type#member} form, which the scan
+ * does not match.
  *
- * <p>The scan covers <em>every</em> module's main sources, not just this one. Restricting it to the
- * module that happens to host the helper would leave the rule unenforced exactly where the bug was
- * first suspected to live, and modules that cannot currently reach {@link Fluxes} (it sits in
- * {@code carml-engine}, which several depend on only at test scope) are the ones most likely to
- * reintroduce a raw concatenation.
+ * <p>The scan covers <em>every</em> module's main sources, not just this one. {@link Fluxes} lives in
+ * commons so that every module can reach it, which leaves no module with a reason to hand-roll a
+ * concatenation; restricting the scan to the module that happens to host the helper would leave the
+ * rule unenforced exactly where the defect was found.
  */
 class SequentialConcatConventionTest {
 
@@ -39,6 +40,23 @@ class SequentialConcatConventionTest {
                 .as("Flux#concatWith is backed by FluxConcatArray, which drops a concurrent request signal when"
                         + " one of its sources completes without emitting, stalling the mapping pipeline."
                         + " Use Fluxes.concatSequential instead.")
+                .isEmpty();
+    }
+
+    @Test
+    void mainSources_containNoThenManyCalls() throws IOException {
+        assertThat(sourceFilesContaining(".thenMany(", Set.of()))
+                .as("Mono#thenMany assembles Flux.concat(ignoreElement(), other), so it is FluxConcatArray with a"
+                        + " lead that is empty by construction: every subscription crosses the source switch that"
+                        + " drops a concurrent request. Use Fluxes.concatAfter instead.")
+                .isEmpty();
+    }
+
+    @Test
+    void mainSources_containNoStartWithCalls() throws IOException {
+        assertThat(sourceFilesContaining(".startWith(", Set.of()))
+                .as("Flux#startWith is concat(publisher, this), the same FluxConcatArray operator with the same"
+                        + " dropped-request defect. Use Fluxes.concatSequential instead.")
                 .isEmpty();
     }
 

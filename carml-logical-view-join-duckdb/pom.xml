@@ -15,6 +15,13 @@
 
 	<dependencies>
 
+		<!-- Reached transitively via carml-logical-view, but declared explicitly: Fluxes is called
+		     directly from this module's main sources. -->
+		<dependency>
+			<groupId>io.carml</groupId>
+			<artifactId>carml-commons</artifactId>
+		</dependency>
+
 		<dependency>
 			<groupId>io.carml</groupId>
 			<artifactId>carml-logical-view</artifactId>

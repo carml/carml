@@ -1,8 +1,8 @@
 package io.carml.engine.rdf;
 
-import static io.carml.engine.rdf.util.Fluxes.concatSequential;
 import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
 import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
+import static io.carml.util.Fluxes.concatSequential;
 import static io.carml.util.LogUtil.exception;
 import static io.carml.util.LogUtil.log;
 import static java.util.stream.Collectors.toUnmodifiableSet;

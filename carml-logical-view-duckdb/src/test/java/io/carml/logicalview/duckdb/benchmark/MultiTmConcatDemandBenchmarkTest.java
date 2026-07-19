@@ -33,7 +33,7 @@ import reactor.core.scheduler.Schedulers;
  * DuckDb evaluator's per-batch latency and its concurrency semaphore stagger the mappings too much
  * to hit the interleaving reliably, and the bounded pool this test uses cannot reproduce the
  * unbounded per-task threading the CLI runs with. The guard for demand loss is
- * {@code FluxesConcurrentDemandTest} in {@code carml-engine} — which was verified to fail when the
+ * {@code FluxesConcurrentDemandTest} in {@code carml-commons} — which was verified to fail when the
  * concatenation regresses — backed by the S4 scenario in the local-baseline benchmark suite.
  *
  * <p>The sibling {@code MultiTriplesMapByteDeadlockRegressionTest} covers a different concern

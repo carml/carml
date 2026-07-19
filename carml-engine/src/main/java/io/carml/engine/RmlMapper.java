@@ -1,6 +1,6 @@
 package io.carml.engine;
 
-import static io.carml.engine.rdf.util.Fluxes.concatSequential;
+import static io.carml.util.Fluxes.concatSequential;
 import static io.carml.util.LogUtil.exception;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toSet;

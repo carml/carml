@@ -1,5 +1,7 @@
 package io.carml.logicalview.join.duckdb;
 
+import static io.carml.util.Fluxes.concatAfter;
+
 import io.carml.logicalsourceresolver.PausableFluxBridge;
 import io.carml.logicalview.EvaluatedValues;
 import io.carml.logicalview.ExpressionMapEvaluator;
@@ -205,8 +207,11 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
         // Flux.using owns the child appender's lifecycle: created on subscribe, closed on
         // terminate / cancel / error. Children are drained synchronously into the appender via
         // doOnNext; the appender is then explicitly closed before executeJoinAndStream so the
-        // subsequent SELECT sees committed rows. The Flux.using cleanup is a belt-and-suspenders
-        // close that handles error paths where the explicit close didn't run.
+        // subsequent SELECT sees committed rows. concatAfter preserves that ordering — it
+        // subscribes to the SELECT only once the drain-and-close mono has completed — while
+        // avoiding Mono#thenMany, whose concat operator can drop a concurrent request and stall
+        // the stream. The Flux.using cleanup is a belt-and-suspenders close that handles error
+        // paths where the explicit close didn't run.
         return Flux.using(
                 () -> {
                     createTempTable(CHILD_TABLE, keyArity);
@@ -214,7 +219,7 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
                 },
                 childAppender -> {
                     var childRowId = new AtomicInteger();
-                    return children.doOnNext(child -> {
+                    Mono<Void> drainChildrenAndCloseAppender = children.doOnNext(child -> {
                                 var key = JoinKeyExtractor.childKey(conditions, child, evaluator);
                                 appendRow(
                                         childAppender,
@@ -223,8 +228,10 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
                                         ArrowBlobCodec.encodeChild(child),
                                         keyArity);
                             })
-                            .then(Mono.fromRunnable(() -> closeChildAppender(childAppender)))
-                            .thenMany(Flux.defer(() -> executeJoinAndStream(leftJoin, keyArity)));
+                            .then(Mono.fromRunnable(() -> closeChildAppender(childAppender)));
+
+                    return concatAfter(
+                            drainChildrenAndCloseAppender, Flux.defer(() -> executeJoinAndStream(leftJoin, keyArity)));
                 },
                 this::closeChildAppender);
     }

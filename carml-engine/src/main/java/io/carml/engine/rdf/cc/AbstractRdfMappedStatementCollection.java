@@ -1,6 +1,6 @@
 package io.carml.engine.rdf.cc;
 
-import static io.carml.engine.rdf.util.Fluxes.concatSequential;
+import static io.carml.util.Fluxes.concatSequential;
 
 import io.carml.engine.MappedValue;
 import io.carml.engine.MappingResult;

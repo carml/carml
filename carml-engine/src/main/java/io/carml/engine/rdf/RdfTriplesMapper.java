@@ -1,6 +1,6 @@
 package io.carml.engine.rdf;
 
-import static io.carml.engine.rdf.util.Fluxes.concatSequential;
+import static io.carml.util.Fluxes.concatSequential;
 import static io.carml.util.LogUtil.exception;
 import static io.carml.util.LogUtil.log;
 import static io.carml.vocab.Rdf.Rr;
