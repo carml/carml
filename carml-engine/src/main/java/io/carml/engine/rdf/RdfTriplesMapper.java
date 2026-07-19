@@ -1,5 +1,6 @@
 package io.carml.engine.rdf;
 
+import static io.carml.engine.rdf.util.Fluxes.concatSequential;
 import static io.carml.util.LogUtil.exception;
 import static io.carml.util.LogUtil.log;
 import static io.carml.vocab.Rdf.Rr;
@@ -604,9 +605,12 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         // Byte path MUST stay sequential: the NTriplesTermEncoder (and its LRU cache) is owned per
         // mapping and is not thread-safe, so all encoding for a mapping runs single-threaded. Unlike
         // the statement path (Flux.merge, above), do NOT switch these to merge — see RmlMapper's
-        // per-mapping encoder in mapLogicalViewsToBytes.
-        var combined = Flux.concat(Flux.concat(subjectByteFluxes), Flux.concat(pomFluxes));
-        return new ByteMappingResult<>(combined, allMergeables);
+        // per-mapping encoder in mapLogicalViewsToBytes. Subject bytes precede POM bytes.
+        var byteFluxes = new ArrayList<Flux<byte[]>>(subjectByteFluxes.size() + pomFluxes.size());
+        byteFluxes.addAll(subjectByteFluxes);
+        byteFluxes.addAll(pomFluxes);
+
+        return new ByteMappingResult<>(concatSequential(byteFluxes), allMergeables);
     }
 
     /**

@@ -1,5 +1,7 @@
 package io.carml.engine.rdf.cc;
 
+import static io.carml.engine.rdf.util.Fluxes.concatSequential;
+
 import io.carml.engine.MappedValue;
 import io.carml.engine.MappingResult;
 import io.carml.model.LogicalTarget;
@@ -75,7 +77,7 @@ public abstract class AbstractRdfMappedStatementCollection<T extends Value>
 
         var ownFlux = Flux.defer(() -> Flux.fromStream(buildOwnStatements()));
 
-        var combined = nestedFlux.concatWith(ownFlux);
+        var combined = concatSequential(nestedFlux, ownFlux);
 
         if (graphs.isEmpty()) {
             return combined;

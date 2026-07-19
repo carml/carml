@@ -1,5 +1,6 @@
 package io.carml.engine.rdf;
 
+import static io.carml.engine.rdf.util.Fluxes.concatSequential;
 import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
 import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
 import static io.carml.util.LogUtil.exception;
@@ -429,13 +430,13 @@ public class RdfPredicateObjectMapper {
                                     RdfTriplesMapper.logAddStatements)))
                             .toList();
 
-                    var linkTriples = Flux.concat(perObjectFluxes);
+                    var linkTriples = concatSequential(perObjectFluxes);
 
                     var collResult = getCollectionResults(obj, pomGraphs);
                     if (collResult == null) {
                         return linkTriples;
                     }
-                    return linkTriples.concatWith(Flux.just(collResult));
+                    return concatSequential(linkTriples, Flux.just(collResult));
                 });
     }
 
@@ -539,7 +540,7 @@ public class RdfPredicateObjectMapper {
         // Sequential by design: the byte encoder is single-threaded per mapping (see RmlMapper's
         // per-mapping NTriplesTermEncoder). Do NOT switch to Flux.merge — the statement path does,
         // but the byte path's shared-per-mapping encoder would then be accessed concurrently.
-        return Flux.concat(fluxes);
+        return concatSequential(fluxes);
     }
 
     /**
@@ -575,7 +576,7 @@ public class RdfPredicateObjectMapper {
                                     includeGraph)))
                             .toList();
 
-                    var linkBytes = Flux.concat(perObjectByteFluxes);
+                    var linkBytes = concatSequential(perObjectByteFluxes);
 
                     var collResult = getCollectionResults(obj, pomGraphs);
                     if (collResult == null) {
@@ -583,7 +584,7 @@ public class RdfPredicateObjectMapper {
                     }
                     var collBytes = Flux.from(collResult.getResults())
                             .map(stmt -> encodeStatement(stmt, encoder, includeGraph));
-                    return linkBytes.concatWith(collBytes);
+                    return concatSequential(linkBytes, collBytes);
                 });
     }
 

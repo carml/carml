@@ -1,5 +1,6 @@
 package io.carml.engine;
 
+import static io.carml.engine.rdf.util.Fluxes.concatSequential;
 import static io.carml.util.LogUtil.exception;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toSet;
@@ -169,19 +170,20 @@ public abstract class RmlMapper<T, K> {
                     .triplesMapFilter(triplesMapFilter)
                     .mappingPipeline(mappingPipeline)
                     .build();
-            return Flux.fromIterable(
+            var recordResults = Flux.fromIterable(
                             getSources(mappingContext, namedInputStreams, providedRecord, providedRecordTypeRef))
                     .flatMap(resolvedSourceEntry ->
                             mapSource(resolvedSourceEntry.getLeft(), mappingContext, resolvedSourceEntry.getRight()))
-                    .mapNotNull(this::handleCompletable)
-                    .concatWith(mergeMergeables())
-                    .concatWith(checkStrictModeExpressions(mappingContext));
+                    .mapNotNull(this::handleCompletable);
+
+            return concatSequential(
+                    List.of(recordResults, mergeMergeables(), checkStrictModeExpressions(mappingContext)));
         }
 
         // Normal map() path — uses view pipeline exclusively
-        return mapLogicalViews(namedInputStreams, triplesMapFilter)
-                .mapNotNull(this::handleCompletable)
-                .concatWith(mergeMergeables());
+        var viewResults = mapLogicalViews(namedInputStreams, triplesMapFilter).mapNotNull(this::handleCompletable);
+
+        return concatSequential(viewResults, mergeMergeables());
     }
 
     @SuppressWarnings("unchecked")
@@ -320,28 +322,28 @@ public abstract class RmlMapper<T, K> {
             return Flux.empty();
         }
 
-        Flux<byte[]> bytes = Flux.fromIterable(prepared.mappings())
-                .flatMap(rm -> {
-                    var mapper = lvTriplesMappers.get(rm);
-                    var counters = PipelineCounters.create();
-                    // One encoder per mapping: this outer flatMap runs mappings concurrently, and the
-                    // encoder's LRU term cache is not thread-safe (a shared instance would be mutated
-                    // from multiple threads and corrupt). Within a mapping, concatMap serializes access
-                    // to this instance, so no synchronization is needed.
-                    var encoder = encoderFactory.get();
+        Flux<byte[]> mappedBytes = Flux.fromIterable(prepared.mappings()).flatMap(rm -> {
+            var mapper = lvTriplesMappers.get(rm);
+            var counters = PipelineCounters.create();
+            // One encoder per mapping: this outer flatMap runs mappings concurrently, and the
+            // encoder's LRU term cache is not thread-safe (a shared instance would be mutated
+            // from multiple threads and corrupt). Within a mapping, concatMap serializes access
+            // to this instance, so no synchronization is needed.
+            var encoder = encoderFactory.get();
 
-                    Flux<byte[]> mapped = evaluateWithObservation(rm, prepared, counters)
-                            .concatMap(iteration -> {
-                                var result = mapper.mapToBytes(iteration, encoder, includeGraph);
-                                for (var mergeable : result.mergeables()) {
-                                    handleCompletable(mergeable);
-                                }
-                                return result.bytes().doOnNext(b -> counters.statementCount.incrementAndGet());
-                            });
+            Flux<byte[]> mapped = evaluateWithObservation(rm, prepared, counters)
+                    .concatMap(iteration -> {
+                        var result = mapper.mapToBytes(iteration, encoder, includeGraph);
+                        for (var mergeable : result.mergeables()) {
+                            handleCompletable(mergeable);
+                        }
+                        return result.bytes().doOnNext(b -> counters.statementCount.incrementAndGet());
+                    });
 
-                    return withCompletionCallbacks(mapped, rm, counters);
-                })
-                .concatWith(encodeMergeables(encoderFactory, includeGraph));
+            return withCompletionCallbacks(mapped, rm, counters);
+        });
+
+        var bytes = concatSequential(mappedBytes, encodeMergeables(encoderFactory, includeGraph));
         return assembleBytes(bytes);
     }
 

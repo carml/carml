@@ -1,5 +1,7 @@
 package io.carml.engine.rdf.cc;
 
+import static io.carml.engine.rdf.util.Fluxes.concatSequential;
+
 import io.carml.engine.MergeableMappingResult;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -101,7 +103,7 @@ class MergeableCollectionStreams {
             AbstractRdfMappedStatementCollection<T> collection) {
         var nested = Flux.fromIterable(collection.getNestedResults()).concatMap(n -> Flux.from(n.getResults()));
         var own = Flux.defer(() -> Flux.fromStream(collection.buildOwnStatements()));
-        return nested.concatWith(own);
+        return concatSequential(nested, own);
     }
 
     private static <T extends Value> Publisher<Statement> buildDefaultGraphResults(
@@ -118,7 +120,7 @@ class MergeableCollectionStreams {
         var linking = Flux.fromStream(linkingSubjects.stream()
                 .flatMap(subject -> linkingPredicates.stream()
                         .map(predicate -> valueFactory.createStatement(subject, predicate, target))));
-        return structural.concatWith(linking);
+        return concatSequential(structural, linking);
     }
 
     private static <T extends Value> Publisher<Statement> buildGraphScopedResults(
@@ -153,7 +155,7 @@ class MergeableCollectionStreams {
                                         valueFactory.createStatement(subject, predicate, remappedTarget, graph))));
             });
 
-            return graphStructural.concatWith(linking);
+            return concatSequential(graphStructural, linking);
         });
     }
 
