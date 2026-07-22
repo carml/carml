@@ -137,7 +137,8 @@ class ArrowJoinResultReaderTest {
         var sourceRef = new AtomicReference<DuckDbPausableSource>();
         var flux = PausableFluxBridge.<MatchedRow>builder()
                 .sourceFactory(emitter -> {
-                    var source = new DuckDbPausableSource(self -> runEmit(sql, emitter, self));
+                    var source =
+                            new DuckDbPausableSource(self -> runEmit(sql, emitter, self), emitter::outstandingDemand);
                     sourceRef.set(source);
                     return source;
                 })
@@ -192,18 +193,20 @@ class ArrowJoinResultReaderTest {
         var sourceRef = new AtomicReference<DuckDbPausableSource>();
         var flux = PausableFluxBridge.<MatchedRow>builder()
                 .sourceFactory(emitter -> {
-                    var source = new DuckDbPausableSource(self -> {
-                        try (var stmt = connection.createStatement();
-                                var rs = stmt.executeQuery(sql)) {
-                            if (rs instanceof DuckDBResultSet duckDbRs) {
-                                ArrowJoinResultReader.emit(duckDbRs, emitter, self);
-                            } else {
-                                emitter.error(new IllegalStateException("Expected DuckDBResultSet"));
-                            }
-                        } catch (Exception e) {
-                            emitter.error(e);
-                        }
-                    });
+                    var source = new DuckDbPausableSource(
+                            self -> {
+                                try (var stmt = connection.createStatement();
+                                        var rs = stmt.executeQuery(sql)) {
+                                    if (rs instanceof DuckDBResultSet duckDbRs) {
+                                        ArrowJoinResultReader.emit(duckDbRs, emitter, self);
+                                    } else {
+                                        emitter.error(new IllegalStateException("Expected DuckDBResultSet"));
+                                    }
+                                } catch (Exception e) {
+                                    emitter.error(e);
+                                }
+                            },
+                            emitter::outstandingDemand);
                     sourceRef.set(source);
                     return source;
                 })
@@ -232,7 +235,8 @@ class ArrowJoinResultReaderTest {
         var sourceRef = new AtomicReference<DuckDbPausableSource>();
         var flux = PausableFluxBridge.<MatchedRow>builder()
                 .sourceFactory(emitter -> {
-                    var source = new DuckDbPausableSource(self -> runEmit(sql, emitter, self));
+                    var source =
+                            new DuckDbPausableSource(self -> runEmit(sql, emitter, self), emitter::outstandingDemand);
                     sourceRef.set(source);
                     return source;
                 })

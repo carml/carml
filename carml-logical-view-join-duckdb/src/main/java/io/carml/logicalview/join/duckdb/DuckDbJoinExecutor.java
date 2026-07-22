@@ -255,7 +255,8 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
         var sourceRef = new AtomicReference<DuckDbPausableSource>();
         return PausableFluxBridge.<MatchedRow>builder()
                 .sourceFactory(emitter -> {
-                    var source = new DuckDbPausableSource(self -> streamJoinResults(sql, emitter, self));
+                    var source = new DuckDbPausableSource(
+                            self -> streamJoinResults(sql, emitter, self), emitter::outstandingDemand);
                     sourceRef.set(source);
                     return source;
                 })

@@ -21,8 +21,13 @@ import reactor.core.publisher.FluxSink;
  * <p><b>Threading model:</b> {@code start()} runs on the subscribing thread. {@code pause()} is
  * called synchronously from {@code Emitter.next()} on the same thread as the emitting code.
  * {@code resume()} is called from the Reactor request thread (the thread calling
- * {@code Subscription.request()}), which may differ from the start/emit thread. {@code resume()} is
- * only called after {@code start()} has returned, preventing concurrent start/resume overlap.
+ * {@code Subscription.request()}), which may differ from the start/emit thread. For
+ * break-and-return sources ({@link PausableSource#parksInsideStart()} is {@code false}),
+ * {@code resume()} is only called after {@code start()} has returned, preventing concurrent
+ * start/resume overlap. For park-in-place sources ({@code parksInsideStart()} is {@code true}),
+ * {@code resume()} is instead delivered on every request — concurrently with a running
+ * {@code start()} — because the producer thread parks inside {@code start()} and the request is
+ * the only signal that can wake it; such sources implement {@code resume()} as unpark-only.
  *
  * @param <T> the element type emitted by the source
  */
@@ -61,6 +66,17 @@ public class PausableFluxBridge<T> {
             if (outstanding < 0L && source != null && !source.isPaused()) {
                 source.pause();
             }
+        }
+
+        /**
+         * Returns the current outstanding demand: total requested by the subscriber minus items
+         * emitted. Negative values mean emission has overrun demand (the overrun is buffered by
+         * {@code Flux.create()}). Park-in-place sources use this as their park condition — every
+         * incoming request updates it before the resume is delivered, so a producer re-checking it
+         * at wake time sees demand that arrived at any point relative to its pause decision.
+         */
+        public long outstandingDemand() {
+            return outstandingRequests.get();
         }
 
         /** Signals completion to the subscriber. */
@@ -108,7 +124,14 @@ public class PausableFluxBridge<T> {
         // is not possible under normal usage.
         sink.onRequest(requested -> {
             var outstanding = addCapped(outstandingRequests, requested);
-            if (startCompleted.get() && shouldResume(source, outstanding)) {
+            if (source.parksInsideStart()) {
+                // The producer parks inside start() when demand overruns; this request is the
+                // only signal that can unpark it. Deliver the resume unconditionally: any gate
+                // (startCompleted, isPaused(), the demand count) reads state a concurrent pause
+                // decision can invalidate between the read and the park, losing the only wakeup.
+                // resume() for such sources is unpark-only, so redundant delivery is safe.
+                resumeSource(source, sink);
+            } else if (startCompleted.get() && shouldResume(source, outstanding)) {
                 resumeSource(source, sink);
             }
         });

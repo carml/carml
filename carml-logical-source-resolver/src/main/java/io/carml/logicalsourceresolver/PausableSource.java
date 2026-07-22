@@ -23,6 +23,9 @@ public interface PausableSource {
 
     /**
      * Resumes the source. Called from the {@code onRequest} callback thread when demand recovers.
+     * For sources where {@link #parksInsideStart()} is {@code true}, this is called on every
+     * downstream request — potentially concurrently with a running {@link #start()} — and must be
+     * safe to invoke from any thread at any point in the source's lifecycle.
      *
      * @throws LogicalSourceResolverException if the source fails to resume
      */
@@ -33,4 +36,25 @@ public interface PausableSource {
 
     /** Returns {@code true} if the source has completed producing items. */
     boolean isCompleted();
+
+    /**
+     * Indicates whether this source runs its entire emission loop inside {@link #start()} and parks
+     * the producer thread when demand is exhausted, instead of returning from {@code start()} on
+     * pause and re-entering on {@link #resume()}.
+     *
+     * <p>For sources returning {@code true}, {@link PausableFluxBridge} delivers {@link #resume()}
+     * on every downstream request — including while {@code start()} is still running — because that
+     * request is the only signal that can unpark the producer. Such sources must implement
+     * {@code resume()} as unpark-only (safe to call from any thread at any time), and must derive
+     * their park condition from state every request updates (e.g. the emitter's outstanding-demand
+     * counter, see {@link PausableFluxBridge.Emitter#outstandingDemand()}) rather than from a flag
+     * that a racing pause decision can overwrite after the resume was delivered.
+     *
+     * <p>Sources returning {@code false} (the default) follow the break-and-return model:
+     * {@code start()} returns when paused, and {@code resume()} — which re-enters the read loop —
+     * is only invoked after {@code start()} has returned.
+     */
+    default boolean parksInsideStart() {
+        return false;
+    }
 }

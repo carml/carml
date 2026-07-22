@@ -12,7 +12,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
+import org.reactivestreams.Subscription;
 import reactor.test.StepVerifier;
 
 class PausableFluxBridgeTest {
@@ -420,6 +422,79 @@ class PausableFluxBridgeTest {
     }
 
     @Test
+    void givenParkBasedSource_whenCrossThreadRequestArrivesWhileParked_thenProducerResumesAndCompletes()
+            throws InterruptedException {
+        // Given — a park-in-place source with initial demand 1: it emits item 0 (demand 1→0),
+        // overruns with item 1 (0→-1), and parks inside start(). The replenishing request then
+        // arrives from another thread while start() is still on the stack — the bridge must
+        // deliver the resume without gating it on start() having returned, or the recorded
+        // demand can never wake the parked producer.
+        var itemCount = 3;
+        var sourceRef = new AtomicReference<ParkBasedSource>();
+        var received = new CopyOnWriteArrayList<Integer>();
+        var completed = new CountDownLatch(1);
+        var subscriber = new reactor.core.publisher.BaseSubscriber<Integer>() {
+            @Override
+            protected void hookOnSubscribe(@NonNull Subscription subscription) {
+                request(1);
+            }
+
+            @Override
+            protected void hookOnNext(@NonNull Integer value) {
+                received.add(value);
+            }
+
+            @Override
+            protected void hookOnComplete() {
+                completed.countDown();
+            }
+        };
+
+        var flux = PausableFluxBridge.<Integer>builder()
+                .sourceFactory(emitter -> {
+                    var source = new ParkBasedSource(emitter, itemCount);
+                    sourceRef.set(source);
+                    return source;
+                })
+                .onDispose(() -> {
+                    var source = sourceRef.get();
+                    if (source != null) {
+                        source.cancelSource();
+                    }
+                })
+                .flux();
+
+        var producer = new Thread(() -> flux.subscribe(subscriber), "park-based-producer");
+        producer.start();
+
+        // When — wait until the producer is observably parked on the source, then request more.
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        var parked = false;
+        while (!parked && System.nanoTime() < deadline) {
+            var source = sourceRef.get();
+            parked = source != null
+                    && producer.getState() == Thread.State.WAITING
+                    && java.util.concurrent.locks.LockSupport.getBlocker(producer) == source;
+            if (!parked) {
+                TimeUnit.MILLISECONDS.sleep(10);
+            }
+        }
+        assertThat(parked).as("producer never parked inside start()").isTrue();
+        subscriber.request(10);
+
+        // Then
+        var completedInTime = completed.await(5, TimeUnit.SECONDS);
+        if (!completedInTime) {
+            subscriber.cancel();
+        }
+        producer.join(TimeUnit.SECONDS.toMillis(5));
+        assertThat(completedInTime)
+                .as("stream did not complete — the request failed to wake the parked producer")
+                .isTrue();
+        assertThat(received).isEqualTo(List.of(0, 1, 2));
+    }
+
+    @Test
     void givenParkBasedSource_whenCancelledAfterFewItems_thenProducerThreadExitsCleanly() throws InterruptedException {
         // Given — park-based source emitting many items; subscriber requests a few, then cancels.
         // Verify the producer thread exits cleanly (does not hang). Uses onDispose to cancel
@@ -460,9 +535,12 @@ class PausableFluxBridgeTest {
     }
 
     /**
-     * A source that parks the producer thread when demand is exhausted, similar to DuckDB's
-     * evaluator pattern. Unlike {@link ResumableSource} which returns from start() on pause,
-     * this source keeps start() running and parks the thread via {@link java.util.concurrent.locks.LockSupport#park}.
+     * A source that runs its entire emission loop inside start() and parks the producer thread when
+     * demand is exhausted, similar to DuckDB's spillable-join pattern. Unlike {@link ResumableSource}
+     * which returns from start() on pause, this source keeps start() running and parks the thread via
+     * {@link java.util.concurrent.locks.LockSupport#park}. It follows the park-in-place contract:
+     * {@code parksInsideStart()} is true, resume() is unpark-only, and the park condition is the
+     * emitter's outstanding-demand counter rather than the paused flag.
      */
     private static class ParkBasedSource implements PausableSource {
         private final PausableFluxBridge.Emitter<Integer> emitter;
@@ -485,8 +563,8 @@ class PausableFluxBridgeTest {
                     break;
                 }
                 emitter.next(i);
-                // Park when demand is exhausted (pause was called by emitter.next)
-                while (paused && !cancelled) {
+                // Park while emission has overrun demand; the counter is re-read on every wakeup.
+                while (emitter.outstandingDemand() < 0L && !cancelled) {
                     java.util.concurrent.locks.LockSupport.park(this);
                 }
             }
@@ -516,6 +594,11 @@ class PausableFluxBridgeTest {
         @Override
         public boolean isCompleted() {
             return completed;
+        }
+
+        @Override
+        public boolean parksInsideStart() {
+            return true;
         }
 
         /** Cancels the source, unparking the producer thread so it exits its loop. */
