@@ -7,7 +7,7 @@ import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.model.ExpressionMap;
 import io.carml.model.FunctionExecution;
 import io.carml.model.Template;
-import io.carml.model.impl.template.TemplateEvaluation;
+import io.carml.model.impl.template.CompiledTemplate;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
@@ -33,8 +33,8 @@ import lombok.extern.slf4j.Slf4j;
  *   <li><b>Constants</b> → {@link org.eclipse.rdf4j.model.Value#stringValue()}. No datatype wrapper
  *       is preserved — the join-key / expression-field consumers only need the string form.</li>
  *   <li><b>Templates</b> → raw {@code toString()} segment concatenation via
- *       {@link io.carml.model.impl.template.TemplateEvaluation} with a bare
- *       {@link ExpressionEvaluation#extractStringValues} binding. <b>No canonical lexical form</b>,
+ *       {@link io.carml.model.impl.template.CompiledTemplate} with a bare
+ *       {@link ExpressionEvaluation#extractStringValues} resolver. <b>No canonical lexical form</b>,
  *       <b>no IRI-safe encoding</b>. Both sides of any join use the same evaluator so equality
  *       still matches; expression-field downstream term generation applies its own IRI-safe and
  *       lexical-form transforms when it constructs the eventual RDF terms.</li>
@@ -130,23 +130,19 @@ public final class DefaultExpressionMapEvaluator implements ExpressionMapEvaluat
     }
 
     private static List<Object> evaluateTemplate(Template template, ExpressionEvaluation expressionEvaluation) {
-        // Raw binding: each reference expression maps to its row values as plain strings, no IRI-safe
-        // transform and no canonical lexical form. Term generation applies its own transforms on
-        // top when it constructs RDF terms from these values.
-        var builder = TemplateEvaluation.builder().template(template);
-        template.getReferenceExpressions()
-                .forEach(expression -> builder.bind(
-                        expression,
-                        expr -> expressionEvaluation
-                                .apply(expr.getValue())
-                                .map(ExpressionEvaluation::extractStringValues)
-                                .orElse(List.of())));
-
-        return builder
-                .build() //
-                .get()
+        // Raw resolution: each reference expression yields its row values as plain strings, no
+        // IRI-safe transform and no canonical lexical form. Term generation applies its own
+        // transforms on top when it constructs RDF terms from these values.
+        //
+        // This evaluator is shared across every template of a mapping rather than bound to one term
+        // map, so the compiled form is taken from the template itself, which memoizes it.
+        return CompiledTemplate.of(template)
+                .evaluate((expressionIndex, expression) -> expressionEvaluation
+                        .apply(expression.getValue())
+                        .map(ExpressionEvaluation::extractStringValues)
+                        .orElse(List.of()))
                 .stream()
-                .map(s -> (Object) s)
+                .map(Object.class::cast)
                 .toList();
     }
 }

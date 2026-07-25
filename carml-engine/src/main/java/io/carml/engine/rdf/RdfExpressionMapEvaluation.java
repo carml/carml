@@ -23,8 +23,7 @@ import io.carml.model.Template.ReferenceExpression;
 import io.carml.model.TermMap;
 import io.carml.model.TermType;
 import io.carml.model.TriplesMap;
-import io.carml.model.impl.template.TemplateEvaluation;
-import io.carml.model.impl.template.TemplateEvaluation.TemplateEvaluationBuilder;
+import io.carml.model.impl.template.CompiledTemplate;
 import io.carml.vocab.Rdf;
 import java.text.Normalizer;
 import java.util.Collection;
@@ -111,6 +110,17 @@ public class RdfExpressionMapEvaluation {
 
     private final BiFunction<Object, IRI, String> rdfLexicalForm;
 
+    // Template state, resolved once because it is fixed by the expression map. Null when this
+    // expression map is not template-based.
+    private final CompiledTemplate compiledTemplate;
+
+    // Per expression segment of the compiled template, indexed by its expression index: the source
+    // field it references, and the transform its values take (the IRI-safe encoding, or identity
+    // where the source declared the field already IRI-safe).
+    private final String[] templateReferences;
+
+    private final UnaryOperator<String>[] templateTransforms;
+
     private RdfExpressionMapEvaluation(
             ExpressionMap expressionMap,
             RdfTermGeneratorFactory rdfTermGeneratorFactory,
@@ -126,6 +136,26 @@ public class RdfExpressionMapEvaluation {
         this.templateReferenceValueTransformingFunction = templateReferenceValueTransformingFunction;
         this.iriSafeFieldNames = iriSafeFieldNames;
         this.rdfLexicalForm = rdfLexicalForm;
+
+        var template = expressionMap.getTemplate();
+        if (template == null) {
+            this.compiledTemplate = null;
+            this.templateReferences = null;
+            this.templateTransforms = null;
+        } else {
+            this.compiledTemplate = CompiledTemplate.of(template);
+            var expressions = compiledTemplate.getExpressions();
+            this.templateReferences =
+                    expressions.stream().map(ReferenceExpression::getValue).toArray(String[]::new);
+
+            @SuppressWarnings("unchecked")
+            UnaryOperator<String>[] transforms = expressions.stream()
+                    .map(expression -> iriSafeFieldNames.contains(expression.getValue())
+                            ? UnaryOperator.<String>identity()
+                            : templateReferenceValueTransformingFunction)
+                    .toArray(UnaryOperator[]::new);
+            this.templateTransforms = transforms;
+        }
     }
 
     /**
@@ -139,6 +169,10 @@ public class RdfExpressionMapEvaluation {
      * Returns a derived instance that shares this instance's configuration but evaluates a different
      * expression map. Used for child evaluations such as resolving function IRIs, parameter values,
      * and return maps. Package-private to allow test access.
+     *
+     * <p>Unlike the per-term-map instances, these are built per evaluation, so construction runs on
+     * the row path for function executions. It resolves the child's template state, which is why a
+     * compiled template is memoized on the template rather than rebuilt here.
      */
     RdfExpressionMapEvaluation withExpressionMap(ExpressionMap childExpressionMap) {
         return new RdfExpressionMapEvaluation(
@@ -182,7 +216,7 @@ public class RdfExpressionMapEvaluation {
             return (List<T>) evaluateConstant();
         } else if (expressionMap.getReference() != null) {
             return (List<T>) evaluateReference(expressionEvaluation);
-        } else if (expressionMap.getTemplate() != null) {
+        } else if (compiledTemplate != null) {
             return (List<T>) evaluateTemplate(expressionEvaluation, datatypeMapper);
         } else if (expressionMap.getFunctionExecution() != null) {
             return (List<T>) evaluateFnmlFunctionExecution(expressionEvaluation, datatypeMapper);
@@ -206,36 +240,27 @@ public class RdfExpressionMapEvaluation {
     }
 
     private List<String> evaluateTemplate(ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
-        var template = expressionMap.getTemplate();
-
-        var templateEvaluationBuilder = TemplateEvaluation.builder().template(template);
-
-        template.getReferenceExpressions()
-                .forEach(expression -> bindTemplateExpression(
-                        expression, templateEvaluationBuilder, expressionEvaluation, datatypeMapper));
-
-        return templateEvaluationBuilder.build().get();
+        return compiledTemplate.evaluate((expressionIndex, expression) ->
+                resolveTemplateExpression(expressionIndex, expressionEvaluation, datatypeMapper));
     }
 
-    private void bindTemplateExpression(
-            ReferenceExpression expression,
-            TemplateEvaluationBuilder templateEvaluatorBuilder,
-            ExpressionEvaluation expressionEvaluation,
-            DatatypeMapper datatypeMapper) {
+    /**
+     * Resolves one template expression segment for the current row. The reference and its value
+     * transform are fixed by the template and were resolved at construction; only the datatype
+     * lookup is per row, since a source field's natural datatype can differ from row to row.
+     */
+    private List<String> resolveTemplateExpression(
+            int expressionIndex, ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
+        var reference = templateReferences[expressionIndex];
+
         var datatype = datatypeMapper == null
                 ? XSD.STRING
-                : datatypeMapper.apply(expression.getValue()).orElse(XSD.STRING);
+                : datatypeMapper.apply(reference).orElse(XSD.STRING);
 
-        var effectiveTransform = iriSafeFieldNames.contains(expression.getValue())
-                ? UnaryOperator.<String>identity()
-                : templateReferenceValueTransformingFunction;
-
-        templateEvaluatorBuilder.bind(
-                expression,
-                expr -> expressionEvaluation
-                        .apply(expr.getValue())
-                        .map(result -> prepareValueForTemplate(result, datatype, effectiveTransform))
-                        .orElse(List.of()));
+        return expressionEvaluation
+                .apply(reference)
+                .map(result -> prepareValueForTemplate(result, datatype, templateTransforms[expressionIndex]))
+                .orElse(List.of());
     }
 
     private List<String> prepareValueForTemplate(Object result, IRI datatype, UnaryOperator<String> transform) {
@@ -251,7 +276,8 @@ public class RdfExpressionMapEvaluation {
     }
 
     private String transformValueForTemplate(Object result, IRI datatype, UnaryOperator<String> transform) {
-        return rdfLexicalForm.andThen(transform).apply(result, datatype);
+        // Applied directly rather than composed with andThen, which would build a function per value.
+        return transform.apply(rdfLexicalForm.apply(result, datatype));
     }
 
     private List<Object> evaluateFunctionValue(

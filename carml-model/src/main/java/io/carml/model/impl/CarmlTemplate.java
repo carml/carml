@@ -3,10 +3,12 @@ package io.carml.model.impl;
 import static java.util.stream.Collectors.joining;
 
 import io.carml.model.Template;
+import io.carml.model.impl.template.CompiledTemplate;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
@@ -26,11 +28,20 @@ public class CarmlTemplate implements Template {
 
     private final Map<ExpressionSegment, ReferenceExpression> expressionSegmentMap;
 
+    // Memoized derived form, not part of this template's identity. Initialized here so it stays out
+    // of the generated all-args constructor.
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private final AtomicReference<CompiledTemplate> compiledTemplate = new AtomicReference<>();
+
     public static Template of(List<Segment> segments) {
-        var expressionSegmentMap = createExpressionSegmentMap(segments);
+        // Copied so the segments cannot change after the derived forms below — and the compiled
+        // form memoized on this instance — have been resolved from them.
+        var ownSegments = List.copyOf(segments);
+        var expressionSegmentMap = createExpressionSegmentMap(ownSegments);
         var expressions = new LinkedHashSet<>(expressionSegmentMap.values());
 
-        return new CarmlTemplate(segments, expressions, expressionSegmentMap);
+        return new CarmlTemplate(ownSegments, expressions, expressionSegmentMap);
     }
 
     private static Map<ExpressionSegment, ReferenceExpression> createExpressionSegmentMap(List<Segment> segments) {
@@ -55,6 +66,20 @@ public class CarmlTemplate implements Template {
     @Override
     public Map<ExpressionSegment, ReferenceExpression> getExpressionSegmentMap() {
         return expressionSegmentMap;
+    }
+
+    /**
+     * Returns this template's compiled form, compiling it on first use. A template is immutable and
+     * compiling it is idempotent, so a race merely compiles twice and keeps the first result.
+     */
+    public CompiledTemplate getCompiledTemplate() {
+        var compiled = compiledTemplate.get();
+        if (compiled != null) {
+            return compiled;
+        }
+
+        var built = CompiledTemplate.compile(this);
+        return compiledTemplate.compareAndSet(null, built) ? built : compiledTemplate.get();
     }
 
     @Override

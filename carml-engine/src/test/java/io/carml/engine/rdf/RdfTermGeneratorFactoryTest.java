@@ -30,9 +30,14 @@ import io.carml.model.impl.template.TemplateParser;
 import io.carml.vocab.Rdf;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Value;
@@ -410,6 +415,172 @@ class RdfTermGeneratorFactoryTest {
 
             // When mappedDatatype is present, it takes precedence over native type
             assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(literal("42", XSD.INT)));
+        }
+    }
+
+    @Nested
+    class TemplateReuseTests {
+
+        @Test
+        void givenOneTemplateGenerator_whenRowsHaveDifferentDatatypes_thenLexicalFormFollowsEachRow() {
+            // Given — one generator reused across rows, as the mapping pipeline does
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://example.org/{n}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            ExpressionEvaluation rowValue = reference -> Optional.of("42");
+
+            // When — the same value is presented with a different natural datatype per row
+            var asDouble = generator.apply(rowValue, reference -> Optional.of(XSD.DOUBLE));
+            var asInteger = generator.apply(rowValue, reference -> Optional.of(XSD.INTEGER));
+
+            // Then — the datatype lookup is per row, so each row gets its own canonical form
+            assertThat(asDouble).containsExactly(RdfMappedValue.of(iri("http://example.org/4.2E1")));
+            assertThat(asInteger).containsExactly(RdfMappedValue.of(iri("http://example.org/42")));
+        }
+
+        @Test
+        void givenOneTemplateGenerator_whenRowsVaryInCardinality_thenEachRowIsIndependent() {
+            // Given
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://example.org/{a}-{b}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            // When — a single-valued row, then a multi-valued row, then a row missing a field, then
+            // single-valued again, all through the same generator
+            var single = generator.apply(rowOf("a", List.of("1"), "b", List.of("x")), noDatatype);
+            var multi = generator.apply(rowOf("a", List.of("1", "2"), "b", List.of("x")), noDatatype);
+            var missing = generator.apply(rowOf("a", List.of(), "b", List.of("x")), noDatatype);
+            var singleAgain = generator.apply(rowOf("a", List.of("3"), "b", List.of("y")), noDatatype);
+
+            // Then
+            assertThat(single).containsExactly(RdfMappedValue.of(iri("http://example.org/1-x")));
+            assertThat(multi)
+                    .containsExactly(
+                            RdfMappedValue.of(iri("http://example.org/1-x")),
+                            RdfMappedValue.of(iri("http://example.org/2-x")));
+            assertThat(missing).isEmpty();
+            assertThat(singleAgain).containsExactly(RdfMappedValue.of(iri("http://example.org/3-y")));
+        }
+
+        @Test
+        void givenGraphMapWithTemplate_whenGeneratorAppliedPerRow_thenRendersNamedGraphIri() {
+            // Given — a named graph partitioned by a templated IRI
+            var graphMap = CarmlGraphMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://example.org/graph/{tenant}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getGraphGenerator(graphMap);
+
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            // When
+            var first = generator.apply(reference -> Optional.of("acme"), noDatatype);
+            var second = generator.apply(reference -> Optional.of("globex"), noDatatype);
+            var missing = generator.apply(reference -> Optional.empty(), noDatatype);
+
+            // Then
+            assertThat(first).containsExactly(RdfMappedValue.of(iri("http://example.org/graph/acme")));
+            assertThat(second).containsExactly(RdfMappedValue.of(iri("http://example.org/graph/globex")));
+            assertThat(missing).isEmpty();
+        }
+
+        @Test
+        void givenLanguageMapWithTemplate_whenObjectGeneratorAppliedPerRow_thenLiteralCarriesTemplatedLanguageTag() {
+            // Given — a language tag assembled from the row rather than declared as a constant
+            var objectMap = CarmlObjectMap.builder()
+                    .reference("label")
+                    .languageMap(CarmlLanguageMap.builder()
+                            .template(TemplateParser.getInstance().parse("{lang}-{region}"))
+                            .build())
+                    .build();
+            var generator = rdfTermGeneratorFactory.getObjectGenerator(objectMap);
+
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            // When
+            var british = generator.apply(row("label", "colour", "lang", "en", "region", "GB"), noDatatype);
+            var swiss = generator.apply(row("label", "Farbe", "lang", "de", "region", "CH"), noDatatype);
+
+            // Then
+            assertThat(british).containsExactly(RdfMappedValue.of(literal("colour", "en-GB")));
+            assertThat(swiss).containsExactly(RdfMappedValue.of(literal("Farbe", "de-CH")));
+        }
+
+        @Test
+        void givenOneTemplateGenerator_whenAppliedConcurrently_thenEachRowsTermIsIntact() throws Exception {
+            // Given — one generator shared by concurrently mapped rows, as the statement pipeline
+            // does when it maps a logical view's iterations with flatMap
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://example.org/{a}/{b}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            var threads = 8;
+            var rowsPerThread = 1_000;
+            var executor = Executors.newFixedThreadPool(threads);
+
+            try {
+                var ready = new CountDownLatch(threads);
+                var start = new CountDownLatch(1);
+
+                var futures = IntStream.range(0, threads)
+                        .mapToObj(thread -> executor.submit(() -> {
+                            ready.countDown();
+                            start.await();
+                            var mismatches = new ArrayList<String>();
+                            for (var row = 0; row < rowsPerThread; row++) {
+                                // Values long enough that a shared render buffer would interleave
+                                var a = "t%d%s".formatted(thread, "a".repeat(48));
+                                var b = "r%d%s".formatted(row, "b".repeat(48));
+                                var terms = generator.apply(
+                                        rowOf("a", List.of(a), "b", List.of(b)), reference -> Optional.empty());
+                                var expected =
+                                        List.of(RdfMappedValue.of(iri("http://example.org/%s/%s".formatted(a, b))));
+                                if (!expected.equals(terms)) {
+                                    mismatches.add("expected %s but generated %s".formatted(expected, terms));
+                                }
+                            }
+                            return mismatches;
+                        }))
+                        .toList();
+
+                // When
+                ready.await();
+                start.countDown();
+
+                // Then
+                for (var future : futures) {
+                    assertThat(future.get(60, TimeUnit.SECONDS)).isEmpty();
+                }
+            } finally {
+                executor.shutdownNow();
+            }
+        }
+
+        /** A row of single-valued fields, given as reference/value pairs. */
+        private ExpressionEvaluation row(String... referenceValuePairs) {
+            var fields = new LinkedHashMap<String, String>();
+            for (var i = 0; i < referenceValuePairs.length; i += 2) {
+                fields.put(referenceValuePairs[i], referenceValuePairs[i + 1]);
+            }
+            return reference -> Optional.ofNullable(fields.get(reference));
+        }
+
+        private ExpressionEvaluation rowOf(
+                String firstReference, List<String> firstValues, String secondReference, List<String> secondValues) {
+            return reference -> {
+                if (reference.equals(firstReference)) {
+                    return Optional.of(firstValues);
+                }
+                if (reference.equals(secondReference)) {
+                    return Optional.of(secondValues);
+                }
+                return Optional.empty();
+            };
         }
     }
 

@@ -18,6 +18,17 @@ import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 
+/**
+ * Evaluates a {@link Template} against one set of bindings, resolving the template's structure on
+ * every {@link #get()} call.
+ *
+ * <p><b>Test-scope reference implementation.</b> This is the straightforward, unoptimized statement
+ * of RML template semantics, and it is how the engine evaluated templates until they were compiled
+ * per term map. Production evaluation goes through {@link CompiledTemplate}; this class exists only
+ * so {@link CompiledTemplateTest} can assert that the compiled fast path produces identical output
+ * for the same bindings. Keep it simple and obviously correct rather than fast — its whole value is
+ * being an independent statement of the same semantics. It ships in no artifact.
+ */
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class TemplateEvaluation implements Supplier<List<String>> {
 
