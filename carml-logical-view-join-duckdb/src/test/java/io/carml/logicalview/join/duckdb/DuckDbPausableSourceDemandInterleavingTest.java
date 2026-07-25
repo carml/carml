@@ -1,12 +1,8 @@
 package io.carml.logicalview.join.duckdb;
 
-import io.carml.logicalsourceresolver.PausableFluxBridge;
-import org.jspecify.annotations.NonNull;
-import org.junit.jupiter.api.Test;
-import org.reactivestreams.Subscription;
-import reactor.core.publisher.BaseSubscriber;
-import reactor.core.publisher.Flux;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import io.carml.logicalsourceresolver.PausableFluxBridge;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -15,8 +11,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.function.Function;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.jspecify.annotations.NonNull;
+import org.junit.jupiter.api.Test;
+import org.reactivestreams.Subscription;
+import reactor.core.publisher.BaseSubscriber;
+import reactor.core.publisher.Flux;
 
 /**
  * Deterministic interleaving tests for the {@link PausableFluxBridge} ↔ {@link DuckDbPausableSource}

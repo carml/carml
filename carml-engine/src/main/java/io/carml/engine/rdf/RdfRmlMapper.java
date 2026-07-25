@@ -87,10 +87,16 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
 
     private static final long SECONDS_TO_TIMEOUT = 30;
 
+    /** Default N-Triples/N-Quads byte-pipeline chunk size (see {@link Builder#byteChunkSize(int)}). */
+    private static final int DEFAULT_BYTE_CHUNK_SIZE = 65536;
+
     @Getter
     private final MappingExecutionObserver observer;
 
     private final DedupMode dedupMode;
+
+    /** Effective byte-pipeline chunk size ({@code 0} = line mode); FULL dedup forces {@code 0}. */
+    private final int byteChunkSize;
 
     private RdfRmlMapper(
             Set<TriplesMap> triplesMaps,
@@ -100,7 +106,8 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
             MappingExecutionObserver observer,
             Map<ResolvedMapping, TriplesMapper<Statement>> lvTriplesMappers,
             LogicalViewEvaluator logicalViewEvaluator,
-            DedupMode dedupMode) {
+            DedupMode dedupMode,
+            int byteChunkSize) {
         super(
                 triplesMaps,
                 mappingPipeline,
@@ -111,6 +118,7 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
                 observer);
         this.observer = observer;
         this.dedupMode = dedupMode;
+        this.byteChunkSize = byteChunkSize;
     }
 
     /**
@@ -228,6 +236,8 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
         private JoinExecutorFactory joinExecutorFactory;
 
         private DedupMode dedupMode = DedupMode.AUTO;
+
+        private int byteChunkSize = DEFAULT_BYTE_CHUNK_SIZE;
 
         private TargetRouter targetRouter;
 
@@ -554,6 +564,27 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
             return this;
         }
 
+        /**
+         * Sets the chunk size (bytes) for the N-Triples/N-Quads byte pipeline ({@code
+         * mapToNTriplesBytes}/{@code mapToNQuadsBytes}). Defaults to 64 KB. {@code 0} selects line
+         * mode (one array per line), which callers must request when they consume the flux
+         * line-by-line — e.g. applying {@code Flux.take(n)} to limit by statement count, where
+         * taking chunks would over- or under-count. Ignored by the statement pipeline ({@code map},
+         * {@code mapToModel}). Note {@link DedupMode#FULL} forces line mode regardless of this value,
+         * because its byte-level dedup is line-granular.
+         *
+         * @param byteChunkSize the chunk size in bytes ({@code 0} for line mode; must not be negative)
+         * @return {@link Builder}
+         */
+        public Builder byteChunkSize(int byteChunkSize) {
+            if (byteChunkSize < 0) {
+                throw new IllegalArgumentException(
+                        "Byte chunk size must not be negative, got %d".formatted(byteChunkSize));
+            }
+            this.byteChunkSize = byteChunkSize;
+            return this;
+        }
+
         public RdfRmlMapper build() {
             var resolverFactories = loadResolverFactories();
 
@@ -591,6 +622,11 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
             var lvResult = buildLvMappers(rdfMapperConfig, resolvedMappings, observer);
             registerSourceResolvers();
 
+            // FULL dedup deduplicates byte output line-by-line (distinct(ByteBuffer::wrap) in
+            // assembleBytes); chunking would dedup whole chunks instead, so force line mode here.
+            // Task 10.11 revisits the dedup mechanism and may relax this.
+            var effectiveByteChunkSize = dedupMode == DedupMode.FULL ? 0 : byteChunkSize;
+
             return new RdfRmlMapper(
                     triplesMaps,
                     mappingPipeline,
@@ -599,7 +635,8 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
                     observer,
                     lvResult.mappers(),
                     lvResult.evaluator(),
-                    dedupMode);
+                    dedupMode,
+                    effectiveByteChunkSize);
         }
 
         private record LvPipelineResult(
@@ -1071,7 +1108,7 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
      */
     public Flux<byte[]> mapToNTriplesBytes(
             Map<String, InputStream> namedInputStreams, Set<TriplesMap> triplesMapFilter) {
-        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, NTriplesTermEncoder::withDefaults, false);
+        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, byteEncoderFactory(), false);
     }
 
     /**
@@ -1096,7 +1133,18 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
      * @return a Flux of N-Quads encoded byte arrays
      */
     public Flux<byte[]> mapToNQuadsBytes(Map<String, InputStream> namedInputStreams, Set<TriplesMap> triplesMapFilter) {
-        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, NTriplesTermEncoder::withDefaults, true);
+        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, byteEncoderFactory(), true);
+    }
+
+    /**
+     * Supplies fresh chunk-configured {@link NTriplesTermEncoder}s for the byte pipeline — one per
+     * mapping subscription, as required by the encoder's single-threaded contract. The chunk size is
+     * the effective one resolved at build time ({@code 0} = line mode; forced to {@code 0} under
+     * {@link DedupMode#FULL}).
+     */
+    private Supplier<NTriplesTermEncoder> byteEncoderFactory() {
+        var chunkSize = byteChunkSize;
+        return () -> NTriplesTermEncoder.builder().chunkSizeBytes(chunkSize).build();
     }
 
     private Model toModel(Flux<Statement> statementFlux) {

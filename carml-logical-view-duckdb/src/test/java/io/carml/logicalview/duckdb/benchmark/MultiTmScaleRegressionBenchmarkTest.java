@@ -91,6 +91,10 @@ class MultiTmScaleRegressionBenchmarkTest {
                     .triplesMaps(triplesMaps)
                     .fileResolver(tempDir)
                     .logicalViewEvaluatorFactory(factory)
+                    // Line mode: one array per line keeps this benchmark's historical baseline and its
+                    // emitted-array count == triple count. Chunk mode (the default) is guarded by
+                    // MultiTriplesMapByteDeadlockRegressionTest and the Task 10.0 S4 gate.
+                    .byteChunkSize(0)
                     .build();
 
             long start = System.nanoTime();

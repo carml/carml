@@ -9,6 +9,7 @@ import io.carml.model.LogicalTarget;
 import io.carml.output.NTriplesTermEncoder;
 import io.carml.util.ModelsException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
@@ -78,18 +79,25 @@ public class MappedStatements {
     }
 
     /**
-     * Produces the cartesian product of subjects x predicates x objects x graphs and encodes each
-     * combination directly to N-Triples or N-Quads bytes, bypassing {@link Statement} creation.
+     * Produces the cartesian product of subjects x predicates x objects x graphs and appends each
+     * combination directly to the encoder's internal buffer, bypassing {@link Statement} creation.
+     *
+     * <p>The stream emits one {@code byte[]} per element the encoder makes ready: in line mode
+     * ({@code chunkSizeBytes == 0}) that is one array per triple/quad line, in chunk mode it is one
+     * array per filled chunk (with intervening appends yielding {@code null}, which this method
+     * filters out). The stream is lazy — appends happen as it is consumed, in cartesian-product
+     * order — so callers that share one encoder buffer across several sources must subscribe to
+     * these streams in emission order to preserve byte-identity.
      *
      * @param mappedSubjects the subject terms
      * @param mappedPredicates the predicate terms
      * @param mappedObjects the object terms
      * @param mappedGraphs the graph terms (empty for N-Triples / default graph)
      * @param graphModifier modifier applied to each graph resource (e.g. defaultGraph filter)
-     * @param encoder the encoder to use for byte serialization
+     * @param encoder the encoder to append to
      * @param includeGraph whether to include the graph field in encoded output (true for N-Quads,
      *     false for N-Triples)
-     * @return a stream of encoded byte arrays, one per triple/quad line
+     * @return a stream of encoded byte arrays (lines in line mode, chunks in chunk mode)
      */
     public static Stream<byte[]> streamCartesianProductBytes(
             Set<MappedValue<Resource>> mappedSubjects,
@@ -107,21 +115,25 @@ public class MappedStatements {
         if (!includeGraph || mappedGraphs.isEmpty()) {
             return mappedSubjects.stream()
                     .flatMap(subject -> mappedPredicates.stream()
-                            .flatMap(predicate -> mappedObjects.stream()
-                                    .map(object -> encoder.encodeNTriple(
-                                            subject.getValue(), predicate.getValue(), object.getValue()))));
+                            .flatMap(predicate -> mappedObjects.stream().map(object -> {
+                                encoder.appendNTriple(subject.getValue(), predicate.getValue(), object.getValue());
+                                return encoder.takeChunkIfFull();
+                            })))
+                    .filter(Objects::nonNull);
         } else {
             return mappedSubjects.stream()
                     .flatMap(subject -> mappedPredicates.stream()
                             .flatMap(predicate -> mappedObjects.stream()
                                     .flatMap(object -> mappedGraphs.stream().map(graph -> {
                                         var modifiedGraph = graphModifier.apply(graph.getValue());
-                                        return encoder.encodeNQuad(
+                                        encoder.appendNQuad(
                                                 subject.getValue(),
                                                 predicate.getValue(),
                                                 object.getValue(),
                                                 modifiedGraph);
-                                    }))));
+                                        return encoder.takeChunkIfFull();
+                                    }))))
+                    .filter(Objects::nonNull);
         }
     }
 

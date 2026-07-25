@@ -3,20 +3,29 @@ package io.carml.engine.rdf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Models.isomorphic;
 
+import io.carml.engine.MappingExecutionObserver;
+import io.carml.engine.MappingExecutionResult;
+import io.carml.engine.ResolvedMapping;
+import io.carml.model.TriplesMap;
 import io.carml.output.FastNTriplesSerializer;
 import io.carml.util.RmlMappingLoader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.Rio;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.publisher.Flux;
 
 /**
@@ -56,6 +65,38 @@ class BytePipelineEquivalenceTest {
               rml:predicateObjectMap [
                 rml:predicate ex:age ;
                 rml:objectMap [ rml:reference "age" ; rml:datatype xsd:integer ]
+              ] .
+            """;
+
+    /**
+     * A single-subject-map, single-predicate-object-map mapping. Its per-row output order (rdf:type
+     * line, then the one POM line) is fully deterministic across independent mapper builds — unlike
+     * {@link #RML_MAPPING}, whose two POMs live in an identity-ordered {@code Set} and so may swap
+     * order build-to-build. Deterministic output is what makes a raw byte-for-byte line-vs-chunk
+     * comparison meaningful.
+     */
+    private static final String DETERMINISTIC_MAPPING = """
+            @prefix rml: <http://w3id.org/rml/> .
+            @prefix ql: <http://semweb.mmlab.be/ns/ql#> .
+            @prefix ex: <http://example.org/> .
+
+            <#PersonMapping> a rml:TriplesMap ;
+              rml:logicalSource [
+                a rml:LogicalSource ;
+                rml:source [
+                  a rml:RelativePathSource ;
+                  rml:root rml:MappingDirectory ;
+                  rml:path "data.csv" ;
+                ] ;
+                rml:referenceFormulation ql:CSV ;
+              ] ;
+              rml:subjectMap [
+                rml:template "http://example.org/person/{id}" ;
+                rml:class ex:Person ;
+              ] ;
+              rml:predicateObjectMap [
+                rml:predicate ex:name ;
+                rml:objectMap [ rml:reference "name" ]
               ] .
             """;
 
@@ -175,6 +216,133 @@ class BytePipelineEquivalenceTest {
         assertThat(isomorphic(model1, model2))
                 .as("Round-tripped model must be isomorphic to original")
                 .isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 40, 4096, 65536})
+    void mapToNTriplesBytes_chunkMode_isByteIdenticalToLineMode(int chunkSize) throws IOException {
+        // A larger dataset so chunk boundaries fall both inside individual lines and across many.
+        writeCsv(600);
+        var mapping = loadDeterministicMapping();
+
+        var lineBytes = collectBytes(mapping, 0, false);
+        var chunkBytes = collectBytes(mapping, chunkSize, false);
+
+        assertThat(chunkBytes)
+                .as("N-Triples chunk size %d must be byte-identical to line mode", chunkSize)
+                .isEqualTo(lineBytes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 40, 65536})
+    void mapToNQuadsBytes_chunkMode_isByteIdenticalToLineMode(int chunkSize) throws IOException {
+        writeCsv(600);
+        var mapping = loadDeterministicMapping();
+
+        var lineBytes = collectBytes(mapping, 0, true);
+        var chunkBytes = collectBytes(mapping, chunkSize, true);
+
+        assertThat(chunkBytes)
+                .as("N-Quads chunk size %d must be byte-identical to line mode", chunkSize)
+                .isEqualTo(lineBytes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 40, 4096, 65536})
+    void mapToNTriplesBytes_chunkMode_producesSameLineSetAsLineMode(int chunkSize) throws IOException {
+        // The multi-POM mapping's per-row POM order is not stable across builds, so compare the
+        // sorted line multiset: chunk mode must neither drop, duplicate, nor corrupt any line.
+        writeCsv(600);
+        var mapping = RmlMappingLoader.build().load(RDFFormat.TURTLE, tempDir.resolve("mapping.rml.ttl"));
+
+        var lineLines = sortedLines(collectBytes(mapping, 0, false));
+        var chunkLines = sortedLines(collectBytes(mapping, chunkSize, false));
+
+        assertThat(chunkLines)
+                .as("chunk size %d must produce the same set of lines as line mode", chunkSize)
+                .isEqualTo(lineLines);
+        assertThat(chunkLines).hasSize(1800);
+    }
+
+    @Test
+    void observerStatementCount_isExactAndIdenticalInLineAndChunkModes() throws IOException {
+        writeCsv(600);
+        var mapping = RmlMappingLoader.build().load(RDFFormat.TURTLE, tempDir.resolve("mapping.rml.ttl"));
+
+        var lineObserver = new CountingObserver();
+        var chunkObserver = new CountingObserver();
+
+        drainNTriples(mapping, 0, lineObserver);
+        drainNTriples(mapping, 65536, chunkObserver);
+
+        // 600 rows x (1 rdf:type + 1 ex:name + 1 ex:age) = 1800 statements.
+        assertThat(lineObserver.total.get()).isEqualTo(1800L);
+        assertThat(chunkObserver.total.get())
+                .as("chunk mode must report the same observer statement count as line mode")
+                .isEqualTo(lineObserver.total.get());
+    }
+
+    private byte[] collectBytes(Set<TriplesMap> mapping, int chunkSize, boolean nquads) {
+        var mapper = RdfRmlMapper.builder()
+                .triplesMaps(mapping)
+                .fileResolver(tempDir)
+                .byteChunkSize(chunkSize)
+                .build();
+        var out = new ByteArrayOutputStream();
+        var flux = nquads ? mapper.mapToNQuadsBytes() : mapper.mapToNTriplesBytes();
+        flux.toStream().forEach(bytes -> writeTo(out, bytes));
+        return out.toByteArray();
+    }
+
+    private void drainNTriples(Set<TriplesMap> mapping, int chunkSize, MappingExecutionObserver observer) {
+        var mapper = RdfRmlMapper.builder()
+                .triplesMaps(mapping)
+                .fileResolver(tempDir)
+                .byteChunkSize(chunkSize)
+                .observer(observer)
+                .build();
+        mapper.mapToNTriplesBytes().then().block();
+    }
+
+    private Set<TriplesMap> loadDeterministicMapping() throws IOException {
+        var path = tempDir.resolve("deterministic.rml.ttl");
+        Files.writeString(path, DETERMINISTIC_MAPPING, StandardCharsets.UTF_8);
+        return RmlMappingLoader.build().load(RDFFormat.TURTLE, path);
+    }
+
+    private static java.util.List<String> sortedLines(byte[] bytes) {
+        return new String(bytes, StandardCharsets.UTF_8).lines().sorted().toList();
+    }
+
+    private void writeCsv(int rows) throws IOException {
+        var csv = new StringBuilder("id,name,age\n");
+        for (var i = 0; i < rows; i++) {
+            csv.append(i)
+                    .append(",Person ")
+                    .append(i)
+                    .append(',')
+                    .append(20 + (i % 50))
+                    .append('\n');
+        }
+        Files.writeString(tempDir.resolve("data.csv"), csv.toString(), StandardCharsets.UTF_8);
+    }
+
+    private static void writeTo(ByteArrayOutputStream out, byte[] bytes) {
+        try {
+            out.write(bytes);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Sums the observer-reported statement count across all completed mappings. */
+    private static final class CountingObserver implements MappingExecutionObserver {
+        private final AtomicLong total = new AtomicLong();
+
+        @Override
+        public void onMappingComplete(ResolvedMapping mapping, MappingExecutionResult result) {
+            total.addAndGet(result.statementsGenerated());
+        }
     }
 
     private static Model parseNTriples(byte[] data) throws IOException {

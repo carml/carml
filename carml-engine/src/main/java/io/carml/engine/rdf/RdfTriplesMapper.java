@@ -563,16 +563,14 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
             if (!resultSubjects.isEmpty()) {
                 subjectsAndSubjectGraphs.put(resultSubjects, subjectMapperResult.getGraphs());
 
-                // Encode type statements to bytes (small bounded set per iteration)
-                var typeBytes = subjectMappers.stream()
-                        .flatMap(sm -> sm
-                                .encodeTypeStatements(
-                                        resultSubjects, subjectMapperResult.getGraphs(), encoder, includeGraph)
-                                .stream())
-                        .toList();
-                if (!typeBytes.isEmpty()) {
-                    subjectByteFluxes.add(Flux.fromIterable(typeBytes));
-                }
+                // Append type statements lazily, in emission order. The encoder's chunk buffer is
+                // shared across all byte sources for this mapping; encoding type statements eagerly
+                // here would interleave their bytes ahead of the lazily-appended collection/POM
+                // bytes and break byte-identity (reachable with multiple subject maps). Deferring via
+                // fromStream keeps appends in the same order the fluxes are concatenated below.
+                subjectByteFluxes.add(Flux.fromStream(() -> subjectMappers.stream()
+                        .flatMap(sm -> sm.streamTypeStatementChunks(
+                                resultSubjects, subjectMapperResult.getGraphs(), encoder, includeGraph))));
 
                 // Handle collection subjects (RdfList/RdfContainer) -- encode their Statements.
                 // Flux.from(collResult.getResults()) is safe: RdfList/RdfContainer build statements
@@ -583,7 +581,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
                             var collResult =
                                     collSubject instanceof RdfList<?> rdfList ? rdfList : (RdfContainer<?>) collSubject;
                             subjectByteFluxes.add(Flux.from(collResult.getResults())
-                                    .map(stmt -> encodeStatement(stmt, encoder, includeGraph)));
+                                    .mapNotNull(stmt -> appendStatementChunk(stmt, encoder, includeGraph)));
                         });
             }
         }
@@ -614,13 +612,16 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
     }
 
     /**
-     * Encodes a single Statement to bytes, respecting the includeGraph flag.
+     * Appends a single Statement to the encoder buffer, respecting the includeGraph flag, and
+     * returns a chunk if one is ready (a line in line mode), else {@code null}.
      */
-    private static byte[] encodeStatement(Statement stmt, NTriplesTermEncoder encoder, boolean includeGraph) {
+    private static byte[] appendStatementChunk(Statement stmt, NTriplesTermEncoder encoder, boolean includeGraph) {
         if (includeGraph) {
-            return encoder.encodeNQuad(stmt.getSubject(), stmt.getPredicate(), stmt.getObject(), stmt.getContext());
+            encoder.appendNQuad(stmt.getSubject(), stmt.getPredicate(), stmt.getObject(), stmt.getContext());
+        } else {
+            encoder.appendNTriple(stmt.getSubject(), stmt.getPredicate(), stmt.getObject());
         }
-        return encoder.encodeNTriple(stmt.getSubject(), stmt.getPredicate(), stmt.getObject());
+        return encoder.takeChunkIfFull();
     }
 
     @Override

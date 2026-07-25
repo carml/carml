@@ -7,42 +7,24 @@ import static io.carml.util.LogUtil.exception;
 import static io.carml.util.LogUtil.log;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
-import io.carml.engine.MappedValue;
-import io.carml.engine.MappingResult;
-import io.carml.engine.StreamingTermGenerator;
-import io.carml.engine.TermGenerator;
-import io.carml.engine.TriplesMapperException;
+import io.carml.engine.*;
 import io.carml.engine.rdf.cc.MergeableRdfContainer;
 import io.carml.engine.rdf.cc.MergeableRdfList;
 import io.carml.engine.rdf.cc.RdfContainer;
 import io.carml.engine.rdf.cc.RdfList;
 import io.carml.logicalsourceresolver.DatatypeMapper;
 import io.carml.logicalsourceresolver.ExpressionEvaluation;
-import io.carml.model.BaseObjectMap;
-import io.carml.model.LogicalSource;
-import io.carml.model.ObjectMap;
-import io.carml.model.PredicateObjectMap;
-import io.carml.model.RefObjectMap;
-import io.carml.model.TriplesMap;
+import io.carml.model.*;
 import io.carml.output.NTriplesTermEncoder;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
-import org.eclipse.rdf4j.model.IRI;
+import org.eclipse.rdf4j.model.*;
 import org.eclipse.rdf4j.model.Resource;
-import org.eclipse.rdf4j.model.Statement;
-import org.eclipse.rdf4j.model.Value;
-import org.eclipse.rdf4j.model.ValueFactory;
 import reactor.core.publisher.Flux;
 
 @Slf4j
@@ -499,13 +481,12 @@ public class RdfPredicateObjectMapper {
         // (rdf:type + rdf:_<n> members for containers, or the rdf:first/rdf:rest cons cells for
         // lists). Flux.from(coll.getResults()) is safe: getResults() builds statements lazily via a
         // synchronous Stream (no scheduler-crossing).
-        var collectionFluxes = Stream.<Collection<? extends MappedValue<? extends Value>>>of(
-                        pom.predicates(), pom.regularObjects(), pom.pomGraphs())
+        var collectionFluxes = Stream.of(pom.predicates(), pom.regularObjects(), pom.pomGraphs())
                 .flatMap(Collection::stream)
                 .map(mappedValue -> getCollectionResults(mappedValue, pom.pomGraphs()))
                 .filter(Objects::nonNull)
-                .map(collResult ->
-                        Flux.from(collResult.getResults()).map(stmt -> encodeStatement(stmt, encoder, includeGraph)))
+                .map(collResult -> Flux.from(collResult.getResults())
+                        .mapNotNull(stmt -> appendStatementChunk(stmt, encoder, includeGraph)))
                 .toList();
         fluxes.addAll(collectionFluxes);
 
@@ -583,16 +564,18 @@ public class RdfPredicateObjectMapper {
                         return linkBytes;
                     }
                     var collBytes = Flux.from(collResult.getResults())
-                            .map(stmt -> encodeStatement(stmt, encoder, includeGraph));
+                            .mapNotNull(stmt -> appendStatementChunk(stmt, encoder, includeGraph));
                     return concatSequential(linkBytes, collBytes);
                 });
     }
 
-    private static byte[] encodeStatement(Statement stmt, NTriplesTermEncoder encoder, boolean includeGraph) {
+    private static byte[] appendStatementChunk(Statement stmt, NTriplesTermEncoder encoder, boolean includeGraph) {
         if (includeGraph) {
-            return encoder.encodeNQuad(stmt.getSubject(), stmt.getPredicate(), stmt.getObject(), stmt.getContext());
+            encoder.appendNQuad(stmt.getSubject(), stmt.getPredicate(), stmt.getObject(), stmt.getContext());
+        } else {
+            encoder.appendNTriple(stmt.getSubject(), stmt.getPredicate(), stmt.getObject());
         }
-        return encoder.encodeNTriple(stmt.getSubject(), stmt.getPredicate(), stmt.getObject());
+        return encoder.takeChunkIfFull();
     }
 
     private static boolean isMergeableCollection(MappedValue<? extends Value> mappedValue) {

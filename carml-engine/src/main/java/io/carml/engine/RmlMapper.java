@@ -12,31 +12,18 @@ import io.carml.logicalsourceresolver.sourceresolver.SourceResolver;
 import io.carml.logicalview.LogicalViewEvaluator;
 import io.carml.logicalview.SourceRecordCache;
 import io.carml.logicalview.ViewIteration;
-import io.carml.model.LogicalSource;
-import io.carml.model.LogicalView;
-import io.carml.model.NameableStream;
-import io.carml.model.Source;
-import io.carml.model.TriplesMap;
+import io.carml.model.*;
 import io.carml.output.NTriplesTermEncoder;
 import io.carml.util.Mappings;
 import io.carml.util.TypeRef;
 import java.io.InputStream;
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.NonNull;
+import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
@@ -331,14 +318,32 @@ public abstract class RmlMapper<T, K> {
             // to this instance, so no synchronization is needed.
             var encoder = encoderFactory.get();
 
-            Flux<byte[]> mapped = evaluateWithObservation(rm, prepared, counters)
+            var perIterationBytes = evaluateWithObservation(rm, prepared, counters)
                     .concatMap(iteration -> {
                         var result = mapper.mapToBytes(iteration, encoder, includeGraph);
                         for (var mergeable : result.mergeables()) {
                             handleCompletable(mergeable);
                         }
-                        return result.bytes().doOnNext(b -> counters.statementCount.incrementAndGet());
+                        return result.bytes();
                     });
+
+            // Flush the final partial chunk once this mapping has finished appending; in line mode the
+            // encoder drains after every line, so takeRemainder returns null here. Use
+            // concatSequential (not Flux#concatWith) to avoid the FluxConcatArray demand-loss defect.
+            // On error the remainder defer is never subscribed (concat only chains after completion),
+            // so chunk mode drops the buffered tail (< chunkSize, always line-aligned) that line mode
+            // would already have emitted. This is intentional: the mapping aborted and the consumer
+            // sees onError, so the output is incomplete regardless — no partial line is ever written.
+            Flux<byte[]> mapped = concatSequential(perIterationBytes, Flux.defer(() -> {
+                        var remainder = encoder.takeRemainder();
+                        return remainder != null ? Flux.just(remainder) : Flux.empty();
+                    }))
+                    // Report the statement count from the encoder's line counter rather than counting
+                    // emitted arrays (a chunk carries many lines). Set on terminate so it is in place
+                    // before withCompletionCallbacks fires onMappingComplete. On success this equals the
+                    // emitted line count exactly; on error it reflects lines generated (encoded), which
+                    // may exceed those flushed — statementsGenerated counts generation, not output.
+                    .doOnTerminate(() -> counters.statementCount.set(encoder.lineCount()));
 
             return withCompletionCallbacks(mapped, rm, counters);
         });

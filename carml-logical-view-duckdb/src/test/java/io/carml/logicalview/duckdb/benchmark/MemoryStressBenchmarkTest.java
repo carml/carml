@@ -63,6 +63,9 @@ class MemoryStressBenchmarkTest {
                 .triplesMaps(triplesMaps)
                 .fileResolver(tempDir)
                 .logicalViewEvaluatorFactory(new DuckDbLogicalViewEvaluatorFactory(duckDbConnection, tempDir))
+                // Line mode: emitted-array count == triple count for the exact assertion below, and the
+                // 64 KB chunk buffer barely affects peak heap (this test measures pipeline working set).
+                .byteChunkSize(0)
                 .build();
 
         long peakMemBefore = peakHeapMb();

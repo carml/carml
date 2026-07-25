@@ -76,8 +76,13 @@ class MultiTriplesMapByteDeadlockRegressionTest {
                 .logicalViewEvaluatorFactory(new DuckDbLogicalViewEvaluatorFactory(duckDbConnection, tempDir))
                 .build();
 
-        var count =
-                Objects.requireNonNullElse(mapper.mapToNTriplesBytes().count().block(), 0L);
+        // Count line terminators, not emitted arrays: the byte pipeline chunks by default, so each
+        // emitted array is a ~64 KB chunk carrying many lines. Streaming reduce keeps this O(1) memory.
+        var count = Objects.requireNonNullElse(
+                mapper.mapToNTriplesBytes()
+                        .reduce(0L, (lines, chunk) -> lines + countLineTerminators(chunk))
+                        .block(),
+                0L);
 
         assertThat(count).isEqualTo(expectedCount);
     }
@@ -102,8 +107,13 @@ class MultiTriplesMapByteDeadlockRegressionTest {
                 .logicalViewEvaluatorFactory(new DefaultLogicalViewEvaluatorFactory())
                 .build();
 
-        var count =
-                Objects.requireNonNullElse(mapper.mapToNTriplesBytes().count().block(), 0L);
+        // Count line terminators, not emitted arrays: the byte pipeline chunks by default, so each
+        // emitted array is a ~64 KB chunk carrying many lines. Streaming reduce keeps this O(1) memory.
+        var count = Objects.requireNonNullElse(
+                mapper.mapToNTriplesBytes()
+                        .reduce(0L, (lines, chunk) -> lines + countLineTerminators(chunk))
+                        .block(),
+                0L);
 
         assertThat(count).isEqualTo(180_000L);
     }
@@ -355,6 +365,21 @@ class MultiTriplesMapByteDeadlockRegressionTest {
             parser.parse(in);
         }
         return counter.get();
+    }
+
+    /**
+     * Counts N-Triples line terminators ({@code 0x0A}) in an emitted line or chunk. N-Triples
+     * escapes every literal newline, and UTF-8 non-ASCII bytes are all {@code >= 0x80}, so each raw
+     * {@code 0x0A} byte is exactly one statement terminator.
+     */
+    private static long countLineTerminators(byte[] bytes) {
+        long count = 0;
+        for (byte b : bytes) {
+            if (b == '\n') {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static void writeCsv(Path path, int rows, int numProps) throws IOException {

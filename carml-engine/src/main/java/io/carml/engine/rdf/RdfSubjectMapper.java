@@ -175,47 +175,37 @@ public class RdfSubjectMapper {
     }
 
     /**
-     * Encodes rdf:type statements directly to N-Triples/N-Quads bytes, bypassing Statement object
-     * creation. Returns an empty list if no classes are defined on this subject map.
+     * Appends rdf:type statements directly to the encoder buffer, bypassing Statement object
+     * creation, and streams whatever chunks the encoder makes ready (one line per type statement in
+     * line mode). Returns an empty stream if no classes are defined on this subject map.
+     *
+     * <p>The stream is lazy — appends happen as it is consumed. Callers sharing one encoder buffer
+     * across several byte sources must subscribe in emission order to preserve byte-identity, so
+     * this must not be eagerly collected ahead of the collection/POM byte sources.
      *
      * @param subjects the evaluated subject terms
      * @param graphs the evaluated graph terms
-     * @param encoder the encoder to use for byte serialization
-     * @return a list of encoded byte arrays, one per type statement line
-     */
-    List<byte[]> encodeTypeStatements(
-            Set<MappedValue<Resource>> subjects, Set<MappedValue<Resource>> graphs, NTriplesTermEncoder encoder) {
-        return encodeTypeStatements(subjects, graphs, encoder, true);
-    }
-
-    /**
-     * Encodes rdf:type statements directly to N-Triples/N-Quads bytes, bypassing Statement object
-     * creation. Returns an empty list if no classes are defined on this subject map.
-     *
-     * @param subjects the evaluated subject terms
-     * @param graphs the evaluated graph terms
-     * @param encoder the encoder to use for byte serialization
+     * @param encoder the encoder to append to
      * @param includeGraph whether to include the graph field in encoded output
-     * @return a list of encoded byte arrays, one per type statement line
+     * @return a lazy stream of encoded byte arrays (lines in line mode, chunks in chunk mode)
      */
-    List<byte[]> encodeTypeStatements(
+    Stream<byte[]> streamTypeStatementChunks(
             Set<MappedValue<Resource>> subjects,
             Set<MappedValue<Resource>> graphs,
             NTriplesTermEncoder encoder,
             boolean includeGraph) {
         if (classes.isEmpty() || subjects.isEmpty()) {
-            return List.of();
+            return Stream.empty();
         }
 
         return streamCartesianProductBytes(
-                        subjects,
-                        Set.of(RdfMappedValue.of(RDF.TYPE)),
-                        List.copyOf(classes),
-                        graphs,
-                        RdfTriplesMapper.defaultGraphModifier,
-                        encoder,
-                        includeGraph)
-                .toList();
+                subjects,
+                Set.of(RdfMappedValue.of(RDF.TYPE)),
+                List.copyOf(classes),
+                graphs,
+                RdfTriplesMapper.defaultGraphModifier,
+                encoder,
+                includeGraph);
     }
 
     private static Result resultOf(

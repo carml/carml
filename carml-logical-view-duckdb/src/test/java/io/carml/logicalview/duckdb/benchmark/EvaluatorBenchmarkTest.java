@@ -358,6 +358,11 @@ class EvaluatorBenchmarkTest {
             mapperBuilder.logicalViewEvaluatorFactory(new DefaultLogicalViewEvaluatorFactory());
         }
 
+        // Line mode: one array per line so byteArrayCount below equals the triple count (used for the
+        // statement-vs-bytes throughput comparison). Chunk-mode allocation is covered by
+        // BytePipelineChunkAllocationBenchmarkTest.
+        mapperBuilder.byteChunkSize(0);
+
         RdfRmlMapper mapper = mapperBuilder.build();
 
         System.gc();
