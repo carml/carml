@@ -4,6 +4,7 @@ import static io.carml.model.TermType.BLANK_NODE;
 import static io.carml.model.TermType.UNSAFE_IRI;
 import static io.carml.model.TermType.URI;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.eclipse.rdf4j.model.util.Values.iri;
 import static org.eclipse.rdf4j.model.util.Values.literal;
@@ -13,6 +14,9 @@ import static org.mockito.Mockito.when;
 
 import io.carml.engine.StreamingTermGenerator;
 import io.carml.engine.TermGenerator;
+import io.carml.engine.TermGeneratorFactoryException;
+import io.carml.functions.BuiltInFunctionProvider;
+import io.carml.functions.FunctionRegistry;
 import io.carml.logicalsourceresolver.DatatypeMapper;
 import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.model.GraphMap;
@@ -20,6 +24,8 @@ import io.carml.model.ObjectMap;
 import io.carml.model.PredicateMap;
 import io.carml.model.SubjectMap;
 import io.carml.model.TermMap;
+import io.carml.model.TermType;
+import io.carml.model.impl.CarmlCondition;
 import io.carml.model.impl.CarmlDatatypeMap;
 import io.carml.model.impl.CarmlGraphMap;
 import io.carml.model.impl.CarmlLanguageMap;
@@ -725,6 +731,338 @@ class RdfTermGeneratorFactoryTest {
 
             // Then — behaves identically to default (all encoded)
             assertThat(terms).containsExactlyInAnyOrder(RdfMappedValue.of(iri("http://example.org/New%20York")));
+        }
+    }
+
+    /**
+     * The templated-IRI fast path. Each case pins an outcome that the validating chain produced
+     * before it existed, including the failures: an {@code IllegalArgumentException} escaping from
+     * {@code createIRI} would be a regression even though it is also a {@link RuntimeException},
+     * so the exception messages are asserted, not just the types.
+     */
+    @Nested
+    class IriValidationFastPathTests {
+
+        private static final String CANNOT_GENERATE =
+                "Could not generate a valid iri from term lexical form [%s] as-is, or prefixed with base iri "
+                        + "[http://example.org/]";
+
+        private RdfTermGeneratorFactory factoryWithIriSafeFields(String... fields) {
+            return RdfTermGeneratorFactory.of(RdfTermGeneratorConfig.builder()
+                    .baseIri(iri("http://example.org/"))
+                    .valueFactory(SimpleValueFactory.getInstance())
+                    .normalizationForm(Normalizer.Form.NFC)
+                    .iriSafeFieldNames(Set.of(fields))
+                    .build());
+        }
+
+        private ExpressionEvaluation singleValued(String reference, String value) {
+            return candidate -> candidate.equals(reference) ? Optional.of(value) : Optional.empty();
+        }
+
+        @Test
+        void givenAbsoluteTemplate_whenApplied_thenGeneratesTheIriUnchanged() {
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/person/{id}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(singleValued("id", "1"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://ex.org/person/1")));
+        }
+
+        @Test
+        void givenAbsoluteTemplate_whenValueIsAstral_thenGeneratesTheIriContainingIt() {
+            // Pinned end to end rather than only on the encoder: an astral code point used to be
+            // truncated to its low 16 bits, so this rendered http://ex.org/<U+F600> and the
+            // validating chain threw. The equivalence sweep cannot pin this — both of its arms
+            // encode with the same live encoder, so an encoder regression moves them together.
+            var grinningFace = Character.toString(0x1F600);
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{id}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(singleValued("id", grinningFace), reference -> Optional.empty());
+
+            assertThat(terms).hasSize(1);
+            assertThat(terms.get(0).getValue().stringValue()).isEqualTo("http://ex.org/" + grinningFace);
+        }
+
+        @Test
+        void givenAbsoluteTemplate_whenOneOfSeveralValuesIsEmpty_thenGeneratesAnIriForEach() {
+            // Multi-valued and present-but-empty are each covered alone; combined, the empty value
+            // renders a term too rather than suppressing the row.
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/item/{id}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(
+                    reference -> reference.equals("id") ? Optional.of(List.of("1", "", "3")) : Optional.empty(),
+                    reference -> Optional.empty());
+
+            assertThat(terms)
+                    .containsExactly(
+                            RdfMappedValue.of(iri("http://ex.org/item/1")),
+                            RdfMappedValue.of(iri("http://ex.org/item/")),
+                            RdfMappedValue.of(iri("http://ex.org/item/3")));
+        }
+
+        @Test
+        void givenExpressionAdaptedTemplate_whenApplied_thenClassifiesAndGeneratesOnAdaptedNames() {
+            // Gather members and joinless RefObjectMap joins reach the classifier through
+            // applyExpressionAdapter, which rewrites the expression names first. The classification
+            // must be made against the adapted template, and the row read with the adapted names.
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/person/{id}"))
+                    .build()
+                    .applyExpressionAdapter(expression -> "parent_" + expression);
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(singleValued("parent_id", "7"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://ex.org/person/7")));
+        }
+
+        @Test
+        void givenExpressionAdaptedTemplate_whenAdaptedNameIsIriSafe_thenStillBypassesTheFastPath() {
+            // The iri-safe check is made on whatever names the adapted template carries, so a field
+            // declared iri-safe under its adapted name must still keep full validation.
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{city}"))
+                    .build()
+                    .applyExpressionAdapter(expression -> "parent_" + expression);
+
+            assertThat(IriTermStrategy.classify(subjectMap, iri("http://example.org/"), Set.of("parent_city")))
+                    .isEqualTo(IriTermStrategy.VALIDATE);
+            assertThat(IriTermStrategy.classify(subjectMap, iri("http://example.org/"), Set.of("city")))
+                    .isEqualTo(IriTermStrategy.ABSOLUTE);
+        }
+
+        @Test
+        void givenExpressionAdaptedTemplate_whenUnadaptedNameIsIriSafe_thenValueIsStillEncoded() {
+            // The soundness question behind the case above. Claiming the template is only safe
+            // because the classifier and the value transform resolve the iri-safe bypass against the
+            // same — adapted — names. If the classifier read the adapted name while the transform
+            // still matched the original, the fast path would be handed a raw, unencoded value.
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{city}"))
+                    .build()
+                    .applyExpressionAdapter(expression -> "parent_" + expression);
+            var generator = factoryWithIriSafeFields("city").getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(singleValued("parent_city", "New York"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://ex.org/New%20York")));
+        }
+
+        @Test
+        void givenAbsoluteTemplate_whenValueNeedsEncoding_thenGeneratesTheEncodedIri() {
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{name}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(singleValued("name", "Emily Smith"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://ex.org/Emily%20Smith")));
+        }
+
+        @Test
+        void givenRelativeTemplate_whenApplied_thenPrependsTheBaseIri() {
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("person/{id}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(singleValued("id", "1"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://example.org/person/1")));
+        }
+
+        @Test
+        void givenUriTermType_whenApplied_thenGeneratesTheUriEncodedIri() {
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{name}"))
+                    .termType(URI)
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(singleValued("name", "Zoë"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://ex.org/Zo%C3%AB")));
+        }
+
+        @Test
+        void givenTemplatedGraphMap_whenApplied_thenGeneratesTheIri() {
+            var graphMap = CarmlGraphMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/graph/{tenant}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getGraphGenerator(graphMap);
+
+            var terms = generator.apply(singleValued("tenant", "acme"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://ex.org/graph/acme")));
+        }
+
+        @Test
+        void givenTemplatedIriObjectMap_whenApplied_thenGeneratesTheIri() {
+            var objectMap = CarmlObjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{id}"))
+                    .termType(TermType.IRI)
+                    .build();
+            var generator = rdfTermGeneratorFactory.getObjectGenerator(objectMap);
+
+            var terms = generator.apply(singleValued("id", "1"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://ex.org/1")));
+        }
+
+        @Test
+        void givenInvalidAbsoluteSkeleton_whenApplied_thenThrowsWithTheSameMessage() {
+            // The space is in the template's own text, so the encoder never sees it and no row can
+            // make this template valid.
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/a b/{id}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+            var row = singleValued("id", "1");
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            assertThatThrownBy(() -> generator.apply(row, noDatatype))
+                    .isInstanceOf(TermGeneratorFactoryException.class)
+                    .hasMessage(CANNOT_GENERATE.formatted("http://ex.org/a b/1"));
+        }
+
+        @Test
+        void givenRelativeTemplateThatCannotBeAbsolutized_whenApplied_thenThrowsWithTheSameMessage() {
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("%{id}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+            var row = singleValued("id", "1");
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            assertThatThrownBy(() -> generator.apply(row, noDatatype))
+                    .isInstanceOf(TermGeneratorFactoryException.class)
+                    .hasMessage(CANNOT_GENERATE.formatted("%1"));
+        }
+
+        @Test
+        void givenIriSafeFieldWithUnsafeValue_whenApplied_thenThrowsWithTheSameMessage() {
+            // A declared-IRI-safe field bypasses the encoder, so its raw value can still break the
+            // IRI. That is exactly why such templates stay on the validating path.
+            var factory = factoryWithIriSafeFields("id");
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{id}"))
+                    .build();
+            var generator = factory.getSubjectGenerator(subjectMap);
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            for (var unsafe : List.of("%GG", "a]b", "a b")) {
+                var row = singleValued("id", unsafe);
+                assertThatThrownBy(() -> generator.apply(row, noDatatype))
+                        .as("iri-safe field carrying [%s]", unsafe)
+                        .isInstanceOf(TermGeneratorFactoryException.class)
+                        .hasMessage(CANNOT_GENERATE.formatted("http://ex.org/" + unsafe));
+            }
+        }
+
+        @Test
+        void givenIriSafeFieldWithSafeValue_whenApplied_thenGeneratesTheIriUnchanged() {
+            var factory = factoryWithIriSafeFields("id");
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{id}"))
+                    .build();
+            var generator = factory.getSubjectGenerator(subjectMap);
+
+            var terms = generator.apply(singleValued("id", "New%20York"), reference -> Optional.empty());
+
+            assertThat(terms).containsExactly(RdfMappedValue.of(iri("http://ex.org/New%20York")));
+        }
+
+        @Test
+        void givenUnsafeIriTermType_whenApplied_thenStillBypassesValidation() {
+            var absolute = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{name}"))
+                    .termType(UNSAFE_IRI)
+                    .build();
+            var relative = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("{name}"))
+                    .termType(UNSAFE_IRI)
+                    .build();
+            var row = singleValued("name", "Emily Smith");
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            assertThat(rdfTermGeneratorFactory.getSubjectGenerator(absolute).apply(row, noDatatype))
+                    .containsExactly(
+                            RdfMappedValue.of(SimpleValueFactory.getInstance().createIRI("http://ex.org/Emily Smith")));
+            assertThat(rdfTermGeneratorFactory.getSubjectGenerator(relative).apply(row, noDatatype))
+                    .containsExactly(RdfMappedValue.of(
+                            SimpleValueFactory.getInstance().createIRI("http://example.org/Emily Smith")));
+        }
+
+        @Test
+        void givenConstantWithCondition_whenApplied_thenStillGatedPerRow() {
+            var functionRegistry = FunctionRegistry.create();
+            functionRegistry.registerAll(new BuiltInFunctionProvider());
+            var factory = RdfTermGeneratorFactory.of(RdfTermGeneratorConfig.builder()
+                    .baseIri(iri("http://example.org/"))
+                    .valueFactory(SimpleValueFactory.getInstance())
+                    .normalizationForm(Normalizer.Form.NFC)
+                    .functionRegistry(functionRegistry)
+                    .build());
+            var predicateMap = CarmlPredicateMap.builder()
+                    .constant(iri("http://ex.org/p"))
+                    .conditions(
+                            Set.of(CarmlCondition.builder().isNotNull("gate").build()))
+                    .build();
+            var generator = factory.getPredicateGenerator(predicateMap);
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            var gateOpen = generator.apply(singleValued("gate", "yes"), noDatatype);
+            var gateShut = generator.apply(reference -> Optional.empty(), noDatatype);
+
+            assertThat(gateOpen).containsExactly(RdfMappedValue.of(iri("http://ex.org/p")));
+            assertThat(gateShut).isEmpty();
+        }
+
+        @Test
+        void givenMultiValuedTemplateExpression_whenApplied_thenGeneratesEveryIri() {
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{id}"))
+                    .build();
+            var relativeMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("person/{id}"))
+                    .build();
+            ExpressionEvaluation row = reference -> Optional.of(List.of("1", "two three"));
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            assertThat(rdfTermGeneratorFactory.getSubjectGenerator(subjectMap).apply(row, noDatatype))
+                    .containsExactly(
+                            RdfMappedValue.of(iri("http://ex.org/1")),
+                            RdfMappedValue.of(iri("http://ex.org/two%20three")));
+            assertThat(rdfTermGeneratorFactory.getSubjectGenerator(relativeMap).apply(row, noDatatype))
+                    .containsExactly(
+                            RdfMappedValue.of(iri("http://example.org/person/1")),
+                            RdfMappedValue.of(iri("http://example.org/person/two%20three")));
+        }
+
+        @Test
+        void givenEmptyValuedTemplateExpression_whenApplied_thenBehavesAsBefore() {
+            var subjectMap = CarmlSubjectMap.builder()
+                    .template(TemplateParser.getInstance().parse("http://ex.org/{id}"))
+                    .build();
+            var generator = rdfTermGeneratorFactory.getSubjectGenerator(subjectMap);
+            DatatypeMapper noDatatype = reference -> Optional.empty();
+
+            // No values at all suppresses the term; a present but empty value renders the skeleton.
+            assertThat(generator.apply(reference -> Optional.of(List.of()), noDatatype))
+                    .isEmpty();
+            assertThat(generator.apply(singleValued("id", ""), noDatatype))
+                    .containsExactly(RdfMappedValue.of(iri("http://ex.org/")));
         }
     }
 

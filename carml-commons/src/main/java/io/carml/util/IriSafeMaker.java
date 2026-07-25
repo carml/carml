@@ -107,12 +107,22 @@ public class IriSafeMaker implements UnaryOperator<String> {
         this.upperCaseHex = upperCaseHex;
     }
 
+    /**
+     * Percent-encodes every code point outside {@code iunreserved}, leaving the rest untouched.
+     *
+     * <p>The result is therefore drawn entirely from {@code iunreserved} plus {@code '%'} and hex
+     * digits, and every {@code '%'} it emits is followed by at least two hex digits. Callers rely on
+     * that alphabet to reason about where an encoded value may safely be substituted into an IRI,
+     * so any change here has to preserve it. Note that code points are appended as code points, not
+     * as chars: appending an astral code point as a char would truncate it to its low 16 bits and
+     * silently produce a different character.
+     */
     @Override
     public String apply(String iriString) {
         var result = new StringBuilder();
 
         var normalizedIriString = Normalizer.normalize(iriString, normalizationForm);
-        normalizedIriString.codePoints().flatMap(this::percentEncode).forEach(c -> result.append((char) c));
+        normalizedIriString.codePoints().flatMap(this::percentEncode).forEach(result::appendCodePoint);
         return result.toString();
     }
 

@@ -3,8 +3,11 @@ package io.carml.util;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.text.Normalizer.Form;
+import java.util.List;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class IriSafeMakerTest {
 
@@ -93,6 +96,52 @@ class IriSafeMakerTest {
         assertThat(uriSafeMaker.apply("test-value")).isEqualTo("test-value");
         assertThat(uriSafeMaker.apply("test_value")).isEqualTo("test_value");
         assertThat(uriSafeMaker.apply("test.value")).isEqualTo("test.value");
+    }
+
+    @Test
+    void safeMaker_givenAstralUcschar_passesItThroughIntact() {
+        // U+1F600 and U+10020 are both ucschar (%x10000-1FFFD), so they are left as they are.
+        // These used to be appended as chars, truncating them to their low 16 bits: U+1F600 came
+        // out as U+F600 (private use) and U+10020 as a space, both of which break the IRI.
+        var grinningFace = Character.toString(0x1F600);
+        var linearBSyllable = Character.toString(0x10020);
+
+        assertThat(safeMaker.apply(grinningFace)).isEqualTo(grinningFace);
+        assertThat(safeMaker.apply(linearBSyllable)).isEqualTo(linearBSyllable);
+        assertThat(safeMaker.apply("a" + grinningFace + "b")).isEqualTo("a" + grinningFace + "b");
+    }
+
+    @Test
+    void safeMaker_givenAstralNonUcschar_percentEncodes() {
+        // U+F0000 is plane 15 private use, U+E0000 sits below the %xE1000-EFFFD range and U+2FFFE
+        // above the %x20000-2FFFD range, so none of them is ucschar.
+        assertThat(safeMaker.apply(Character.toString(0xF0000))).isEqualTo("%F0000");
+        assertThat(safeMaker.apply(Character.toString(0xE0000))).isEqualTo("%E0000");
+        assertThat(safeMaker.apply(Character.toString(0x2FFFE))).isEqualTo("%2FFFE");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            ints = {
+                0x1F600, // ucschar, %x10000-1FFFD
+                0x10020, // ucschar, %x10000-1FFFD
+                0x2FFFD, // ucschar, last of %x20000-2FFFD
+                0xE1000, // ucschar, first of %xE1000-EFFFD
+                0xF0000, // not ucschar: plane 15 private use
+                0xE0000, // not ucschar: below %xE1000
+                0x2FFFE // not ucschar: above %x2FFFD
+            })
+    void safeMaker_givenAstralCodePoint_producesValidIriWhenAppendedToAnAbsoluteIri(int codePoint) {
+        var inputs = List.of(
+                Character.toString(codePoint),
+                "a" + Character.toString(codePoint) + "b",
+                Character.toString(codePoint) + " " + Character.toString(codePoint));
+
+        for (var input : inputs) {
+            assertThat(RdfValues.isValidIri("http://ex.org/" + safeMaker.apply(input)))
+                    .as("iri-safe form of code point U+%X in %s must yield a valid iri", codePoint, input)
+                    .isTrue();
+        }
     }
 
     @Test

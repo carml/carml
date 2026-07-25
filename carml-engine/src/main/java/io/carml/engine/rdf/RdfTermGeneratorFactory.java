@@ -199,7 +199,8 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
         // Pre-evaluate: constant terms produce the same result for every row — unless the
         // term map has conditions that must be evaluated per row.
         if (!termMap.getConditions().isEmpty()) {
-            return createEvaluatingGenerator(createEvaluation(termMap), termMap, null, null, null);
+            return createEvaluatingGenerator(
+                    createEvaluation(termMap), termMap, null, null, null, IriTermStrategy.VALIDATE);
         }
         var preComputed = List.of(RdfMappedValue.of(constant, termMap.getLogicalTargets()));
         return (expressionEvaluation, datatypeMapper) -> preComputed;
@@ -217,7 +218,8 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
                 languageMap,
                 (expressionEvaluation, datatypeMapper) -> datatypeMapper == null
                         ? null
-                        : datatypeMapper.apply(reference).orElse(null));
+                        : datatypeMapper.apply(reference).orElse(null),
+                IriTermStrategy.VALIDATE);
     }
 
     private TermGenerator<? extends Value> getTemplateGenerator(
@@ -238,27 +240,36 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
                 .iriSafeFieldNames(rdfTermGeneratorConfig.getIriSafeFieldNames())
                 .build();
 
-        return createEvaluatingGenerator(evaluation, termMap, generateOverrideDatatypes, languageMap, null);
+        // A template fixes which IRI production its rendered form matches, independently of the row,
+        // often enough that proving it once here removes a per-row parse from the hot path.
+        var iriTermStrategy = IriTermStrategy.classify(
+                termMap, rdfTermGeneratorConfig.getBaseIri(), rdfTermGeneratorConfig.getIriSafeFieldNames());
+
+        return createEvaluatingGenerator(
+                evaluation, termMap, generateOverrideDatatypes, languageMap, null, iriTermStrategy);
     }
 
     private TermGenerator<? extends Value> getFunctionExecutionGenerator(
             TermMap termMap, TermGenerator<? extends Value> generateOverrideDatatypes, LanguageMap languageMap) {
         var evaluation = createEvaluation(termMap);
-        return createEvaluatingGenerator(evaluation, termMap, generateOverrideDatatypes, languageMap, null);
+        return createEvaluatingGenerator(
+                evaluation, termMap, generateOverrideDatatypes, languageMap, null, IriTermStrategy.VALIDATE);
     }
 
     /**
      * Creates a term generator that evaluates values from the pre-built evaluation, resolves
      * override datatypes and language tags, and generates RDF terms. The optional
      * {@code mappedDatatypeResolver} provides per-row mapped datatype lookup (for reference
-     * generators); when null, no mapped datatype is applied.
+     * generators); when null, no mapped datatype is applied. {@code iriTermStrategy} says how IRI
+     * terms may be constructed from a lexical form.
      */
     private TermGenerator<? extends Value> createEvaluatingGenerator(
             RdfExpressionMapEvaluation evaluation,
             TermMap termMap,
             TermGenerator<? extends Value> generateOverrideDatatypes,
             LanguageMap languageMap,
-            BiFunction<ExpressionEvaluation, DatatypeMapper, IRI> mappedDatatypeResolver) {
+            BiFunction<ExpressionEvaluation, DatatypeMapper, IRI> mappedDatatypeResolver,
+            IriTermStrategy iriTermStrategy) {
         var languageEvaluation = languageMap != null ? createEvaluation(languageMap) : null;
 
         return (expressionEvaluation, datatypeMapper) -> {
@@ -269,7 +280,7 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
             var overrideDatatypes =
                     getOverrideDatatypes(generateOverrideDatatypes, expressionEvaluation, datatypeMapper);
             var languageTags = getLanguageTags(languageEvaluation, expressionEvaluation, datatypeMapper);
-            return generateTerms(values, termMap, mappedDatatype, overrideDatatypes, languageTags);
+            return generateTerms(values, termMap, mappedDatatype, overrideDatatypes, languageTags, iriTermStrategy);
         };
     }
 
@@ -316,12 +327,13 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
             TermMap termMap,
             IRI mappedDatatype,
             List<IRI> overrideDatatypes,
-            List<String> languageTags) {
+            List<String> languageTags,
+            IriTermStrategy iriTermStrategy) {
         return switch (termMap.getTermType()) {
             case IRI, URI, UNSAFE_IRI ->
                 values.stream()
                         .map(value -> CanonicalRdfLexicalForm.get().apply(value, mappedDatatype))
-                        .map(lexicalForm -> generateIriTerm(lexicalForm, termMap))
+                        .map(lexicalForm -> generateIriTerm(lexicalForm, termMap, iriTermStrategy))
                         .toList();
             case BLANK_NODE ->
                 values.stream()
@@ -332,9 +344,26 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
         };
     }
 
-    private MappedValue<Value> generateIriTerm(String lexicalForm, TermMap termMap) {
+    private MappedValue<Value> generateIriTerm(String lexicalForm, TermMap termMap, IriTermStrategy iriTermStrategy) {
         if (termMap.getTermType() == TermType.UNSAFE_IRI) {
             return generateUnsafeIriTerm(lexicalForm, termMap);
+        }
+
+        // What makes the two shortcuts below correct is the strategy: it was proven at build time
+        // that this term map's rendered lexical form takes the same branch of the validating chain
+        // for every row. The character-class check is defence in depth on top of that, so that a
+        // change to the IRI-safe encoder's output alphabet degrades into the validating chain rather
+        // than into silently emitted garbage. Any check that does not hold falls through to that
+        // chain, which preserves the base IRI fallback and the exception's type and message exactly.
+        if (iriTermStrategy == IriTermStrategy.ABSOLUTE && RdfValues.containsOnlyIriCharacters(lexicalForm)) {
+            return RdfMappedValue.of(valueFactory.createIRI(lexicalForm), termMap.getLogicalTargets());
+        }
+
+        if (iriTermStrategy == IriTermStrategy.BASE_PREFIXED
+                && lexicalForm.indexOf(':') < 0
+                && RdfValues.containsOnlyIriCharacters(lexicalForm)) {
+            var baseIriPrefixed = rdfTermGeneratorConfig.getBaseIri().stringValue() + lexicalForm;
+            return RdfMappedValue.of(valueFactory.createIRI(baseIriPrefixed), termMap.getLogicalTargets());
         }
 
         if (RdfValues.isValidIri(lexicalForm)) {
