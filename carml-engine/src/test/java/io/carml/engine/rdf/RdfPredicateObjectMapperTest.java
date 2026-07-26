@@ -8,6 +8,8 @@ import static org.eclipse.rdf4j.model.util.Values.literal;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.carml.engine.MappedValue;
@@ -37,6 +39,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Resource;
 import org.eclipse.rdf4j.model.Statement;
@@ -65,11 +68,11 @@ class RdfPredicateObjectMapperTest {
     @Mock
     private RdfTermGeneratorFactory rdfTermGeneratorFactory;
 
-    @Mock
-    private Set<MappedValue<Resource>> subjects;
+    // Real sets, not mocks: a mocked Set answers isEmpty() with false and stream() with an empty
+    // stream, a combination no real Set can exhibit, and the POM path branches on exactly that pair.
+    private Set<MappedValue<Resource>> subjects = Set.of();
 
-    @Mock
-    private Set<MappedValue<Resource>> subjectGraphs;
+    private Set<MappedValue<Resource>> subjectGraphs = Set.of();
 
     @Mock
     private TermGenerator<IRI> predicateGenerator1;
@@ -82,6 +85,12 @@ class RdfPredicateObjectMapperTest {
 
     @Mock
     private ObjectMap objectMap1;
+
+    @Mock
+    private TermGenerator<Value> objectGenerator2;
+
+    @Mock
+    private ObjectMap objectMap2;
 
     @Mock
     private TermGenerator<Resource> graphGenerator1;
@@ -670,5 +679,218 @@ class RdfPredicateObjectMapperTest {
         // proves laziness: bounded above by the prefetch budget, well below sourceSize.
         assertThat(Objects.requireNonNull(taken)).hasSize(take);
         assertThat(counter.get()).isBetween(1, prefetchUpperBound);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Per-record shape: what the POM evaluation short-circuits, asserted directly on EvaluatedPom.
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    void givenPomWithoutGraphMaps_whenEvaluatePom_thenPomGraphsEmptyAndSubjectsMapAliased() {
+        // Given — the dominant shape: one constant predicate, one object, no graph maps anywhere.
+        subjects = Set.of(RdfMappedValue.of(iri("http://foo.bar/subject1")));
+
+        stubSinglePredicate(iri("http://foo.bar/predicate1"));
+        MappedValue<Value> mappedObject = RdfMappedValue.of(literal("object1"));
+        stubSingleObject(mappedObject);
+
+        var rdfPredicateObjectMapper = RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig());
+        var subjectsAndSubjectGraphs = Map.of(subjects, subjectGraphs);
+
+        // When
+        var evaluatedPom = rdfPredicateObjectMapper.evaluatePom(null, null, subjectsAndSubjectGraphs);
+
+        // Then — the caller's map passed straight through instead of being rebuilt entry for entry.
+        // The pomGraphs assertion pins the value, NOT the hasGraphGenerators short-circuit that
+        // produces it: Collectors.toUnmodifiableSet() over an empty stream yields the same shared
+        // Set.of() singleton, so reverting the short-circuit fails nothing here. Its decision input
+        // is covered by the hasGraphGenerators() tests below, and its cost by the benchmark.
+        assertThat(evaluatedPom).isNotNull();
+        assertThat(evaluatedPom.pomGraphs()).isEmpty();
+        assertThat(evaluatedPom.subjectsAndAllGraphs()).isSameAs(subjectsAndSubjectGraphs);
+        assertThat(evaluatedPom.mergeableObjects()).isEmpty();
+        assertThat(evaluatedPom.regularObjects()).containsExactly(mappedObject);
+    }
+
+    @Test
+    void givenPomWithGraphMaps_whenEvaluatePom_thenSubjectsMapRebuiltWithUnionOfGraphs() {
+        // Given — the same shape plus a POM graph map, and a subject graph to union it with.
+        subjects = Set.of(RdfMappedValue.of(iri("http://foo.bar/subject1")));
+        MappedValue<Resource> mappedSubjectGraph = RdfMappedValue.of(iri("http://foo.bar/subjectGraph1"));
+        subjectGraphs = Set.of(mappedSubjectGraph);
+
+        stubSinglePredicate(iri("http://foo.bar/predicate1"));
+        stubSingleObject(RdfMappedValue.of(literal("object1")));
+
+        when(pom.getGraphMaps()).thenReturn(Set.of(graphMap1));
+        when(rdfTermGeneratorFactory.getGraphGenerator(graphMap1)).thenReturn(graphGenerator1);
+        MappedValue<Resource> mappedPomGraph = RdfMappedValue.of(iri("http://foo.bar/graph1"));
+        when(graphGenerator1.apply(any(), any())).thenReturn(List.of(mappedPomGraph));
+
+        var rdfPredicateObjectMapper = RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig());
+        var subjectsAndSubjectGraphs = Map.of(subjects, subjectGraphs);
+
+        // When
+        var evaluatedPom = rdfPredicateObjectMapper.evaluatePom(null, null, subjectsAndSubjectGraphs);
+
+        // Then — with POM graphs present the map is rebuilt, and each subject set maps to the union
+        // of its own graphs and the POM's.
+        assertThat(Objects.requireNonNull(evaluatedPom).pomGraphs()).containsExactly(mappedPomGraph);
+        assertThat(evaluatedPom.subjectsAndAllGraphs()).isNotSameAs(subjectsAndSubjectGraphs);
+        assertThat(evaluatedPom.subjectsAndAllGraphs()).containsOnlyKeys(subjects);
+        assertThat(evaluatedPom.subjectsAndAllGraphs().get(subjects))
+                .containsExactlyInAnyOrder(mappedSubjectGraph, mappedPomGraph);
+    }
+
+    @Test
+    void givenGraphMapThatYieldsNothingForTheRow_whenEvaluatePom_thenSubjectsMapStillAliased() {
+        // Given — a POM that DECLARES a graph map whose generator produces nothing for this row.
+        // hasGraphGenerators is true, so the short-circuit does not apply and the graphs stream
+        // really runs; the aliasing then hinges on the evaluated pomGraphs being empty rather than on
+        // the mapping shape. This is the case where isSameAs is load-bearing: the map genuinely
+        // could have been rebuilt here.
+        subjects = Set.of(RdfMappedValue.of(iri("http://foo.bar/subject1")));
+
+        stubSinglePredicate(iri("http://foo.bar/predicate1"));
+        stubSingleObject(RdfMappedValue.of(literal("object1")));
+
+        when(pom.getGraphMaps()).thenReturn(Set.of(graphMap1));
+        when(rdfTermGeneratorFactory.getGraphGenerator(graphMap1)).thenReturn(graphGenerator1);
+        when(graphGenerator1.apply(any(), any())).thenReturn(List.of());
+
+        var rdfPredicateObjectMapper = RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig());
+        var subjectsAndSubjectGraphs = Map.of(subjects, subjectGraphs);
+
+        // When
+        var evaluatedPom = rdfPredicateObjectMapper.evaluatePom(null, null, subjectsAndSubjectGraphs);
+
+        // Then
+        assertThat(rdfPredicateObjectMapper.hasGraphGenerators()).isTrue();
+        assertThat(Objects.requireNonNull(evaluatedPom).pomGraphs()).isEmpty();
+        assertThat(evaluatedPom.subjectsAndAllGraphs()).isSameAs(subjectsAndSubjectGraphs);
+        assertThat(evaluatedPom.mergeableObjects()).isEmpty();
+    }
+
+    @Test
+    void givenStreamingAndEagerObjectGenerators_whenEvaluatePomTwice_thenStreamingPartitionIsHoisted() {
+        // Given — one streaming and one eager object generator on the same POM. The streaming/eager
+        // split is a type property fixed at construction, so it must not be recomputed per record.
+        subjects = Set.of(RdfMappedValue.of(iri("http://foo.bar/subject1")));
+
+        stubSinglePredicate(iri("http://foo.bar/predicate1"));
+
+        var streamingInvocations = new AtomicInteger();
+        StreamingTermGenerator<Value> streamingGen = (expressionEvaluation, datatypeMapper) -> {
+            streamingInvocations.incrementAndGet();
+            return Stream.of(RdfMappedValue.of(literal("streamed")));
+        };
+
+        when(pom.getObjectMaps()).thenReturn(Set.of(objectMap1, objectMap2));
+        when(rdfTermGeneratorFactory.getObjectGenerator(objectMap1)).thenReturn(streamingGen);
+        when(rdfTermGeneratorFactory.getObjectGenerator(objectMap2)).thenReturn(objectGenerator2);
+        MappedValue<Value> eagerObject = RdfMappedValue.of(literal("eager"));
+        when(objectGenerator2.apply(any(), any())).thenReturn(List.of(eagerObject));
+
+        var rdfPredicateObjectMapper = RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig());
+        var subjectsAndSubjectGraphs = Map.of(subjects, subjectGraphs);
+
+        // When — two records through the same mapper.
+        var firstRecord = rdfPredicateObjectMapper.evaluatePom(null, null, subjectsAndSubjectGraphs);
+        var secondRecord = rdfPredicateObjectMapper.evaluatePom(null, null, subjectsAndSubjectGraphs);
+
+        // Then — the same hoisted list instance is handed to both records, holding exactly the
+        // StreamingTermGenerator subset of the POM's object generators.
+        assertThat(Objects.requireNonNull(firstRecord).streamingGenerators())
+                .isSameAs(Objects.requireNonNull(secondRecord).streamingGenerators());
+        assertThat(firstRecord.streamingGenerators()).containsExactly(streamingGen);
+
+        // And only the eager generator is evaluated per record; the streaming one stays untouched
+        // until its flux is subscribed to.
+        assertThat(firstRecord.regularObjects()).containsExactly(eagerObject);
+        assertThat(secondRecord.regularObjects()).containsExactly(eagerObject);
+        verify(objectGenerator2, times(2)).apply(any(), any());
+        assertThat(streamingInvocations.get()).isZero();
+    }
+
+    @Test
+    void givenSinglePredicateGeneratorWithTwoValues_whenEvaluatePom_thenBothPredicatesRetained() {
+        // Given
+        subjects = Set.of(RdfMappedValue.of(iri("http://foo.bar/subject1")));
+
+        when(pom.getPredicateMaps()).thenReturn(Set.of(predicateMap1));
+        when(rdfTermGeneratorFactory.getPredicateGenerator(predicateMap1)).thenReturn(predicateGenerator1);
+        MappedValue<IRI> predicate1 = RdfMappedValue.of(iri("http://foo.bar/predicate1"));
+        MappedValue<IRI> predicate2 = RdfMappedValue.of(iri("http://foo.bar/predicate2"));
+        when(predicateGenerator1.apply(any(), any())).thenReturn(List.of(predicate1, predicate2));
+
+        stubSingleObject(RdfMappedValue.of(literal("object1")));
+
+        var rdfPredicateObjectMapper = RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig());
+
+        // When
+        var evaluatedPom = rdfPredicateObjectMapper.evaluatePom(null, null, Map.of(subjects, subjectGraphs));
+
+        // Then
+        assertThat(Objects.requireNonNull(evaluatedPom).predicates()).containsExactlyInAnyOrder(predicate1, predicate2);
+    }
+
+    @Test
+    void givenSinglePredicateGeneratorWithNoValues_whenEvaluatePom_thenReturnsNull() {
+        // Given
+        when(pom.getPredicateMaps()).thenReturn(Set.of(predicateMap1));
+        when(rdfTermGeneratorFactory.getPredicateGenerator(predicateMap1)).thenReturn(predicateGenerator1);
+        when(predicateGenerator1.apply(any(), any())).thenReturn(List.of());
+
+        var rdfPredicateObjectMapper = RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig());
+
+        // When / Then — no predicates means the POM emits nothing for this record.
+        assertThat(rdfPredicateObjectMapper.evaluatePom(null, null, Map.of(subjects, subjectGraphs)))
+                .isNull();
+    }
+
+    @Test
+    void givenPomWithoutGraphMaps_whenHasGraphGenerators_thenFalse() {
+        // Given
+        when(pom.getPredicateMaps()).thenReturn(Set.of(predicateMap1));
+        when(rdfTermGeneratorFactory.getPredicateGenerator(predicateMap1)).thenReturn(predicateGenerator1);
+
+        // When / Then
+        assertThat(RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig())
+                        .hasGraphGenerators())
+                .isFalse();
+    }
+
+    @Test
+    void givenPomWithGraphMaps_whenHasGraphGenerators_thenTrue() {
+        // Given
+        when(pom.getPredicateMaps()).thenReturn(Set.of(predicateMap1));
+        when(rdfTermGeneratorFactory.getPredicateGenerator(predicateMap1)).thenReturn(predicateGenerator1);
+        when(pom.getGraphMaps()).thenReturn(Set.of(graphMap1));
+        when(rdfTermGeneratorFactory.getGraphGenerator(graphMap1)).thenReturn(graphGenerator1);
+
+        // When / Then
+        assertThat(RdfPredicateObjectMapper.of(pom, triplesMap, rdfMapperConfig())
+                        .hasGraphGenerators())
+                .isTrue();
+    }
+
+    private void stubSinglePredicate(IRI predicate) {
+        when(pom.getPredicateMaps()).thenReturn(Set.of(predicateMap1));
+        when(rdfTermGeneratorFactory.getPredicateGenerator(predicateMap1)).thenReturn(predicateGenerator1);
+        when(predicateGenerator1.apply(any(), any())).thenReturn(List.of(RdfMappedValue.of(predicate)));
+    }
+
+    private void stubSingleObject(MappedValue<Value> object) {
+        when(pom.getObjectMaps()).thenReturn(Set.of(objectMap1));
+        when(rdfTermGeneratorFactory.getObjectGenerator(objectMap1)).thenReturn(objectGenerator1);
+        when(objectGenerator1.apply(any(), any())).thenReturn(List.of(object));
+    }
+
+    private RdfMapperConfig rdfMapperConfig() {
+        return RdfMapperConfig.builder()
+                .rdfTermGeneratorConfig(mock(RdfTermGeneratorConfig.class))
+                .valueFactorySupplier(Values::getValueFactory)
+                .termGeneratorFactory(rdfTermGeneratorFactory)
+                .build();
     }
 }

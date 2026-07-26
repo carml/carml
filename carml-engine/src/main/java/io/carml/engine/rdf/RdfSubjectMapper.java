@@ -1,26 +1,14 @@
 package io.carml.engine.rdf;
 
-import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
-import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
-import static io.carml.util.LogUtil.exception;
-import static io.carml.util.LogUtil.log;
-
 import io.carml.engine.MappedValue;
 import io.carml.engine.MappingResult;
 import io.carml.engine.TermGenerator;
 import io.carml.engine.TriplesMapperException;
-import io.carml.engine.rdf.cc.RdfContainer;
-import io.carml.engine.rdf.cc.RdfList;
 import io.carml.logicalsourceresolver.DatatypeMapper;
 import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.model.SubjectMap;
 import io.carml.model.TriplesMap;
 import io.carml.output.NTriplesTermEncoder;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -32,6 +20,17 @@ import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.ValueFactory;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 import reactor.core.publisher.Flux;
+
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static io.carml.engine.rdf.util.CollectionResults.appendScopedCollectionResults;
+import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
+import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
+import static io.carml.util.LogUtil.exception;
+import static io.carml.util.LogUtil.log;
 
 @Slf4j
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -115,13 +114,36 @@ public class RdfSubjectMapper {
                 rdfMapperConfig.getValueFactorySupplier().get());
     }
 
-    public Result map(ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
+    /**
+     * Evaluates this subject map's per-iteration terms — the subjects and the graphs the predicate
+     * object mappers generate statements in — without building any flux. The byte path needs only
+     * the terms; the statement path adds the type-statement and collection-result fluxes on top in
+     * {@link #map}.
+     *
+     * <p>Visibility: package-private, for {@link RdfTriplesMapper} and white-box unit tests. Not
+     * part of the public engine API.
+     *
+     * @param expressionEvaluation the expression evaluation for the current iteration
+     * @param datatypeMapper the datatype mapper for the current iteration
+     * @return the evaluated subjects and graphs
+     */
+    SubjectTerms evaluateTerms(ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
         // graphs to be used when generating statements in predicate object mapper
-        Set<MappedValue<Resource>> graphs = graphGenerators.stream()
-                .flatMap(graph -> graph.apply(expressionEvaluation, datatypeMapper).stream())
-                .collect(Collectors.toUnmodifiableSet());
+        Set<MappedValue<Resource>> graphs = graphGenerators.isEmpty()
+                ? Set.of()
+                : graphGenerators.stream()
+                        .flatMap(graph -> graph.apply(expressionEvaluation, datatypeMapper).stream())
+                        .collect(Collectors.toUnmodifiableSet());
 
-        var subjects = Set.copyOf(subjectGenerator.apply(expressionEvaluation, datatypeMapper));
+        var subjectValues = subjectGenerator.apply(expressionEvaluation, datatypeMapper);
+        Set<MappedValue<Resource>> subjects =
+                switch (subjectValues.size()) {
+                    case 0 -> Set.of();
+                    // The dominant case: one subject per iteration, wrapped without the
+                    // intermediate array Set.copyOf builds.
+                    case 1 -> Set.of(subjectValues.get(0));
+                    default -> Set.copyOf(subjectValues);
+                };
 
         if (LOG.isTraceEnabled()) {
             LOG.trace(
@@ -129,30 +151,57 @@ public class RdfSubjectMapper {
                     subjects.stream().map(MappedValue::getValue).toList());
         }
 
+        return new SubjectTerms(subjects, graphs);
+    }
+
+    public Result map(ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
+        var terms = evaluateTerms(expressionEvaluation, datatypeMapper);
+        var subjects = terms.subjects();
+        var graphs = terms.graphs();
+
         if (subjects.isEmpty()) {
             return resultOf(subjects, Set.of(), Flux.empty());
         }
 
-        Flux<MappingResult<Statement>> typeStatements =
-                classes.isEmpty() ? Flux.empty() : mapTypeStatements(subjects, graphs);
+        // Scanned with a plain loop rather than a stream pipeline: this runs per iteration and
+        // usually finds nothing, so the stream (and the merge source it fed) produced nothing.
+        var collectionResults = appendScopedCollectionResults(null, subjects, graphs);
+        // Scanning the graph terms themselves is unreachable by construction — GraphMap extends
+        // TermMap, not GatherMap, so RdfTermGeneratorFactory.createTermGenerator never routes a
+        // graph map to RdfListOrContainerGenerator. Kept as scoped defence-in-depth: it costs one
+        // pass over a set that is empty in the common case, and degrades gracefully if GraphMap
+        // ever gains gather support. The byte path omits it deliberately, for the same reason.
+        collectionResults = appendScopedCollectionResults(collectionResults, graphs, graphs);
 
-        var collectionResults = Flux.fromStream(Stream.concat(subjects.stream(), graphs.stream())
-                .map(result -> getCollectionResults(result, graphs))
-                .filter(Objects::nonNull));
-
-        return resultOf(subjects, graphs, Flux.merge(typeStatements, collectionResults));
-    }
-
-    private MappingResult<Statement> getCollectionResults(
-            MappedValue<? extends Value> mappedValue, Set<MappedValue<Resource>> graphs) {
-        if (mappedValue instanceof RdfList<? extends Value> rdfList) {
-            return graphs.isEmpty() ? rdfList : rdfList.withGraphs(graphs);
-        } else if (mappedValue instanceof RdfContainer<? extends Value> rdfContainer) {
-            return graphs.isEmpty() ? rdfContainer : rdfContainer.withGraphs(graphs);
+        Flux<MappingResult<Statement>> results;
+        if (classes.isEmpty()) {
+            results = collectionResults == null ? Flux.empty() : Flux.fromIterable(collectionResults);
+        } else if (collectionResults == null) {
+            results = mapTypeStatements(subjects, graphs);
         } else {
-            return null;
+            results = Flux.merge(mapTypeStatements(subjects, graphs), Flux.fromIterable(collectionResults));
         }
+
+        return resultOf(subjects, graphs, results);
     }
+
+    /**
+     * Whether this subject map declares any classes, and therefore emits rdf:type statements.
+     *
+     * @return {@code true} if at least one class is declared
+     */
+    boolean hasClasses() {
+        return !classes.isEmpty();
+    }
+
+    /**
+     * The per-iteration terms of one subject map: the generated subjects and the graphs they are
+     * generated in.
+     *
+     * @param subjects the generated subject terms
+     * @param graphs the generated graph terms
+     */
+    record SubjectTerms(Set<MappedValue<Resource>> subjects, Set<MappedValue<Resource>> graphs) {}
 
     private Flux<MappingResult<Statement>> mapTypeStatements(
             Set<MappedValue<Resource>> subjects, Set<MappedValue<Resource>> graphs) {

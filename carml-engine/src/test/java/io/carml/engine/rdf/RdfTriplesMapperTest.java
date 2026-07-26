@@ -37,7 +37,11 @@ import io.carml.model.PredicateMap;
 import io.carml.model.PredicateObjectMap;
 import io.carml.model.SubjectMap;
 import io.carml.model.TriplesMap;
+import io.carml.output.FastNTriplesSerializer;
+import io.carml.output.NTriplesTermEncoder;
 import io.carml.vocab.Rdf.Rml;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -235,6 +239,32 @@ class RdfTriplesMapperTest {
 
         // Then
         StepVerifier.create(statements).expectNextCount(0).verifyComplete();
+    }
+
+    @Test
+    void givenSubjectMapThatReturnsNothing_whenMapToBytes_thenEmptyResult() {
+        // Given — the byte-path twin of the test above. The statement path's empty-subjects early
+        // return was covered; its byte counterpart, which also has to hand back an empty mergeable
+        // accumulator rather than null, was not.
+        when(subjectGenerator.apply(any(), any())).thenReturn(List.of());
+        when(viewIteration.getKeys()).thenReturn(Set.of("fieldName"));
+        lenient().when(viewIteration.getIndex()).thenReturn(0);
+
+        var rdfMapperConfig = RdfMapperConfig.builder()
+                .rdfTermGeneratorConfig(mock(RdfTermGeneratorConfig.class))
+                .valueFactorySupplier(Values::getValueFactory)
+                .termGeneratorFactory(rdfTermGeneratorFactory)
+                .build();
+
+        RdfTriplesMapper<String> rdfTriplesMapper =
+                RdfTriplesMapper.of(triplesMap, logicalSourceResolver, rdfMapperConfig);
+
+        // When
+        var result = rdfTriplesMapper.mapToBytes(viewIteration, NTriplesTermEncoder.withDefaults(), false);
+
+        // Then
+        StepVerifier.create(result.bytes()).expectNextCount(0).verifyComplete();
+        assertThat(result.mergeables()).isEmpty();
     }
 
     @Test
@@ -1083,6 +1113,78 @@ class RdfTriplesMapperTest {
                 .expectNextCount(1)
                 .verifyComplete();
         verify(observer, never()).onStatementGenerated(any(), any(), any(), any());
+    }
+
+    @Test
+    void givenTwoSubjectMapsWithDifferentClasses_whenMapToBytes_thenMatchesStatementPath() {
+        // Given — two subject maps, each with its own class. The byte path used to stream every
+        // subject mapper's classes against every subject mapper's subjects, producing the N x N
+        // cross product (4 type triples here) where the statement path produces 2, because each
+        // RdfSubjectMapper.Result carries only its own mapper's type statements.
+        when(triplesMap.getSubjectMaps()).thenReturn(Set.of(subjectMap, subjectMap2));
+
+        IRI subject1 = iri("http://foo.bar/subject1");
+        when(subjectGenerator.apply(any(), any())).thenReturn(List.of(RdfMappedValue.of(subject1)));
+        when(rdfTermGeneratorFactory.getSubjectGenerator(subjectMap)).thenReturn(subjectGenerator);
+        when(subjectMap.getClasses()).thenReturn(Set.of(iri("http://foo.bar/class1")));
+
+        IRI subject2 = iri("http://foo.bar/subject2");
+        when(subjectGenerator2.apply(any(), any())).thenReturn(List.of(RdfMappedValue.of(subject2)));
+        when(rdfTermGeneratorFactory.getSubjectGenerator(subjectMap2)).thenReturn(subjectGenerator2);
+        when(subjectMap2.getClasses()).thenReturn(Set.of(iri("http://foo.bar/class2")));
+
+        when(pom.getPredicateMaps()).thenReturn(Set.of(predicateMap1));
+        when(rdfTermGeneratorFactory.getPredicateGenerator(predicateMap1)).thenReturn(predicateGenerator1);
+        when(predicateGenerator1.apply(any(), any()))
+                .thenReturn(List.of(RdfMappedValue.of(iri("http://foo.bar/predicate1"))));
+
+        when(pom.getObjectMaps()).thenReturn(Set.of(objectMap1));
+        when(rdfTermGeneratorFactory.getObjectGenerator(objectMap1)).thenReturn(objectGenerator1);
+        when(objectGenerator1.apply(any(), any()))
+                .thenReturn(List.of(RdfMappedValue.of(getValueFactory().createLiteral("object1"))));
+
+        when(viewIteration.getKeys()).thenReturn(Set.of("fieldName"));
+        lenient().when(viewIteration.getIndex()).thenReturn(0);
+
+        var rdfMapperConfig = RdfMapperConfig.builder()
+                .rdfTermGeneratorConfig(mock(RdfTermGeneratorConfig.class))
+                .valueFactorySupplier(Values::getValueFactory)
+                .termGeneratorFactory(rdfTermGeneratorFactory)
+                .allowMultipleSubjectMaps(true)
+                .build();
+
+        RdfTriplesMapper<String> rdfTriplesMapper =
+                RdfTriplesMapper.of(triplesMap, logicalSourceResolver, rdfMapperConfig);
+
+        // When — one iteration through each path, rendered to N-Triples lines.
+        var byteLines = sortedLines(rdfTriplesMapper
+                .mapToBytes(viewIteration, NTriplesTermEncoder.withDefaults(), false)
+                .bytes()
+                .reduce(new StringBuilder(), (acc, bytes) -> acc.append(new String(bytes, StandardCharsets.UTF_8)))
+                .map(StringBuilder::toString)
+                .block());
+
+        var statementOutput = new ByteArrayOutputStream();
+        FastNTriplesSerializer.withDefaults()
+                .serialize(
+                        rdfTriplesMapper
+                                .map(viewIteration)
+                                .flatMap(result -> reactor.core.publisher.Flux.from(result.getResults())),
+                        statementOutput);
+        var statementLines = sortedLines(statementOutput.toString(StandardCharsets.UTF_8));
+
+        // Then — the two paths agree exactly, and each subject carries only its own class.
+        assertThat(byteLines).isEqualTo(statementLines);
+        assertThat(byteLines.stream().filter(line -> line.contains(RDF.TYPE.stringValue())))
+                .as("each subject map contributes its own class only — not the N x N cross product")
+                .hasSize(2);
+        assertThat(byteLines)
+                .contains("<%s> <%s> <http://foo.bar/class1> .".formatted(subject1, RDF.TYPE))
+                .contains("<%s> <%s> <http://foo.bar/class2> .".formatted(subject2, RDF.TYPE));
+    }
+
+    private static List<String> sortedLines(String output) {
+        return Objects.requireNonNull(output).lines().sorted().toList();
     }
 
     /**

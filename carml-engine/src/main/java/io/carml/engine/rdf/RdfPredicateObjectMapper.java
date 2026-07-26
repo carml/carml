@@ -1,5 +1,7 @@
 package io.carml.engine.rdf;
 
+import static io.carml.engine.rdf.util.CollectionResults.appendScopedCollectionResults;
+import static io.carml.engine.rdf.util.CollectionResults.scopedCollectionResult;
 import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
 import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
 import static io.carml.util.Fluxes.concatSequential;
@@ -19,8 +21,6 @@ import io.carml.output.NTriplesTermEncoder;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.rdf4j.model.*;
@@ -28,17 +28,64 @@ import org.eclipse.rdf4j.model.Resource;
 import reactor.core.publisher.Flux;
 
 @Slf4j
-@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class RdfPredicateObjectMapper {
 
     private final Set<TermGenerator<Resource>> graphGenerators;
 
-    private final Set<TermGenerator<IRI>> predicateGenerators;
+    /**
+     * The predicate generators in a list, for indexed access on the single-generator fast path.
+     */
+    private final List<TermGenerator<IRI>> predicateGeneratorList;
 
-    private final Set<TermGenerator<? extends Value>> objectGenerators;
+    /**
+     * The streaming subset of the object generators. Whether a generator is streaming is fixed at
+     * construction, so the partition the record path used to rebuild per row lives here instead.
+     */
+    private final List<StreamingTermGenerator<? extends Value>> streamingGenerators;
+
+    /** The complement of {@link #streamingGenerators} — the generators evaluated eagerly per row. */
+    private final List<TermGenerator<? extends Value>> eagerObjectGenerators;
+
+    /** Whether this POM declares any graph maps; fixed per mapping, checked per record. */
+    private final boolean hasGraphGenerators;
 
     @NonNull
     private final ValueFactory valueFactory;
+
+    private RdfPredicateObjectMapper(
+            Set<TermGenerator<Resource>> graphGenerators,
+            Set<TermGenerator<IRI>> predicateGenerators,
+            Set<TermGenerator<? extends Value>> objectGenerators,
+            @NonNull ValueFactory valueFactory) {
+        this.graphGenerators = graphGenerators;
+        this.valueFactory = valueFactory;
+        this.predicateGeneratorList = List.copyOf(predicateGenerators);
+        this.hasGraphGenerators = !graphGenerators.isEmpty();
+
+        // Streaming generators emit values lazily on subscription so the per-row cartesian-product
+        // cardinality is bounded by the working-set size, not the full product. Eager generators
+        // materialize their results once per row. Which bucket a generator belongs to is a pure
+        // type property of the generator, so the partition is computed once here.
+        this.streamingGenerators = objectGenerators.stream()
+                .filter(StreamingTermGenerator.class::isInstance)
+                .<StreamingTermGenerator<? extends Value>>map(g -> (StreamingTermGenerator<? extends Value>) g)
+                .toList();
+        this.eagerObjectGenerators = objectGenerators.stream()
+                .filter(g -> !(g instanceof StreamingTermGenerator))
+                .toList();
+    }
+
+    /**
+     * Whether this POM declares graph maps. Used by {@link RdfTriplesMapper} to decide whether a
+     * mergeable accumulator can ever receive anything: {@link #evaluatePom} only populates
+     * {@code mergeableObjects} when the evaluated POM graphs are non-empty, which requires at least
+     * one graph generator.
+     *
+     * @return {@code true} if this POM has at least one graph generator
+     */
+    boolean hasGraphGenerators() {
+        return hasGraphGenerators;
+    }
 
     public static RdfPredicateObjectMapper of(
             @NonNull PredicateObjectMap pom, @NonNull TriplesMap triplesMap, @NonNull RdfMapperConfig rdfMapperConfig) {
@@ -244,6 +291,18 @@ public class RdfPredicateObjectMapper {
         }
     }
 
+    /**
+     * Maps one iteration's predicate-object results to {@link Statement}s.
+     *
+     * @param expressionEvaluation the expression evaluation for the current iteration
+     * @param datatypeMapper the datatype mapper for the current iteration
+     * @param subjectsAndSubjectGraphs subjects mapped to their associated graphs. Must be effectively
+     *     immutable for the lifetime of the returned {@link Flux}, not merely for the duration of
+     *     this call: when this POM declares no graph maps the map is passed through <em>by
+     *     reference</em> rather than rebuilt, and the streaming-generator sources capture it until
+     *     they terminate.
+     * @return a {@link Flux} of mapped statements
+     */
     public Flux<MappingResult<Statement>> map(
             ExpressionEvaluation expressionEvaluation,
             DatatypeMapper datatypeMapper,
@@ -253,7 +312,10 @@ public class RdfPredicateObjectMapper {
             return Flux.empty();
         }
 
-        Set<Flux<MappingResult<Statement>>> statementsPerGraphSet = new HashSet<>();
+        // A list, not a set: every element is a freshly created Flux, so the set this replaces was
+        // hashing by identity and its set semantics were vacuous. The list also makes emission order
+        // deterministic, where the set made it vary between runs.
+        var statementFluxes = new ArrayList<Flux<MappingResult<Statement>>>();
 
         if (!pom.regularObjects().isEmpty()) {
             pom.subjectsAndAllGraphs().entrySet().stream()
@@ -265,7 +327,7 @@ public class RdfPredicateObjectMapper {
                             RdfTriplesMapper.defaultGraphModifier,
                             valueFactory,
                             RdfTriplesMapper.logAddStatements)))
-                    .forEach(statementsPerGraphSet::add);
+                    .forEach(statementFluxes::add);
         }
 
         // For mergeable collection objects with graphs, create graph-scoped instances
@@ -275,16 +337,19 @@ public class RdfPredicateObjectMapper {
             var mergeableCollectionResults = Flux.fromStream(pom.mergeableObjects().stream()
                     .flatMap(obj -> scopeMergeableForGraphs(obj, pom.subjectsAndAllGraphs(), pom.predicates())));
 
-            statementsPerGraphSet.add(mergeableCollectionResults);
+            statementFluxes.add(mergeableCollectionResults);
         }
 
-        var collectionResults = Flux.fromStream(Stream.<Collection<? extends MappedValue<? extends Value>>>of(
-                        pom.predicates(), pom.regularObjects(), pom.pomGraphs())
-                .flatMap(Collection::stream)
-                .map(mappedValue -> getCollectionResults(mappedValue, pom.pomGraphs()))
-                .filter(Objects::nonNull));
-
-        statementsPerGraphSet.add(collectionResults);
+        // Scanned with plain loops rather than a stream pipeline: this runs per record and per POM,
+        // and in the overwhelmingly common case none of these values is a collection, so the stream
+        // (and the merge source it fed) produced nothing. The project prefers streams for data
+        // transformation, but stream plumbing is a measurable share of this pipeline's profile.
+        var collectionResults = appendScopedCollectionResults(null, pom.predicates(), pom.pomGraphs());
+        collectionResults = appendScopedCollectionResults(collectionResults, pom.regularObjects(), pom.pomGraphs());
+        collectionResults = appendScopedCollectionResults(collectionResults, pom.pomGraphs(), pom.pomGraphs());
+        if (collectionResults != null) {
+            statementFluxes.add(Flux.fromIterable(collectionResults));
+        }
 
         // Streaming generators: build a per-generator flux that emits link triples + per-object
         // collection results lazily. Subscribing only allocates a working-set window of one rdf:List /
@@ -297,10 +362,18 @@ public class RdfPredicateObjectMapper {
                     pom.subjectsAndAllGraphs(),
                     pom.predicates(),
                     pom.pomGraphs());
-            statementsPerGraphSet.add(streamingFlux);
+            statementFluxes.add(streamingFlux);
         }
 
-        return Flux.merge(statementsPerGraphSet);
+        if (statementFluxes.isEmpty()) {
+            // Defensive. Not reachable via RdfTriplesMapper, which never passes an empty
+            // subjectsAndSubjectGraphs: it returns early when no subject map produced subjects.
+            // An external caller passing an empty map, with no mergeables, no collection results and
+            // no streaming generators, would land here — as it did before, via an empty Flux.merge.
+            return Flux.empty();
+        }
+
+        return statementFluxes.size() == 1 ? statementFluxes.get(0) : Flux.merge(statementFluxes);
     }
 
     /**
@@ -308,58 +381,103 @@ public class RdfPredicateObjectMapper {
      * streaming buckets shared by {@link #map} and {@link #mapToBytes}. Returns {@code null} when
      * the POM produces no output for this iteration (no predicates, or no objects from either
      * bucket) — callers translate that into {@code Flux.empty()}.
+     *
+     * <p>Visibility: package-private so the per-record short-circuits below can be asserted directly
+     * by white-box unit tests. Not part of the public engine API.
      */
-    private EvaluatedPom evaluatePom(
+    EvaluatedPom evaluatePom(
             ExpressionEvaluation expressionEvaluation,
             DatatypeMapper datatypeMapper,
             Map<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>> subjectsAndSubjectGraphs) {
-        Set<MappedValue<IRI>> predicates = predicateGenerators.stream()
-                .map(g -> g.apply(expressionEvaluation, datatypeMapper))
-                .flatMap(List::stream)
-                .collect(toUnmodifiableSet());
+        var predicates = evaluatePredicates(expressionEvaluation, datatypeMapper);
 
         if (predicates.isEmpty()) {
             return null;
         }
 
-        // Partition object generators: streaming generators emit values lazily on subscription so the
-        // per-row cartesian-product cardinality is bounded by the working-set size, not the full
-        // product. Eager generators continue to materialize their results once per row.
-        List<StreamingTermGenerator<? extends Value>> streamingGenerators = objectGenerators.stream()
-                .filter(StreamingTermGenerator.class::isInstance)
-                .<StreamingTermGenerator<? extends Value>>map(g -> (StreamingTermGenerator<? extends Value>) g)
-                .toList();
-
-        var eagerObjects = objectGenerators.stream()
-                .filter(g -> !(g instanceof StreamingTermGenerator))
-                .map(g -> g.apply(expressionEvaluation, datatypeMapper))
-                .<MappedValue<? extends Value>>flatMap(List::stream)
-                .toList();
+        var eagerObjects = evaluateEagerObjects(expressionEvaluation, datatypeMapper);
 
         if (eagerObjects.isEmpty() && streamingGenerators.isEmpty()) {
             return null;
         }
 
-        Set<MappedValue<Resource>> pomGraphs = graphGenerators.stream()
-                .flatMap(graphGenerator -> graphGenerator.apply(expressionEvaluation, datatypeMapper).stream())
-                .collect(toUnmodifiableSet());
+        Set<MappedValue<Resource>> pomGraphs = hasGraphGenerators
+                ? graphGenerators.stream()
+                        .flatMap(graphGenerator -> graphGenerator.apply(expressionEvaluation, datatypeMapper).stream())
+                        .collect(toUnmodifiableSet())
+                : Set.of();
 
-        var subjectsAndAllGraphs = addPomGraphsToSubjectsAndSubjectGraphs(subjectsAndSubjectGraphs, pomGraphs);
+        Map<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>> subjectsAndAllGraphs;
+        List<MappedValue<? extends Value>> mergeableObjects;
+        List<MappedValue<? extends Value>> regularObjects;
 
-        // Mergeables-with-graphs go through the cross-iteration accumulator path. Everything else
-        // (including non-mergeable RdfList/RdfContainer instances) flows through the cartesian-product
-        // step so the linking triple <subject, predicate, head> is emitted alongside the structural
-        // triples emitted from the collection-results stream.
-        var mergeableObjects = eagerObjects.stream()
-                .filter(obj -> isMergeableCollection(obj) && !pomGraphs.isEmpty())
-                .toList();
+        if (pomGraphs.isEmpty()) {
+            // With no POM graphs the rebuilt map is entry-for-entry content-identical to its input,
+            // so the input reference is passed straight through. Safe because the caller fully
+            // populates that map before evaluating any POM and never mutates it afterwards.
+            subjectsAndAllGraphs = subjectsAndSubjectGraphs;
+            // Mergeables only ever route through the accumulator path when the POM has graphs, so
+            // with none there is nothing to separate out and the eager objects pass through as-is.
+            mergeableObjects = List.of();
+            regularObjects = eagerObjects;
+        } else {
+            subjectsAndAllGraphs = addPomGraphsToSubjectsAndSubjectGraphs(subjectsAndSubjectGraphs, pomGraphs);
 
-        var regularObjects = eagerObjects.stream()
-                .filter(obj -> !mergeableObjects.contains(obj))
-                .toList();
+            // Mergeables-with-graphs go through the cross-iteration accumulator path. Everything else
+            // (including non-mergeable RdfList/RdfContainer instances) flows through the
+            // cartesian-product step so the linking triple <subject, predicate, head> is emitted
+            // alongside the structural triples emitted from the collection-results stream.
+            mergeableObjects = eagerObjects.stream()
+                    .filter(RdfPredicateObjectMapper::isMergeableCollection)
+                    .toList();
+
+            // The O(n*m) contains scan only ever runs here, in the graphs case. It is kept (rather
+            // than negating isMergeableCollection) so the filter stays equality-based, exactly as
+            // before.
+            regularObjects = mergeableObjects.isEmpty()
+                    ? eagerObjects
+                    : eagerObjects.stream()
+                            .filter(obj -> !mergeableObjects.contains(obj))
+                            .toList();
+        }
 
         return new EvaluatedPom(
                 predicates, streamingGenerators, regularObjects, mergeableObjects, pomGraphs, subjectsAndAllGraphs);
+    }
+
+    private Set<MappedValue<IRI>> evaluatePredicates(
+            ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
+        if (predicateGeneratorList.size() == 1) {
+            var predicateValues = predicateGeneratorList.get(0).apply(expressionEvaluation, datatypeMapper);
+            return switch (predicateValues.size()) {
+                case 0 -> Set.of();
+                case 1 -> Set.of(predicateValues.get(0));
+                // Set.copyOf de-duplicates and rejects nulls exactly like toUnmodifiableSet.
+                default -> Set.copyOf(predicateValues);
+            };
+        }
+
+        return predicateGeneratorList.stream()
+                .map(g -> g.apply(expressionEvaluation, datatypeMapper))
+                .flatMap(List::stream)
+                .collect(toUnmodifiableSet());
+    }
+
+    private List<MappedValue<? extends Value>> evaluateEagerObjects(
+            ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
+        if (eagerObjectGenerators.size() == 1) {
+            // List.copyOf, not the generator's list directly: the result is aliased into
+            // regularObjects, so it has to be immutable. It returns its argument unchanged only for
+            // List12/ListN — constant and blank-node generators hit that; the generators that route
+            // through Stream.toList() return an UnmodifiableRandomAccessList and are copied. Either
+            // way this replaces a stream pipeline plus its own copy, so it is never worse.
+            return List.copyOf(eagerObjectGenerators.get(0).apply(expressionEvaluation, datatypeMapper));
+        }
+
+        return eagerObjectGenerators.stream()
+                .map(g -> g.apply(expressionEvaluation, datatypeMapper))
+                .<MappedValue<? extends Value>>flatMap(List::stream)
+                .toList();
     }
 
     /**
@@ -367,8 +485,10 @@ public class RdfPredicateObjectMapper {
      * {@code regularObjects} are the eager objects that flow through the cartesian-product step;
      * {@code mergeableObjects} are eager mergeable collections with graphs that need cross-iteration
      * accumulation; {@code streamingGenerators} hold their per-row output until subscription.
+     *
+     * <p>Visibility: package-private alongside {@link #evaluatePom}, for white-box unit tests.
      */
-    private record EvaluatedPom(
+    record EvaluatedPom(
             Set<MappedValue<IRI>> predicates,
             List<StreamingTermGenerator<? extends Value>> streamingGenerators,
             List<MappedValue<? extends Value>> regularObjects,
@@ -414,7 +534,7 @@ public class RdfPredicateObjectMapper {
 
                     var linkTriples = concatSequential(perObjectFluxes);
 
-                    var collResult = getCollectionResults(obj, pomGraphs);
+                    var collResult = scopedCollectionResult(obj, pomGraphs);
                     if (collResult == null) {
                         return linkTriples;
                     }
@@ -480,15 +600,15 @@ public class RdfPredicateObjectMapper {
         // For RdfList/RdfContainer objects in regularObjects this yields the structural triples
         // (rdf:type + rdf:_<n> members for containers, or the rdf:first/rdf:rest cons cells for
         // lists). Flux.from(coll.getResults()) is safe: getResults() builds statements lazily via a
-        // synchronous Stream (no scheduler-crossing).
-        var collectionFluxes = Stream.of(pom.predicates(), pom.regularObjects(), pom.pomGraphs())
-                .flatMap(Collection::stream)
-                .map(mappedValue -> getCollectionResults(mappedValue, pom.pomGraphs()))
-                .filter(Objects::nonNull)
-                .map(collResult -> Flux.from(collResult.getResults())
-                        .mapNotNull(stmt -> appendStatementChunk(stmt, encoder, includeGraph)))
-                .toList();
-        fluxes.addAll(collectionFluxes);
+        // synchronous Stream (no scheduler-crossing), and each added flux stays unsubscribed until
+        // its turn in the sequential concat, which is what keeps the shared encoder buffer in order.
+        //
+        // Scanned with plain loops rather than a stream pipeline: this runs per record and per POM,
+        // and usually finds nothing. The project prefers streams for data transformation, but stream
+        // plumbing is a measurable share of this pipeline's profile.
+        appendCollectionByteFluxes(fluxes, pom.predicates(), pom.pomGraphs(), encoder, includeGraph);
+        appendCollectionByteFluxes(fluxes, pom.regularObjects(), pom.pomGraphs(), encoder, includeGraph);
+        appendCollectionByteFluxes(fluxes, pom.pomGraphs(), pom.pomGraphs(), encoder, includeGraph);
 
         // Handle mergeable objects -- collect them for cross-iteration merging by the caller.
         // Mergeables resolve to byte output later when the merged tail is emitted; the caller writes
@@ -518,10 +638,34 @@ public class RdfPredicateObjectMapper {
             return Flux.empty();
         }
 
+        if (fluxes.size() == 1) {
+            return fluxes.get(0);
+        }
+
         // Sequential by design: the byte encoder is single-threaded per mapping (see RmlMapper's
         // per-mapping NTriplesTermEncoder). Do NOT switch to Flux.merge — the statement path does,
         // but the byte path's shared-per-mapping encoder would then be accessed concurrently.
         return concatSequential(fluxes);
+    }
+
+    /**
+     * Appends one lazy byte flux per collection result ({@link RdfList} / {@link RdfContainer})
+     * found among {@code values}. The fluxes are not subscribed to here, so appends into the shared
+     * encoder buffer still happen in subscription order.
+     */
+    private void appendCollectionByteFluxes(
+            List<Flux<byte[]>> fluxes,
+            Collection<? extends MappedValue<? extends Value>> values,
+            Set<MappedValue<Resource>> graphs,
+            NTriplesTermEncoder encoder,
+            boolean includeGraph) {
+        for (var value : values) {
+            var collectionResult = scopedCollectionResult(value, graphs);
+            if (collectionResult != null) {
+                fluxes.add(Flux.from(collectionResult.getResults())
+                        .mapNotNull(stmt -> appendStatementChunk(stmt, encoder, includeGraph)));
+            }
+        }
     }
 
     /**
@@ -559,7 +703,7 @@ public class RdfPredicateObjectMapper {
 
                     var linkBytes = concatSequential(perObjectByteFluxes);
 
-                    var collResult = getCollectionResults(obj, pomGraphs);
+                    var collResult = scopedCollectionResult(obj, pomGraphs);
                     if (collResult == null) {
                         return linkBytes;
                     }
@@ -618,17 +762,6 @@ public class RdfPredicateObjectMapper {
 
             return Stream.empty();
         });
-    }
-
-    private MappingResult<Statement> getCollectionResults(
-            MappedValue<? extends Value> mappedValue, Set<MappedValue<Resource>> graphs) {
-        if (mappedValue instanceof RdfList<? extends Value> rdfList) {
-            return graphs.isEmpty() ? rdfList : rdfList.withGraphs(graphs);
-        } else if (mappedValue instanceof RdfContainer<? extends Value> rdfContainer) {
-            return graphs.isEmpty() ? rdfContainer : rdfContainer.withGraphs(graphs);
-        } else {
-            return null;
-        }
     }
 
     private Map<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>> addPomGraphsToSubjectsAndSubjectGraphs(

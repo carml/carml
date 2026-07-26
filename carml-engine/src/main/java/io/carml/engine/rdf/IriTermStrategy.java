@@ -5,10 +5,9 @@ import io.carml.model.TermMap;
 import io.carml.model.TermType;
 import io.carml.model.impl.template.CompiledTemplate;
 import io.carml.util.RdfValues;
-import org.eclipse.rdf4j.model.IRI;
-
 import java.util.List;
 import java.util.Set;
+import org.eclipse.rdf4j.model.IRI;
 
 /**
  * How a templated IRI term map turns a row's rendered lexical form into an IRI.

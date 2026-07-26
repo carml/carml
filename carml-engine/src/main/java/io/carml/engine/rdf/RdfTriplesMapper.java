@@ -1,5 +1,6 @@
 package io.carml.engine.rdf;
 
+import static io.carml.engine.rdf.util.CollectionResults.scopedCollectionResult;
 import static io.carml.util.Fluxes.concatSequential;
 import static io.carml.util.LogUtil.exception;
 import static io.carml.util.LogUtil.log;
@@ -19,8 +20,6 @@ import io.carml.engine.ResolvedMapping;
 import io.carml.engine.TermGenerator;
 import io.carml.engine.TriplesMapper;
 import io.carml.engine.TriplesMapperException;
-import io.carml.engine.rdf.cc.RdfContainer;
-import io.carml.engine.rdf.cc.RdfList;
 import io.carml.logicalsourceresolver.DatatypeMapper;
 import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.logicalsourceresolver.LogicalSourceRecord;
@@ -71,9 +70,19 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
     @NonNull
     private final TriplesMap triplesMap;
 
-    private final Set<RdfSubjectMapper> subjectMappers;
+    // Lists rather than sets: the factories still collect to a Set first, so the de-duplication they
+    // rely on is unchanged, but every use here is iteration and the list gives indexed access for
+    // the single-mapper fast paths plus a stable iteration order.
+    private final List<RdfSubjectMapper> subjectMappers;
 
-    private final Set<RdfPredicateObjectMapper> predicateObjectMappers;
+    private final List<RdfPredicateObjectMapper> predicateObjectMappers;
+
+    /**
+     * Whether any predicate-object mapper declares graph maps. When none does, no POM can ever
+     * produce a mergeable result (see {@link RdfPredicateObjectMapper#hasGraphGenerators()}), so the
+     * byte path passes an immutable empty accumulator instead of allocating one per iteration.
+     */
+    private final boolean anyPomHasGraphGenerators;
 
     @NonNull
     private final LogicalSourceResolver.ExpressionEvaluationFactory<R> expressionEvaluationFactory;
@@ -114,8 +123,10 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
             Set<String> referenceExpressions,
             Set<String> matchedExpressions) {
         this.triplesMap = triplesMap;
-        this.subjectMappers = subjectMappers;
-        this.predicateObjectMappers = predicateObjectMappers;
+        this.subjectMappers = List.copyOf(subjectMappers);
+        this.predicateObjectMappers = List.copyOf(predicateObjectMappers);
+        this.anyPomHasGraphGenerators =
+                predicateObjectMappers.stream().anyMatch(RdfPredicateObjectMapper::hasGraphGenerators);
         this.expressionEvaluationFactory = expressionEvaluationFactory;
         this.datatypeMapperFactory = datatypeMapperFactory;
         this.strictMode = strictMode;
@@ -483,31 +494,41 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
     public Flux<MappingResult<Statement>> mapEvaluation(
             ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
 
-        var subjectMapperResults = subjectMappers.stream()
-                .map(subjectMapper -> subjectMapper.map(expressionEvaluation, datatypeMapper))
-                .collect(toUnmodifiableSet());
+        Map<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>> subjectsAndSubjectGraphs;
+        Flux<MappingResult<Statement>> subjectStatements;
 
-        var subjects = subjectMapperResults.stream()
-                .map(RdfSubjectMapper.Result::getSubjects)
-                .flatMap(Set::stream)
-                .collect(toUnmodifiableSet());
-
-        if (subjects.isEmpty()) {
-            return Flux.empty();
-        }
-
-        Map<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>> subjectsAndSubjectGraphs = new HashMap<>();
-        List<Flux<MappingResult<Statement>>> subjectStatementFluxes = new ArrayList<>();
-
-        for (RdfSubjectMapper.Result subjectMapperResult : subjectMapperResults) {
-            var resultSubjects = subjectMapperResult.getSubjects();
-            if (!resultSubjects.isEmpty()) {
-                subjectsAndSubjectGraphs.put(resultSubjects, subjectMapperResult.getGraphs());
-                subjectStatementFluxes.add(subjectMapperResult.getTypeStatements());
+        if (subjectMappers.size() == 1) {
+            // The dominant shape: one subject map. More than one requires the
+            // allowMultipleSubjectMaps(true) opt-in.
+            var subjectMapperResult = subjectMappers.get(0).map(expressionEvaluation, datatypeMapper);
+            if (subjectMapperResult.getSubjects().isEmpty()) {
+                return Flux.empty();
             }
+            subjectsAndSubjectGraphs = Map.of(subjectMapperResult.getSubjects(), subjectMapperResult.getGraphs());
+            subjectStatements = subjectMapperResult.getTypeStatements();
+        } else {
+            var graphsBySubjects = new HashMap<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>>();
+            List<Flux<MappingResult<Statement>>> subjectStatementFluxes = new ArrayList<>();
+
+            for (var subjectMapper : subjectMappers) {
+                var subjectMapperResult = subjectMapper.map(expressionEvaluation, datatypeMapper);
+                var resultSubjects = subjectMapperResult.getSubjects();
+                if (!resultSubjects.isEmpty()) {
+                    graphsBySubjects.put(resultSubjects, subjectMapperResult.getGraphs());
+                    subjectStatementFluxes.add(subjectMapperResult.getTypeStatements());
+                }
+            }
+
+            // An empty map means every subject mapper produced no subjects — the same condition the
+            // union of all subject sets being empty used to express.
+            if (graphsBySubjects.isEmpty()) {
+                return Flux.empty();
+            }
+
+            subjectsAndSubjectGraphs = graphsBySubjects;
+            subjectStatements = Flux.merge(subjectStatementFluxes);
         }
 
-        var subjectStatements = Flux.merge(subjectStatementFluxes);
         var pomStatements = Flux.fromIterable(predicateObjectMappers)
                 .flatMap(predicateObjectMapper ->
                         predicateObjectMapper.map(expressionEvaluation, datatypeMapper, subjectsAndSubjectGraphs));
@@ -541,57 +562,52 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
             NTriplesTermEncoder encoder,
             boolean includeGraph) {
 
-        var subjectMapperResults = subjectMappers.stream()
-                .map(subjectMapper -> subjectMapper.map(expressionEvaluation, datatypeMapper))
-                .collect(toUnmodifiableSet());
+        // One list for both stages: subject fluxes are appended first, POM fluxes second, which is
+        // the order the two separate lists this replaces were concatenated in.
+        var byteFluxes = new ArrayList<Flux<byte[]>>();
+        Map<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>> subjectsAndSubjectGraphs;
 
-        var subjects = subjectMapperResults.stream()
-                .map(RdfSubjectMapper.Result::getSubjects)
-                .flatMap(Set::stream)
-                .collect(toUnmodifiableSet());
-
-        if (subjects.isEmpty()) {
-            return new ByteMappingResult<>(Flux.empty(), List.of());
-        }
-
-        Map<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>> subjectsAndSubjectGraphs = new HashMap<>();
-        var subjectByteFluxes = new ArrayList<Flux<byte[]>>();
-        var allMergeables = new ArrayList<MappingResult<Statement>>();
-
-        for (RdfSubjectMapper.Result subjectMapperResult : subjectMapperResults) {
-            var resultSubjects = subjectMapperResult.getSubjects();
-            if (!resultSubjects.isEmpty()) {
-                subjectsAndSubjectGraphs.put(resultSubjects, subjectMapperResult.getGraphs());
-
-                // Append type statements lazily, in emission order. The encoder's chunk buffer is
-                // shared across all byte sources for this mapping; encoding type statements eagerly
-                // here would interleave their bytes ahead of the lazily-appended collection/POM
-                // bytes and break byte-identity (reachable with multiple subject maps). Deferring via
-                // fromStream keeps appends in the same order the fluxes are concatenated below.
-                subjectByteFluxes.add(Flux.fromStream(() -> subjectMappers.stream()
-                        .flatMap(sm -> sm.streamTypeStatementChunks(
-                                resultSubjects, subjectMapperResult.getGraphs(), encoder, includeGraph))));
-
-                // Handle collection subjects (RdfList/RdfContainer) -- encode their Statements.
-                // Flux.from(collResult.getResults()) is safe: RdfList/RdfContainer build statements
-                // lazily on demand via a synchronous Stream (no scheduler-crossing).
-                resultSubjects.stream()
-                        .filter(s -> s instanceof RdfList || s instanceof RdfContainer)
-                        .forEach(collSubject -> {
-                            var collResult =
-                                    collSubject instanceof RdfList<?> rdfList ? rdfList : (RdfContainer<?>) collSubject;
-                            subjectByteFluxes.add(Flux.from(collResult.getResults())
-                                    .mapNotNull(stmt -> appendStatementChunk(stmt, encoder, includeGraph)));
-                        });
+        if (subjectMappers.size() == 1) {
+            // The dominant shape: one subject map. More than one requires the
+            // allowMultipleSubjectMaps(true) opt-in.
+            var subjectMapper = subjectMappers.get(0);
+            var terms = subjectMapper.evaluateTerms(expressionEvaluation, datatypeMapper);
+            if (terms.subjects().isEmpty()) {
+                return new ByteMappingResult<>(Flux.empty(), List.of());
             }
+            subjectsAndSubjectGraphs = Map.of(terms.subjects(), terms.graphs());
+            appendSubjectByteFluxes(byteFluxes, subjectMapper, terms, encoder, includeGraph);
+        } else {
+            var graphsBySubjects = new HashMap<Set<MappedValue<Resource>>, Set<MappedValue<Resource>>>();
+
+            for (var subjectMapper : subjectMappers) {
+                var terms = subjectMapper.evaluateTerms(expressionEvaluation, datatypeMapper);
+                if (!terms.subjects().isEmpty()) {
+                    graphsBySubjects.put(terms.subjects(), terms.graphs());
+                    appendSubjectByteFluxes(byteFluxes, subjectMapper, terms, encoder, includeGraph);
+                }
+            }
+
+            // An empty map means every subject mapper produced no subjects — the same condition the
+            // union of all subject sets being empty used to express.
+            if (graphsBySubjects.isEmpty()) {
+                return new ByteMappingResult<>(Flux.empty(), List.of());
+            }
+
+            subjectsAndSubjectGraphs = graphsBySubjects;
         }
+
+        // A POM only produces mergeables when it evaluated non-empty POM graphs, which requires it
+        // to declare graph maps. With none declared anywhere on this TriplesMap nothing can be added,
+        // and the immutable list fails loudly if that invariant is ever broken instead of silently
+        // dropping data. Consumers of ByteMappingResult only iterate the list.
+        List<MappingResult<Statement>> allMergeables = anyPomHasGraphGenerators ? new ArrayList<>() : List.of();
 
         // Encode POM results to bytes — each POM contributes a flux that emits lazily; mergeables
         // are populated synchronously during the call (the caller subscribes to the returned bytes
         // flux later, after collecting mergeables from the accumulator).
-        var pomFluxes = new ArrayList<Flux<byte[]>>();
         for (var pomMapper : predicateObjectMappers) {
-            pomFluxes.add(pomMapper.mapToBytes(
+            byteFluxes.add(pomMapper.mapToBytes(
                     expressionEvaluation,
                     datatypeMapper,
                     subjectsAndSubjectGraphs,
@@ -604,11 +620,64 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         // mapping and is not thread-safe, so all encoding for a mapping runs single-threaded. Unlike
         // the statement path (Flux.merge, above), do NOT switch these to merge — see RmlMapper's
         // per-mapping encoder in mapLogicalViewsToBytes. Subject bytes precede POM bytes.
-        var byteFluxes = new ArrayList<Flux<byte[]>>(subjectByteFluxes.size() + pomFluxes.size());
-        byteFluxes.addAll(subjectByteFluxes);
-        byteFluxes.addAll(pomFluxes);
-
         return new ByteMappingResult<>(concatSequential(byteFluxes), allMergeables);
+    }
+
+    /**
+     * Appends one subject mapper's byte sources for the current iteration: its rdf:type statements
+     * (only when it declares classes) followed by the structural statements of any collection
+     * subject it generated.
+     *
+     * <p>Each source is paired with the terms of the mapper that produced it, so a TriplesMap with
+     * several subject maps emits each mapper's classes against its own subjects — matching the
+     * statement path, where every {@link RdfSubjectMapper.Result} carries its own type statements.
+     */
+    private static void appendSubjectByteFluxes(
+            List<Flux<byte[]>> byteFluxes,
+            RdfSubjectMapper subjectMapper,
+            RdfSubjectMapper.SubjectTerms terms,
+            NTriplesTermEncoder encoder,
+            boolean includeGraph) {
+        var subjects = terms.subjects();
+        var graphs = terms.graphs();
+
+        if (subjectMapper.hasClasses()) {
+            // Append type statements lazily, in emission order. The encoder's chunk buffer is
+            // shared across all byte sources for this mapping; encoding type statements eagerly
+            // here would interleave their bytes ahead of the lazily-appended collection/POM
+            // bytes and break byte-identity (reachable with multiple subject maps). Deferring via
+            // fromStream keeps appends in the same order the fluxes are concatenated below.
+            byteFluxes.add(Flux.fromStream(
+                    () -> subjectMapper.streamTypeStatementChunks(subjects, graphs, encoder, includeGraph)));
+        }
+
+        // Handle collection subjects (RdfList/RdfContainer) -- encode their Statements.
+        // Flux.from(collResult.getResults()) is safe: RdfList/RdfContainer build statements
+        // lazily on demand via a synchronous Stream (no scheduler-crossing).
+        //
+        // Known divergence from the statement path, carried over unchanged from before this method
+        // existed: RdfSubjectMapper.map scopes a collection subject to the subject graphs via
+        // withGraphs(graphs), and this does not, so a gather subject map combined with a subject
+        // graph map emits its structural triples in the default graph here. Reachable — SubjectMap
+        // extends GatherMap and RdfTermGeneratorFactory routes a subject map with rml:gather to
+        // RdfListOrContainerGenerator — but out of scope for the churn work; not a regression.
+        for (var subject : subjects) {
+            // Scoped to this subject map's graphs, matching RdfSubjectMapper.map on the statement
+            // path. RMLTC-CC-0010-Lista pins the semantics for the gather-object case: a collection's
+            // structural triples (rdf:first/rdf:rest, or rdf:type + rdf:_n) belong in the graph, not
+            // the default graph. This path emitted them unscoped until Task 10.25.
+            //
+            // The graph terms themselves are deliberately NOT scanned for collections the way
+            // RdfSubjectMapper.map scans them: GraphMap extends TermMap, not GatherMap, so
+            // RdfTermGeneratorFactory.createTermGenerator can never route a graph map to
+            // RdfListOrContainerGenerator and a graph term can never be a collection.
+            var collResult = scopedCollectionResult(subject, graphs);
+            if (collResult == null) {
+                continue;
+            }
+            byteFluxes.add(Flux.from(collResult.getResults())
+                    .mapNotNull(stmt -> appendStatementChunk(stmt, encoder, includeGraph)));
+        }
     }
 
     /**

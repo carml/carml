@@ -289,4 +289,90 @@ class RdfSubjectMapperTest {
                 .expectNextMatches(expectedStatement)
                 .verifyComplete();
     }
+
+    @Test
+    void givenNoGraphMaps_whenMap_thenGraphsIsEmpty() {
+        // Given — a subject map without graph maps, which is the dominant shape.
+        var subject = iri("http://foo.bar/subject");
+        when(subjectGenerator.apply(any(), any())).thenReturn(List.of(RdfMappedValue.of(subject)));
+        when(rdfTermGeneratorFactory.getSubjectGenerator(subjectMap)).thenReturn(subjectGenerator);
+
+        RdfSubjectMapper rdfSubjectMapper = RdfSubjectMapper.of(subjectMap, triplesMap, rdfMapperConfig());
+
+        // When
+        var rdfSubjectMapperResult = rdfSubjectMapper.map(any(), any());
+
+        // Then. Note this pins the value, NOT the short-circuit that produces it: the
+        // graphGenerators.isEmpty() branch returning Set.of() is indistinguishable from running the
+        // stream, because Collectors.toUnmodifiableSet() on an empty stream also yields the shared
+        // Set.of() singleton. The short-circuit is an allocation optimisation whose only measurement
+        // is PomRecordChurnAllocationBenchmarkTest; reverting it fails nothing here, by construction.
+        assertThat(rdfSubjectMapperResult.getGraphs()).isEmpty();
+    }
+
+    @Test
+    void givenMultipleSubjectsAndAGraphMap_whenEvaluateTerms_thenReturnsBothSubjectsAndTheGraph() {
+        // Given
+        var subject = iri("http://foo.bar/subject");
+        var subject2 = iri("http://foo.bar/subject2");
+        when(subjectGenerator.apply(any(), any()))
+                .thenReturn(List.of(RdfMappedValue.of(subject), RdfMappedValue.of(subject2)));
+        when(rdfTermGeneratorFactory.getSubjectGenerator(subjectMap)).thenReturn(subjectGenerator);
+
+        when(subjectMap.getGraphMaps()).thenReturn(Set.of(graphMap1));
+        when(rdfTermGeneratorFactory.getGraphGenerator(any())).thenReturn(graphGenerator1);
+        MappedValue<Resource> mappedGraph = RdfMappedValue.of(iri("http://foo.bar/graph11"));
+        when(graphGenerator1.apply(any(), any())).thenReturn(List.of(mappedGraph));
+
+        RdfSubjectMapper rdfSubjectMapper = RdfSubjectMapper.of(subjectMap, triplesMap, rdfMapperConfig());
+
+        // When — the byte path takes the terms only; the statement path builds a Result on top.
+        var terms = rdfSubjectMapper.evaluateTerms(any(), any());
+        var rdfSubjectMapperResult = rdfSubjectMapper.map(any(), any());
+
+        // Then. The two equalities against map()'s Result are structural only — map() delegates to
+        // evaluateTerms and destructures its record, so they cannot fail. The content assertions
+        // below are what this test actually covers: the default -> Set.copyOf arm for two subjects.
+        assertThat(terms.subjects()).isEqualTo(rdfSubjectMapperResult.getSubjects());
+        assertThat(terms.graphs()).isEqualTo(rdfSubjectMapperResult.getGraphs());
+        assertThat(terms.subjects()).containsExactlyInAnyOrder(RdfMappedValue.of(subject), RdfMappedValue.of(subject2));
+        assertThat(terms.graphs()).containsExactly(mappedGraph);
+    }
+
+    @Test
+    void givenNoClassesAndNoCollectionSubjects_whenMap_thenTypeStatementsCompleteEmpty() {
+        // Given — a subject map with no rml:class and a plain IRI subject: nothing to emit.
+        var subject = iri("http://foo.bar/subject");
+        when(subjectGenerator.apply(any(), any())).thenReturn(List.of(RdfMappedValue.of(subject)));
+        when(rdfTermGeneratorFactory.getSubjectGenerator(subjectMap)).thenReturn(subjectGenerator);
+
+        RdfSubjectMapper rdfSubjectMapper = RdfSubjectMapper.of(subjectMap, triplesMap, rdfMapperConfig());
+
+        // When
+        var rdfSubjectMapperResult = rdfSubjectMapper.map(any(), any());
+
+        // Then
+        assertThat(rdfSubjectMapper.hasClasses()).isFalse();
+        StepVerifier.create(rdfSubjectMapperResult.getTypeStatements()).verifyComplete();
+    }
+
+    @Test
+    void givenClasses_whenHasClasses_thenTrue() {
+        // Given
+        when(rdfTermGeneratorFactory.getSubjectGenerator(subjectMap)).thenReturn(subjectGenerator);
+        when(subjectMap.getClasses()).thenReturn(Set.of(iri("http://foo.bar/class1")));
+
+        // When / Then
+        assertThat(RdfSubjectMapper.of(subjectMap, triplesMap, rdfMapperConfig())
+                        .hasClasses())
+                .isTrue();
+    }
+
+    private RdfMapperConfig rdfMapperConfig() {
+        return RdfMapperConfig.builder()
+                .rdfTermGeneratorConfig(mock(RdfTermGeneratorConfig.class))
+                .valueFactorySupplier(Values::getValueFactory)
+                .termGeneratorFactory(rdfTermGeneratorFactory)
+                .build();
+    }
 }
