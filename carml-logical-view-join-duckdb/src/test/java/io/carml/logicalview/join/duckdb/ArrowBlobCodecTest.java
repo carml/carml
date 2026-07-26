@@ -288,8 +288,8 @@ class ArrowBlobCodecTest {
     @Test
     void encodeDecodeChild_nestedIndexKeySuffix_roundtripsAsInteger() {
         // Nested iterable record indexes (e.g. "items.#") follow the same Integer contract as
-        // INDEX_KEY. They are produced by withIndex on a primitive int and must survive the
-        // Arrow round-trip with their integer typing intact.
+        // INDEX_KEY. They are stamped as a primitive int while the logical view evaluator builds
+        // each row's maps, and must survive the Arrow round-trip with their integer typing intact.
         var values = new LinkedHashMap<String, Object>();
         values.put("items.#", 7);
         values.put("items.value", "hello");

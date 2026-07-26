@@ -281,7 +281,8 @@ final class ArrowBlobCodec {
                 return Integer.valueOf(stringValue);
             } catch (NumberFormatException nfe) {
                 // Should not happen — only writeValueMap on the encode side feeds these keys, and
-                // writeValueMap takes Integer index values from EvaluatedValues#withIndex. Fall
+                // writeValueMap takes Integer index values, stamped as a primitive int while the
+                // logical view evaluator builds each row's maps. Fall
                 // back to the raw string instead of throwing so a stray non-numeric value in a
                 // future caller path does not abort the whole join.
                 return stringValue;

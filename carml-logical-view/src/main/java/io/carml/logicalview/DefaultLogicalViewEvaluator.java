@@ -4,40 +4,11 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import io.carml.functions.FunctionRegistry;
-import io.carml.logicalsourceresolver.DatatypeMapper;
-import io.carml.logicalsourceresolver.ExpressionEvaluation;
-import io.carml.logicalsourceresolver.LogicalSourceRecord;
-import io.carml.logicalsourceresolver.LogicalSourceResolver;
-import io.carml.logicalsourceresolver.LogicalSourceResolverException;
-import io.carml.logicalsourceresolver.MatchedLogicalSourceResolverFactory;
-import io.carml.logicalsourceresolver.MatchingLogicalSourceResolverFactory;
-import io.carml.logicalsourceresolver.ResolvedSource;
-import io.carml.model.AbstractLogicalSource;
-import io.carml.model.ExpressionField;
-import io.carml.model.Field;
-import io.carml.model.ForeignKeyAnnotation;
-import io.carml.model.IterableField;
-import io.carml.model.LogicalSource;
-import io.carml.model.LogicalView;
-import io.carml.model.LogicalViewJoin;
-import io.carml.model.NotNullAnnotation;
-import io.carml.model.PrimaryKeyAnnotation;
-import io.carml.model.ReferenceFormulation;
-import io.carml.model.Source;
-import io.carml.model.StructuralAnnotation;
-import io.carml.model.UniqueAnnotation;
+import io.carml.logicalsourceresolver.*;
+import io.carml.model.*;
 import io.carml.model.impl.CarmlLogicalSource;
 import io.carml.util.CartesianProduct;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.IntStream;
@@ -203,11 +174,11 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                         pipeline.expressionsPerLogicalSource()));
 
         // Convert to ViewIteration — root # already assigned before joins. INDEX_KEY normally
-        // holds an Integer (assigned via #withIndex on a primitive int), but defensive parsing
-        // via #resolveIndexValue mirrors the same-source projection backstop so any future code
-        // path that round-trips the values map through a wire format (e.g. spillable join
-        // executors that serialize values as strings) cannot crash this hot path with a
-        // ClassCastException.
+        // holds an Integer (stamped as a primitive int while the row's maps are built), but
+        // defensive parsing via #resolveIndexValue mirrors the same-source projection backstop so
+        // any future code path that round-trips the values map through a wire format (e.g.
+        // spillable join executors that serialize values as strings) cannot crash this hot path
+        // with a ClassCastException.
         Flux<ViewIteration> viewIterations = evaluatedFlux.map(ev -> new DefaultViewIteration(
                 resolveIndexValue(ev.values().get(INDEX_KEY)),
                 ev.values(),
@@ -329,13 +300,16 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                     factoryResolver,
                     inlineRecordParserResolver,
                     expressionMapValueEvaluator);
-            var fieldEvals = evaluateFields(fields, pair.exprEval(), "", fieldCtx);
-            var evaluatedStream = fieldEvals.stream();
-            if (context.retainSourceEvaluation()) {
-                var sourceEval = pair.exprEval();
-                evaluatedStream = evaluatedStream.map(ev -> withSourceEvaluation(ev, sourceEval));
+            // The root index is stamped while the row's maps are being built rather than copied in
+            // afterward, so a single-field row costs no extra map per source record.
+            var fieldEvals = evaluateFields(fields, pair.exprEval(), "", fieldCtx, INDEX_KEY, idx);
+            if (!context.retainSourceEvaluation()) {
+                return fieldEvals;
             }
-            return evaluatedStream.map(ev -> withIndex(ev, INDEX_KEY, idx)).toList();
+            var sourceEval = pair.exprEval();
+            return fieldEvals.stream()
+                    .map(ev -> withSourceEvaluation(ev, sourceEval))
+                    .toList();
         });
     }
 
@@ -465,7 +439,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
 
     /**
      * Coerces an INDEX_KEY value back to a primitive int. The value normally arrives as an
-     * {@link Integer} (assigned via {@link #withIndex} on a primitive int), but spillable join
+     * {@link Integer} (stamped as a primitive int during field evaluation), but spillable join
      * executors round-trip values through a wire format that may store everything as String —
      * in that case the recoverable wire form is parsed back to an int. Anything else (an
      * unexpected non-numeric or null value) defaults to 0 rather than throwing, so a stray
@@ -653,8 +627,22 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         return resolver.getExpressionEvaluationFactory();
     }
 
+    /**
+     * Evaluates the given fields and expands multivalued contributions into rows, optionally
+     * stamping an index entry onto every produced row.
+     *
+     * @param stampKey the index key to stamp onto each row's values and natural datatypes, or
+     *     {@code null} to stamp nothing
+     * @param stampIndex the index value to stamp under {@code stampKey}; ignored when
+     *     {@code stampKey} is {@code null}
+     */
     private static List<EvaluatedValues> evaluateFields(
-            Set<Field> fields, ExpressionEvaluation exprEval, String prefix, FieldEvaluationContext fieldCtx) {
+            Set<Field> fields,
+            ExpressionEvaluation exprEval,
+            String prefix,
+            FieldEvaluationContext fieldCtx,
+            String stampKey,
+            int stampIndex) {
 
         var fieldContributions = fields.stream()
                 .sorted(Comparator.comparing(Field::getFieldName))
@@ -711,15 +699,64 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                 })
                 .toList();
 
+        // Every field contributed exactly one alternative, so the Cartesian product is a single
+        // tuple. Assembling it directly trades one small ArrayList for the product machinery's two
+        // List.copyOf calls, a LongStream pipeline and a per-tuple immutable list — and this is the
+        // shape of every row of a flat single-valued source, which is the common case.
+        if (isSingleCombination(fieldContributions)) {
+            var singleCombination = new ArrayList<EvaluatedValues>(fieldContributions.size());
+            for (var contribution : fieldContributions) {
+                singleCombination.add(contribution.get(0));
+            }
+            return List.of(mergeEvaluatedValues(singleCombination, stampKey, stampIndex));
+        }
+
         return CartesianProduct.listCartesianProduct(fieldContributions).stream()
-                .map(DefaultLogicalViewEvaluator::mergeEvaluatedValues)
+                .map(parts -> mergeEvaluatedValues(parts, stampKey, stampIndex))
                 .toList();
     }
 
+    /**
+     * Returns whether every field contributed exactly one alternative, in which case the Cartesian
+     * product over the contributions is a single tuple. Vacuously true for no contributions at all
+     * — a view without fields yields exactly one (empty) row, matching the product's single empty
+     * tuple.
+     */
+    private static boolean isSingleCombination(List<List<EvaluatedValues>> fieldContributions) {
+        // Plain loop rather than a stream: this runs once per source record.
+        for (var contribution : fieldContributions) {
+            if (contribution.size() != 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static EvaluatedValues mergeEvaluatedValues(List<EvaluatedValues> parts) {
-        var mergedValues = new LinkedHashMap<String, Object>();
-        var mergedRefForms = new LinkedHashMap<String, ReferenceFormulation>();
-        var mergedNaturalDatatypes = new LinkedHashMap<String, IRI>();
+        return mergeEvaluatedValues(parts, null, 0);
+    }
+
+    /**
+     * Merges the given parts into one row, optionally stamping {@code stampKey} onto the merged
+     * values and natural datatypes. Stamping happens after the merge so the key lands last in
+     * insertion order — and, when a part already carries it, keeps that part's position.
+     */
+    private static EvaluatedValues mergeEvaluatedValues(List<EvaluatedValues> parts, String stampKey, int stampIndex) {
+        var stampSlots = stampKey != null ? 1 : 0;
+        var valueCount = stampSlots;
+        var refFormCount = 0;
+        var datatypeCount = stampSlots;
+        // Plain loop rather than a stream: this runs once per emitted row, and pre-sizing the three
+        // maps is only worth it if counting the entries costs nothing but the walk itself.
+        for (var ev : parts) {
+            valueCount += ev.values().size();
+            refFormCount += ev.referenceFormulations().size();
+            datatypeCount += ev.naturalDatatypes().size();
+        }
+
+        var mergedValues = new LinkedHashMap<String, Object>(mapCapacity(valueCount));
+        var mergedRefForms = new LinkedHashMap<String, ReferenceFormulation>(mapCapacity(refFormCount));
+        var mergedNaturalDatatypes = new LinkedHashMap<String, IRI>(mapCapacity(datatypeCount));
         // Preserve the source evaluation from the first part that has one (typically the child)
         ExpressionEvaluation sourceEval = null;
         for (var ev : parts) {
@@ -730,7 +767,25 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                 sourceEval = ev.sourceEvaluation();
             }
         }
+
+        if (stampKey != null) {
+            mergedValues.put(stampKey, stampIndex);
+            mergedNaturalDatatypes.put(stampKey, XSD.INTEGER);
+        }
+
         return new EvaluatedValues(mergedValues, mergedRefForms, mergedNaturalDatatypes, sourceEval);
+    }
+
+    /**
+     * Initial capacity for a {@link LinkedHashMap} that must hold {@code size} entries without
+     * resizing at the default 0.75 load factor. This reproduces {@code
+     * LinkedHashMap.newLinkedHashMap(int)}, which is a Java 19+ API while this module targets Java
+     * 17 bytecode. Rounding up without adding a slot is deliberate: a map holds exactly {@code
+     * capacity * 0.75} entries before it grows, so any extra costs a table doubling at every size
+     * where the quotient lands on a power of two.
+     */
+    private static int mapCapacity(int size) {
+        return (int) Math.ceil(size / 0.75d);
     }
 
     private static List<EvaluatedValues> stampIndexOnSubRecords(
@@ -744,18 +799,9 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                 .boxed()
                 .flatMap(i -> {
                     var subExprEval = nestedFactory.apply(subRecords.get(i));
-                    return evaluateFields(nestedFields, subExprEval, subPrefix, fieldCtx).stream()
-                            .map(ev -> withIndex(ev, iterableIndexKey, i));
+                    return evaluateFields(nestedFields, subExprEval, subPrefix, fieldCtx, iterableIndexKey, i).stream();
                 })
                 .toList();
-    }
-
-    private static EvaluatedValues withIndex(EvaluatedValues ev, String indexKey, int index) {
-        var values = new LinkedHashMap<>(ev.values());
-        values.put(indexKey, index);
-        var datatypes = new LinkedHashMap<>(ev.naturalDatatypes());
-        datatypes.put(indexKey, XSD.INTEGER);
-        return new EvaluatedValues(values, ev.referenceFormulations(), datatypes, ev.sourceEvaluation());
     }
 
     private static EvaluatedValues withSourceEvaluation(EvaluatedValues ev, ExpressionEvaluation sourceEval) {
@@ -764,19 +810,28 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
 
     private static Map<String, IRI> resolveNaturalDatatypes(
             ExpressionField ef, String absoluteName, String indexKey, DatatypeMapper datatypeMapper) {
-        var naturalDatatypes = new LinkedHashMap<String, IRI>();
-
-        // Index keys always have xsd:integer natural datatype
-        naturalDatatypes.put(indexKey, XSD.INTEGER);
-
         // Natural datatypes are only resolved for reference expressions. Templates combine multiple
         // expressions (no single source datatype applies) and constants are string literals with no
-        // source-determined datatype.
-        if (ef.getReference() != null) {
-            datatypeMapper.apply(ef.getReference()).ifPresent(iri -> naturalDatatypes.put(absoluteName, iri));
+        // source-determined datatype. The Optional is unwrapped by branching rather than mapped:
+        // a lambda here would allocate a capturing instance on every field of every record.
+        var reference = ef.getReference();
+        if (reference != null) {
+            var naturalDatatype = datatypeMapper.apply(reference);
+            if (naturalDatatype.isPresent()) {
+                // Two entries: a LinkedHashMap with the index key inserted first. Map.of(k1, v1,
+                // k2, v2) randomizes iteration order per JVM run, and this map is putAll-ed into
+                // the merged natural-datatype map, where insertion order is observable.
+                var naturalDatatypes = new LinkedHashMap<String, IRI>(mapCapacity(2));
+                naturalDatatypes.put(indexKey, XSD.INTEGER);
+                naturalDatatypes.put(absoluteName, naturalDatatype.get());
+                return naturalDatatypes;
+            }
         }
 
-        return naturalDatatypes;
+        // Index keys always have xsd:integer natural datatype. When that is the only entry — the
+        // case for every field of a source that reports no natural datatypes — a one-entry
+        // immutable map suffices; its iteration order is trivially deterministic.
+        return Map.of(indexKey, XSD.INTEGER);
     }
 
     private static List<EvaluatedValues> evaluateIterableField(

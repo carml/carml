@@ -2,6 +2,7 @@ package io.carml.logicalview;
 
 import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.model.ReferenceFormulation;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -84,6 +85,11 @@ public interface ViewIteration {
      * implementations and tests in sibling modules that need to materialize iterations without
      * accessing the package-private default implementation directly.
      *
+     * <p>The given maps are defensively copied, because this is the public boundary and the caller
+     * keeps ownership of what it passed in — mutating those maps afterward must not be visible
+     * through the returned iteration. The package-private constructor instead takes ownership of
+     * the maps handed to it; that is what keeps the evaluator's per-row path copy-free.
+     *
      * @param index the iteration index
      * @param values the field values keyed by absolute name
      * @param referenceFormulations per-field reference formulations
@@ -95,6 +101,9 @@ public interface ViewIteration {
             Map<String, Object> values,
             Map<String, ReferenceFormulation> referenceFormulations,
             Map<String, IRI> naturalDatatypes) {
-        return new DefaultViewIteration(index, values, referenceFormulations, naturalDatatypes);
+        // LinkedHashMap rather than Map.copyOf for the values: null values are legal here (left
+        // join no-match fields) and insertion order is part of the contract.
+        return new DefaultViewIteration(
+                index, new LinkedHashMap<>(values), Map.copyOf(referenceFormulations), Map.copyOf(naturalDatatypes));
     }
 }

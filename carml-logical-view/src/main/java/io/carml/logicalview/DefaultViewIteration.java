@@ -43,6 +43,22 @@ class DefaultViewIteration implements ViewIteration, Serializable {
         this(index, values, referenceFormulations, naturalDatatypes, null);
     }
 
+    /**
+     * Takes ownership of the given maps: they are stored by reference rather than copied, which is
+     * what keeps the evaluator's per-row path free of a second copy of each map.
+     *
+     * <p>The invariant this rests on is <em>not</em> that each caller has just built the maps — the
+     * evaluator's main call site hands over maps that were built several operators upstream and stay
+     * reachable from their {@code EvaluatedValues} (and, on the same-source parent path, from a
+     * materialized child list that outlives the row). It is that <b>no code in the evaluator ever
+     * mutates a map once it has been placed in an {@code EvaluatedValues}</b>: every derivation —
+     * {@code mergeEvaluatedValues}, {@code projectToViewIteration}, {@code extendWithNullJoinFields},
+     * {@code matchAndExtendAggregating} — builds fresh maps instead. Sharing a map between a row and
+     * its source is therefore safe; mutating one would not be.
+     *
+     * <p>External callers go through {@link ViewIteration#of}, which copies first because it cannot
+     * make that assumption about a caller it does not control.
+     */
     DefaultViewIteration(
             int index,
             Map<String, Object> values,
@@ -50,10 +66,16 @@ class DefaultViewIteration implements ViewIteration, Serializable {
             Map<String, IRI> naturalDatatypes,
             ExpressionEvaluation sourceEvaluation) {
         this.index = index;
-        // Use Collections.unmodifiableMap to support null values (left join no-match fields)
-        this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
-        this.referenceFormulations = Map.copyOf(referenceFormulations);
-        this.naturalDatatypes = Map.copyOf(naturalDatatypes);
+        // Wrapped rather than copied via Map.copyOf, which rejects the null values that left-join
+        // no-match fields carry. The wrapper is kept because getKeys() hands this map's key set to
+        // callers, so it is the one map that escapes the class.
+        this.values = Collections.unmodifiableMap(values);
+        // The other two are stored bare. No accessor returns them — getFieldReferenceFormulation and
+        // getNaturalDatatype hand back an Optional of a single entry — so a wrapper would guard
+        // nothing observable while costing an allocation per row, which is what this class exists to
+        // avoid. Add wrappers here if either map ever becomes reachable from a public accessor.
+        this.referenceFormulations = referenceFormulations;
+        this.naturalDatatypes = naturalDatatypes;
         this.sourceEvaluation = sourceEvaluation;
     }
 

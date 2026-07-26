@@ -4559,7 +4559,7 @@ class DefaultLogicalViewEvaluatorTest {
 
     @Test
     void resolveIndexValue_integer_returnsIntValue() {
-        // The contract: INDEX_KEY normally holds an Integer assigned via #withIndex.
+        // The contract: INDEX_KEY normally holds an Integer stamped during field evaluation.
         assertThat(DefaultLogicalViewEvaluator.resolveIndexValue(42)).isEqualTo(42);
     }
 

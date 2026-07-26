@@ -1,5 +1,11 @@
 package io.carml.engine.rdf;
 
+import static io.carml.engine.rdf.util.CollectionResults.appendScopedCollectionResults;
+import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
+import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
+import static io.carml.util.LogUtil.exception;
+import static io.carml.util.LogUtil.log;
+
 import io.carml.engine.MappedValue;
 import io.carml.engine.MappingResult;
 import io.carml.engine.TermGenerator;
@@ -9,6 +15,10 @@ import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.model.SubjectMap;
 import io.carml.model.TriplesMap;
 import io.carml.output.NTriplesTermEncoder;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -20,17 +30,6 @@ import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.ValueFactory;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 import reactor.core.publisher.Flux;
-
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
-import static io.carml.engine.rdf.util.CollectionResults.appendScopedCollectionResults;
-import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
-import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
-import static io.carml.util.LogUtil.exception;
-import static io.carml.util.LogUtil.log;
 
 @Slf4j
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
