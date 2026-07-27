@@ -22,9 +22,128 @@ import org.eclipse.rdf4j.model.Resource;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.ValueFactory;
+import reactor.core.publisher.Flux;
 
 @UtilityClass
 public class MappedStatements {
+
+    /**
+     * Wraps {@link #streamCartesianProductMappedStatements} in a {@link Flux}, bypassing the stream
+     * pipeline when the product is a single statement.
+     *
+     * <p>The statement, and any {@code statementConsumers} side effect, is produced on subscription.
+     * Empty subjects, predicates or objects take the general path and surface its
+     * {@link ModelsException} as an {@code onError}.
+     *
+     * @return a {@link Flux} of the product's mapped statements
+     */
+    @SafeVarargs
+    public static Flux<MappingResult<Statement>> cartesianProductMappedStatementsFlux(
+            Set<MappedValue<Resource>> mappedSubjects,
+            Set<MappedValue<IRI>> mappedPredicates,
+            List<MappedValue<? extends Value>> mappedObjects,
+            Set<MappedValue<Resource>> mappedGraphs,
+            UnaryOperator<Resource> graphModifier,
+            ValueFactory valueFactory,
+            Consumer<Statement>... statementConsumers) {
+        // Mirrors the stream variant's branch: with no graphs the product yields one statement per
+        // (subject, predicate, object), with a null graph.
+        var graphsMultiply = !mappedGraphs.isEmpty();
+
+        if (isSingleCombination(mappedSubjects, mappedPredicates, mappedObjects, mappedGraphs, graphsMultiply)) {
+            var subject = only(mappedSubjects);
+            var predicate = only(mappedPredicates);
+            var object = mappedObjects.get(0);
+            var graph = graphsMultiply ? only(mappedGraphs) : null;
+
+            return Flux.defer(() -> Flux.just(createMappedStatement(
+                    subject, predicate, object, graph, graphModifier, valueFactory, statementConsumers)));
+        }
+
+        return Flux.fromStream(() -> streamCartesianProductMappedStatements(
+                mappedSubjects,
+                mappedPredicates,
+                mappedObjects,
+                mappedGraphs,
+                graphModifier,
+                valueFactory,
+                statementConsumers));
+    }
+
+    /**
+     * Wraps {@link #streamCartesianProductBytes} in a {@link Flux}, bypassing the stream pipeline
+     * when the product is a single line.
+     *
+     * <p>The append happens on subscription, not at assembly. That is load-bearing: one encoder
+     * buffer is shared by every byte source of a mapping, so an eager append would interleave this
+     * line ahead of sources concatenated before it and break byte-identity.
+     *
+     * @return a {@link Flux} of encoded byte arrays (lines in line mode, chunks in chunk mode),
+     *     empty for an append that leaves the chunk unfilled
+     */
+    public static Flux<byte[]> cartesianProductBytesFlux(
+            Set<MappedValue<Resource>> mappedSubjects,
+            Set<MappedValue<IRI>> mappedPredicates,
+            List<MappedValue<? extends Value>> mappedObjects,
+            Set<MappedValue<Resource>> mappedGraphs,
+            UnaryOperator<Resource> graphModifier,
+            NTriplesTermEncoder encoder,
+            boolean includeGraph) {
+        // N-Triples output ignores graphs altogether, so they do not multiply the product there.
+        var emitsGraphField = includeGraph && !mappedGraphs.isEmpty();
+
+        if (isSingleCombination(mappedSubjects, mappedPredicates, mappedObjects, mappedGraphs, emitsGraphField)) {
+            var subject = only(mappedSubjects).getValue();
+            var predicate = only(mappedPredicates).getValue();
+            var object = mappedObjects.get(0).getValue();
+            // Branch on the flag, not on the term being null: which encoder method the stream
+            // variant calls depends only on whether graphs are a dimension.
+            var graph = emitsGraphField ? only(mappedGraphs).getValue() : null;
+
+            return Flux.defer(() -> {
+                if (emitsGraphField) {
+                    encoder.appendNQuad(subject, predicate, object, graphModifier.apply(graph));
+                } else {
+                    encoder.appendNTriple(subject, predicate, object);
+                }
+
+                var chunk = encoder.takeChunkIfFull();
+                return chunk == null ? Flux.empty() : Flux.just(chunk);
+            });
+        }
+
+        return Flux.fromStream(() -> streamCartesianProductBytes(
+                mappedSubjects, mappedPredicates, mappedObjects, mappedGraphs, graphModifier, encoder, includeGraph));
+    }
+
+    /**
+     * Whether the product is a single combination. {@code graphsMultiply} says whether graphs are a
+     * dimension of the product at all — they are not for N-Triples output.
+     */
+    private static boolean isSingleCombination(
+            Set<?> mappedSubjects,
+            Set<?> mappedPredicates,
+            List<?> mappedObjects,
+            Set<?> mappedGraphs,
+            boolean graphsMultiply) {
+        return mappedSubjects.size() == 1
+                && mappedPredicates.size() == 1
+                && mappedObjects.size() == 1
+                && (!graphsMultiply || mappedGraphs.size() == 1);
+    }
+
+    private static <T> T only(Set<T> values) {
+        return values.iterator().next();
+    }
+
+    private static void requireNonEmptyTerms(
+            Set<?> mappedSubjects, Set<?> mappedPredicates, List<?> mappedObjects, String product) {
+        if (mappedSubjects.isEmpty() || mappedPredicates.isEmpty() || mappedObjects.isEmpty()) {
+            throw new ModelsException(
+                    "Could not create cartesian product %s because at least one of subjects, predicates or objects was empty."
+                            .formatted(product));
+        }
+    }
 
     /** Produces the cartesian product of subjects x predicates x objects x graphs. */
     public static Stream<MappingResult<Statement>> streamCartesianProductMappedStatements(
@@ -45,10 +164,7 @@ public class MappedStatements {
             UnaryOperator<Resource> graphModifier,
             ValueFactory valueFactory,
             Consumer<Statement>... statementConsumers) {
-        if (mappedSubjects.isEmpty() || mappedPredicates.isEmpty() || mappedObjects.isEmpty()) {
-            throw new ModelsException("Could not create cartesian product statements because at least one of subjects,"
-                    + " predicates or objects was empty.");
-        }
+        requireNonEmptyTerms(mappedSubjects, mappedPredicates, mappedObjects, "statements");
 
         if (mappedGraphs.isEmpty()) {
             return mappedSubjects.stream()
@@ -107,10 +223,7 @@ public class MappedStatements {
             UnaryOperator<Resource> graphModifier,
             NTriplesTermEncoder encoder,
             boolean includeGraph) {
-        if (mappedSubjects.isEmpty() || mappedPredicates.isEmpty() || mappedObjects.isEmpty()) {
-            throw new ModelsException("Could not create cartesian product bytes because at least one of subjects,"
-                    + " predicates or objects was empty.");
-        }
+        requireNonEmptyTerms(mappedSubjects, mappedPredicates, mappedObjects, "bytes");
 
         if (!includeGraph || mappedGraphs.isEmpty()) {
             return mappedSubjects.stream()

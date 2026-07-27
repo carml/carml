@@ -1,8 +1,8 @@
 package io.carml.engine.rdf;
 
 import static io.carml.engine.rdf.util.CollectionResults.appendScopedCollectionResults;
-import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
-import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
+import static io.carml.engine.rdf.util.MappedStatements.cartesianProductBytesFlux;
+import static io.carml.engine.rdf.util.MappedStatements.cartesianProductMappedStatementsFlux;
 import static io.carml.util.LogUtil.exception;
 import static io.carml.util.LogUtil.log;
 
@@ -18,16 +18,12 @@ import io.carml.output.NTriplesTermEncoder;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
-import org.eclipse.rdf4j.model.Resource;
-import org.eclipse.rdf4j.model.Statement;
-import org.eclipse.rdf4j.model.Value;
-import org.eclipse.rdf4j.model.ValueFactory;
+import org.eclipse.rdf4j.model.*;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 import reactor.core.publisher.Flux;
 
@@ -35,12 +31,18 @@ import reactor.core.publisher.Flux;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class RdfSubjectMapper {
 
+    /** Every type statement's predicate is {@code rdf:type}, so the singleton set is shared. */
+    private static final Set<MappedValue<IRI>> RDF_TYPE_PREDICATE = Set.of(RdfMappedValue.of(RDF.TYPE));
+
     @NonNull
     private final TermGenerator<Resource> subjectGenerator;
 
     private final Set<TermGenerator<Resource>> graphGenerators;
 
     private final Set<MappedValue<? extends Value>> classes;
+
+    /** {@link #classes} as a list, converted once because the product factories take a list. */
+    private final List<MappedValue<? extends Value>> classList;
 
     @NonNull
     private final ValueFactory valueFactory;
@@ -75,6 +77,7 @@ public class RdfSubjectMapper {
                 subjectGenerator,
                 RdfTriplesMapper.createGraphGenerators(subjectMap.getGraphMaps(), rdfTermGeneratorFactory),
                 classes,
+                List.copyOf(classes),
                 rdfMapperConfig.getValueFactorySupplier().get());
     }
 
@@ -110,6 +113,7 @@ public class RdfSubjectMapper {
                 subjectGenerator,
                 RdfTriplesMapper.createGraphGenerators(subjectMap.getGraphMaps(), rdfTermGeneratorFactory),
                 Set.of(),
+                List.of(),
                 rdfMapperConfig.getValueFactorySupplier().get());
     }
 
@@ -210,46 +214,42 @@ public class RdfSubjectMapper {
                     subjects.stream().map(MappedValue::getValue).toList());
         }
 
-        Stream<MappingResult<Statement>> typeStatementStream = streamCartesianProductMappedStatements(
+        return cartesianProductMappedStatementsFlux(
                 subjects,
-                Set.of(RdfMappedValue.of(RDF.TYPE)),
-                List.copyOf(classes),
+                RDF_TYPE_PREDICATE,
+                classList,
                 graphs,
                 RdfTriplesMapper.defaultGraphModifier,
                 valueFactory,
                 RdfTriplesMapper.logAddStatements);
-
-        return Flux.fromStream(typeStatementStream);
     }
 
     /**
-     * Appends rdf:type statements directly to the encoder buffer, bypassing Statement object
-     * creation, and streams whatever chunks the encoder makes ready (one line per type statement in
-     * line mode). Returns an empty stream if no classes are defined on this subject map.
+     * Appends rdf:type statements directly to the encoder buffer, bypassing Statement creation, and
+     * emits whatever chunks the encoder makes ready. Empty if this subject map declares no classes.
      *
-     * <p>The stream is lazy — appends happen as it is consumed. Callers sharing one encoder buffer
-     * across several byte sources must subscribe in emission order to preserve byte-identity, so
-     * this must not be eagerly collected ahead of the collection/POM byte sources.
+     * <p>Appends happen on subscription, so callers sharing one encoder buffer must subscribe in
+     * emission order to preserve byte-identity.
      *
      * @param subjects the evaluated subject terms
      * @param graphs the evaluated graph terms
      * @param encoder the encoder to append to
      * @param includeGraph whether to include the graph field in encoded output
-     * @return a lazy stream of encoded byte arrays (lines in line mode, chunks in chunk mode)
+     * @return a lazy flux of encoded byte arrays (lines in line mode, chunks in chunk mode)
      */
-    Stream<byte[]> streamTypeStatementChunks(
+    Flux<byte[]> typeStatementChunksFlux(
             Set<MappedValue<Resource>> subjects,
             Set<MappedValue<Resource>> graphs,
             NTriplesTermEncoder encoder,
             boolean includeGraph) {
         if (classes.isEmpty() || subjects.isEmpty()) {
-            return Stream.empty();
+            return Flux.empty();
         }
 
-        return streamCartesianProductBytes(
+        return cartesianProductBytesFlux(
                 subjects,
-                Set.of(RdfMappedValue.of(RDF.TYPE)),
-                List.copyOf(classes),
+                RDF_TYPE_PREDICATE,
+                classList,
                 graphs,
                 RdfTriplesMapper.defaultGraphModifier,
                 encoder,

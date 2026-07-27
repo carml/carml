@@ -2,8 +2,8 @@ package io.carml.engine.rdf;
 
 import static io.carml.engine.rdf.util.CollectionResults.appendScopedCollectionResults;
 import static io.carml.engine.rdf.util.CollectionResults.scopedCollectionResult;
-import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductBytes;
-import static io.carml.engine.rdf.util.MappedStatements.streamCartesianProductMappedStatements;
+import static io.carml.engine.rdf.util.MappedStatements.cartesianProductBytesFlux;
+import static io.carml.engine.rdf.util.MappedStatements.cartesianProductMappedStatementsFlux;
 import static io.carml.util.Fluxes.concatSequential;
 import static io.carml.util.LogUtil.exception;
 import static io.carml.util.LogUtil.log;
@@ -319,14 +319,14 @@ public class RdfPredicateObjectMapper {
 
         if (!pom.regularObjects().isEmpty()) {
             pom.subjectsAndAllGraphs().entrySet().stream()
-                    .map(entry -> Flux.fromStream(streamCartesianProductMappedStatements(
+                    .map(entry -> cartesianProductMappedStatementsFlux(
                             entry.getKey(),
                             pom.predicates(),
                             pom.regularObjects(),
                             entry.getValue(),
                             RdfTriplesMapper.defaultGraphModifier,
                             valueFactory,
-                            RdfTriplesMapper.logAddStatements)))
+                            RdfTriplesMapper.logAddStatements))
                     .forEach(statementFluxes::add);
         }
 
@@ -522,14 +522,14 @@ public class RdfPredicateObjectMapper {
                                         + "Mergeable collections must be handled via the eager accumulator path."));
                     }
                     var perObjectFluxes = subjectsAndAllGraphs.entrySet().stream()
-                            .map(entry -> Flux.fromStream(() -> streamCartesianProductMappedStatements(
+                            .map(entry -> cartesianProductMappedStatementsFlux(
                                     entry.getKey(),
                                     predicates,
                                     List.of(obj),
                                     entry.getValue(),
                                     RdfTriplesMapper.defaultGraphModifier,
                                     valueFactory,
-                                    RdfTriplesMapper.logAddStatements)))
+                                    RdfTriplesMapper.logAddStatements))
                             .toList();
 
                     var linkTriples = concatSequential(perObjectFluxes);
@@ -585,14 +585,14 @@ public class RdfPredicateObjectMapper {
             for (var entry : pom.subjectsAndAllGraphs().entrySet()) {
                 var subjects = entry.getKey();
                 var graphs = entry.getValue();
-                fluxes.add(Flux.fromStream(() -> streamCartesianProductBytes(
+                fluxes.add(cartesianProductBytesFlux(
                         subjects,
                         pom.predicates(),
                         pom.regularObjects(),
                         graphs,
                         RdfTriplesMapper.defaultGraphModifier,
                         encoder,
-                        includeGraph)));
+                        includeGraph));
             }
         }
 
@@ -691,14 +691,14 @@ public class RdfPredicateObjectMapper {
                                         + "Mergeable collections must be handled via the eager accumulator path."));
                     }
                     var perObjectByteFluxes = subjectsAndAllGraphs.entrySet().stream()
-                            .map(entry -> Flux.fromStream(() -> streamCartesianProductBytes(
+                            .map(entry -> cartesianProductBytesFlux(
                                     entry.getKey(),
                                     predicates,
                                     List.of(obj),
                                     entry.getValue(),
                                     RdfTriplesMapper.defaultGraphModifier,
                                     encoder,
-                                    includeGraph)))
+                                    includeGraph))
                             .toList();
 
                     var linkBytes = concatSequential(perObjectByteFluxes);

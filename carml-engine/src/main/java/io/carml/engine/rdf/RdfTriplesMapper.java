@@ -7,19 +7,7 @@ import static io.carml.util.LogUtil.log;
 import static io.carml.vocab.Rdf.Rr;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
-import io.carml.engine.ByteMappingResult;
-import io.carml.engine.FieldOrigin;
-import io.carml.engine.MappedValue;
-import io.carml.engine.MappingError;
-import io.carml.engine.MappingExecutionObserver;
-import io.carml.engine.MappingResult;
-import io.carml.engine.MergeableMappingResult;
-import io.carml.engine.NoOpObserver;
-import io.carml.engine.NonExistentReferenceException;
-import io.carml.engine.ResolvedMapping;
-import io.carml.engine.TermGenerator;
-import io.carml.engine.TriplesMapper;
-import io.carml.engine.TriplesMapperException;
+import io.carml.engine.*;
 import io.carml.logicalsourceresolver.DatatypeMapper;
 import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.logicalsourceresolver.LogicalSourceRecord;
@@ -27,19 +15,10 @@ import io.carml.logicalsourceresolver.LogicalSourceResolver;
 import io.carml.logicalview.ViewIteration;
 import io.carml.logicalview.ViewIterationExpressionEvaluation;
 import io.carml.logicalview.ViewIterationExpressionEvaluationException;
-import io.carml.model.GraphMap;
-import io.carml.model.LogicalSource;
-import io.carml.model.RefObjectMap;
-import io.carml.model.SubjectMap;
-import io.carml.model.TriplesMap;
+import io.carml.model.*;
 import io.carml.output.NTriplesTermEncoder;
 import io.carml.vocab.Rdf.Rml;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
@@ -642,13 +621,10 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         var graphs = terms.graphs();
 
         if (subjectMapper.hasClasses()) {
-            // Append type statements lazily, in emission order. The encoder's chunk buffer is
-            // shared across all byte sources for this mapping; encoding type statements eagerly
-            // here would interleave their bytes ahead of the lazily-appended collection/POM
-            // bytes and break byte-identity (reachable with multiple subject maps). Deferring via
-            // fromStream keeps appends in the same order the fluxes are concatenated below.
-            byteFluxes.add(Flux.fromStream(
-                    () -> subjectMapper.streamTypeStatementChunks(subjects, graphs, encoder, includeGraph)));
+            // The flux is deferred, so its appends land in concat order. Encoding type statements
+            // eagerly here would interleave their bytes ahead of the collection/POM bytes and break
+            // byte-identity (reachable with multiple subject maps).
+            byteFluxes.add(subjectMapper.typeStatementChunksFlux(subjects, graphs, encoder, includeGraph));
         }
 
         // Handle collection subjects (RdfList/RdfContainer) -- encode their Statements.
@@ -663,9 +639,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         // RdfListOrContainerGenerator — but out of scope for the churn work; not a regression.
         for (var subject : subjects) {
             // Scoped to this subject map's graphs, matching RdfSubjectMapper.map on the statement
-            // path. RMLTC-CC-0010-Lista pins the semantics for the gather-object case: a collection's
-            // structural triples (rdf:first/rdf:rest, or rdf:type + rdf:_n) belong in the graph, not
-            // the default graph. This path emitted them unscoped until Task 10.25.
+            // path.
             //
             // The graph terms themselves are deliberately NOT scanned for collections the way
             // RdfSubjectMapper.map scans them: GraphMap extends TermMap, not GatherMap, so
