@@ -21,7 +21,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Mechanism-proof benchmark for Task 10.5: chunked byte emission removes the per-line {@code byte[]}
+ * Mechanism-proof benchmark for chunked byte emission, which removes the per-line {@code byte[]}
  * allocation (and the per-line Reactor traversal) on the N-Triples byte pipeline. Maps a 1M-row
  * single-TriplesMap CSV via {@code mapToNTriplesBytes} in line mode and chunk mode and compares
  * wall time and heap allocation (via {@link ThreadMXBean#getTotalThreadAllocatedBytes()}, a precise

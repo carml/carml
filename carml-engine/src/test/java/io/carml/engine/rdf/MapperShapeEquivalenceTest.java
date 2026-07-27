@@ -280,19 +280,18 @@ class MapperShapeEquivalenceTest {
      * Raw byte identity between line mode and chunk mode, unsorted and unmasked — the one assertion
      * here that is sensitive to <em>emission order</em>.
      *
-     * <p>The comparison above sorts, so it inherits Task 10.5's documented blind spot rather than
+     * <p>The comparison above sorts, so it inherits that comparison's blind spot rather than
      * closing it: a regression that reorders the byte path's appends into the encoder's shared chunk
      * buffer is invisible to it, and invisible in principle to any byte-vs-statement comparison,
      * because the statement arm merges and has no defined order to compare against. Driving one
      * mapping through both encoder modes does have a defined order, and the two must agree byte for
-     * byte — which is exactly the guard the lazy {@code streamTypeStatementChunks} /
-     * {@code Flux.fromStream(supplier)} construction exists to satisfy.
+     * byte — which is exactly the guard the lazy {@code typeStatementChunksFlux} / deferred-source
+     * construction exists to satisfy.
      *
      * <p>Restricted to shapes with a single subject map and a single predicate-object map:
      * {@code predicateObjectMappers} and {@code subjectMappers} are built from identity-hashed
      * {@code Set}s, so two mapper instances over a wider mapping order their sources differently and
-     * the difference is a test artefact rather than a defect. Same confound, same remedy, as Task
-     * 10.5's own byte-identity case.
+     * the difference is a test artefact rather than a defect.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("singleSourceShapes")

@@ -118,14 +118,11 @@ public class TargetWriterFactory {
      * Resolves a W3C Formats namespace IRI directly to the bare serializer format token expected by
      * {@link RdfSerializerFactory}.
      *
-     * <p><strong>Behavior change vs. Task 7.7:</strong> previously, IRIs in the Formats namespace
-     * that were not in the lookup table produced a warning and silently fell back to N-Quads. Now
-     * any unknown IRI — whether in the Formats namespace (e.g. {@code formats:RDF_JSON}, or any
+     * <p>Any unknown IRI — whether in the Formats namespace (e.g. {@code formats:RDF_JSON}, or any
      * future addition we have not mapped) or outside it (not a valid {@code rml:serialization}
-     * value) — causes an {@link IllegalArgumentException} to be thrown. Failing fast at
-     * configuration time is the right call now that the {@link RdfSerializerFactory} SPI rejects
-     * bad tokens at runtime anyway, and it surfaces configuration mistakes before any file is
-     * opened.
+     * value) — throws {@link IllegalArgumentException} rather than falling back to a default.
+     * The {@link RdfSerializerFactory} SPI rejects bad tokens at runtime anyway, so failing at
+     * configuration time surfaces the mistake before any file is opened.
      *
      * @param serialization the format IRI (e.g. {@code http://www.w3.org/ns/formats/N-Triples}),
      *     or {@code null} to use the default N-Quads token

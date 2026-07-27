@@ -183,7 +183,7 @@ class TargetRouterTest {
         // Given - simulate multiple reactive threads racing on onMappingStart.
         // Before the synchronized lifecycle lock was introduced, two threads could both pass the
         // "already opened?" check before either set the flag and both call writer.open(), which
-        // now (Task 7.7) throws IllegalStateException on double-open. This test guards the race.
+        // throws IllegalStateException on double-open. This test guards the race.
         var target = mock(LogicalTarget.class);
         var targetWriter = mock(TargetWriter.class);
 
@@ -367,7 +367,7 @@ class TargetRouterTest {
     // explicit double-close on the router is the behavior under test
     void close_calledTwice_onlyClosesOnce() {
         // Given - verifies the router's close() is idempotent at its own layer (the individual
-        // TargetWriter.close() contract is already idempotent per Task 7.7, but the router should
+        // TargetWriter.close() contract is already idempotent, but the router should
         // not trigger duplicate close() calls via its own state machine).
         var target = mock(LogicalTarget.class);
         var targetWriter = mock(TargetWriter.class);
@@ -626,7 +626,7 @@ class TargetRouterTest {
     void onStatementGenerated_afterClose_propagatesWriterException() {
         // Given - the router does not guard onStatementGenerated against post-close state. Writes
         // are delegated to the underlying TargetWriter, whose write() throws IllegalStateException
-        // when invoked after close per the Task 7.7 contract. Pin this behavior so it does not
+        // when invoked after close. Pin this behavior so it does not
         // regress into silent drops
         var logicalTarget = mock(LogicalTarget.class);
         var targetWriter = mock(TargetWriter.class);

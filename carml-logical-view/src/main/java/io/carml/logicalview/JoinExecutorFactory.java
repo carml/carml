@@ -40,7 +40,7 @@ public interface JoinExecutorFactory {
 
     /**
      * Returns the default in-memory factory backed by {@link InMemoryJoinExecutor}. Drains parents
-     * to a HashMap probe table; same memory profile as the pre-Task-6.41 evaluator.
+     * to a HashMap probe table; the entire parent stream is materialized in heap.
      *
      * @return an in-memory join executor factory
      */

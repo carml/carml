@@ -71,14 +71,14 @@ import reactor.core.publisher.Flux;
  *       declares no graph maps.
  * </ul>
  *
- * <p>The shape is the KROWN-like flat mapping benchmark scenario S1 runs: one TriplesMap, five
- * predicate-object maps, constant predicates, one reference object each, no graph maps.
+ * <p>The shape is a flat mapping: one TriplesMap, five predicate-object maps, constant predicates,
+ * one reference object each, no graph maps.
  *
  * <p>Each scenario is measured twice:
  *
  * <ul>
  *   <li><b>evaluate + assemble</b> — build the record's flux and discard it. This is the isolating
- *       metric: it is exactly the per-record collection churn this task removes, without the
+ *       metric: it is exactly the per-record collection churn the hoisting removes, without the
  *       cartesian-product statement production that both arms pay identically and that would
  *       otherwise swamp the delta (end-to-end allocation is roughly 11 KB per triple).
  *   <li><b>+ drain</b> — additionally subscribe and consume every statement, so the figure is the

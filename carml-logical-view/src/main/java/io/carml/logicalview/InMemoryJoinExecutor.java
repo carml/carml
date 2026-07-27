@@ -9,7 +9,7 @@ import reactor.core.publisher.Mono;
 /**
  * Default {@link JoinExecutor} that drains parents into a {@link HashMapJoinIndex} probe table,
  * then emits one {@link MatchedRow} per child by looking up the child's join key. Same memory
- * profile as the pre-Task-6.41 evaluator path — the entire parent stream is materialized in heap.
+ * profile as the original evaluator path — the entire parent stream is materialized in heap.
  *
  * <p>Used when the user has not opted in to spillable joins. For large parent streams that exceed
  * heap, see {@code DuckDbJoinExecutor} in the {@code carml-logical-view-join-duckdb} module.

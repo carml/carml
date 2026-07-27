@@ -630,13 +630,6 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         // Handle collection subjects (RdfList/RdfContainer) -- encode their Statements.
         // Flux.from(collResult.getResults()) is safe: RdfList/RdfContainer build statements
         // lazily on demand via a synchronous Stream (no scheduler-crossing).
-        //
-        // Known divergence from the statement path, carried over unchanged from before this method
-        // existed: RdfSubjectMapper.map scopes a collection subject to the subject graphs via
-        // withGraphs(graphs), and this does not, so a gather subject map combined with a subject
-        // graph map emits its structural triples in the default graph here. Reachable — SubjectMap
-        // extends GatherMap and RdfTermGeneratorFactory routes a subject map with rml:gather to
-        // RdfListOrContainerGenerator — but out of scope for the churn work; not a regression.
         for (var subject : subjects) {
             // Scoped to this subject map's graphs, matching RdfSubjectMapper.map on the statement
             // path.

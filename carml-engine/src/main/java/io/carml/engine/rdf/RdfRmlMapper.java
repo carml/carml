@@ -624,7 +624,6 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
 
             // FULL dedup deduplicates byte output line-by-line (distinct(ByteBuffer::wrap) in
             // assembleBytes); chunking would dedup whole chunks instead, so force line mode here.
-            // Task 10.11 revisits the dedup mechanism and may relax this.
             var effectiveByteChunkSize = dedupMode == DedupMode.FULL ? 0 : byteChunkSize;
 
             return new RdfRmlMapper(

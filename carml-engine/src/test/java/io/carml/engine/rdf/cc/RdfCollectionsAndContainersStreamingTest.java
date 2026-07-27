@@ -14,7 +14,7 @@ import reactor.core.publisher.Flux;
 
 /**
  * Regression test for the streaming RDF list/container construction path. These tests guard the
- * Defect-A failure mode of Task 6.68: at production scale the previous implementation built an
+ * intermediate-model failure mode: at production scale the previous implementation built an
  * intermediate {@code LinkedHashModel} of N+1 statements, which carries ~600 bytes/statement of
  * Java object/hash-map overhead and pushed past the JVM heap at {@code -Xmx1g} for N >= 1M.
  *
@@ -226,7 +226,7 @@ class RdfCollectionsAndContainersStreamingTest {
 
     @Test
     void rdfContainer_at1k_doesNotRetainModelOverhead() {
-        // Defect-A behavior was documented as ~600 bytes/statement of LinkedHashModel overhead
+        // The previous implementation paid ~600 bytes/statement of LinkedHashModel overhead
         // beyond the Statement object itself. With streaming, no per-statement overhead is paid,
         // values held are just the gathered Value list. Verify the construction is indeed using
         // the streaming surface (no .getModel()/.size()-style API exists on the result).

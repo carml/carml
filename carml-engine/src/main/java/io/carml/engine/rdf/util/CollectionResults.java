@@ -17,21 +17,10 @@ import org.eclipse.rdf4j.model.Value;
  * Recognizes the collection-valued terms ({@link RdfList}, {@link RdfContainer}) among a record's
  * mapped values, so the {@code instanceof} ladder that does it lives in one place instead of three.
  *
- * <p>There are deliberately <b>two</b> ways to ask, because the engine currently does both and they
- * are not interchangeable:
- *
- * <ul>
- *   <li>{@link #scopedCollectionResult} applies the surrounding graphs via {@code withGraphs}, so
- *       the collection's structural triples land in those graphs. This is what the statement path
- *       does, for subjects and for predicate-object results alike.
- *   <li>{@link #collectionResult} returns the term as-is, unscoped. This is what the byte path does
- *       for collection <em>subjects</em>.
- * </ul>
- *
- * <p>That difference is a known defect, not a design: see Task 10.25 in
- * {@code plans/carml-lv-redesign/epics/10-hot-path-throughput-hardening.md}. It is named here rather
- * than unified so the divergence is visible at the call sites and so fixing it is a one-word change
- * at the one site that has it wrong — collapsing the two would silently change output.
+ * <p>Two variants, kept separate so a call site that does not scope is visible rather than implied:
+ * {@link #scopedCollectionResult} applies the surrounding graphs via {@code withGraphs}, so the
+ * collection's structural triples land in them, while {@link #collectionResult} returns the term
+ * as-is. Both the statement and byte paths scope their collection results.
  */
 @UtilityClass
 public class CollectionResults {

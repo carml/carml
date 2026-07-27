@@ -266,8 +266,7 @@ class TargetWriterFactoryTest {
     @Test
     void createFileWriter_withUnknownFormatsIri_throwsIllegalArgumentException() {
         // Given - a W3C Formats namespace IRI that is not in the lookup table (e.g. a hypothetical
-        // future format). Task 7.8 changed the behavior here: previously this warned and silently
-        // fell back to N-Quads; now it must fail fast at config time
+        // future format). This must fail fast at config time rather than falling back to N-Quads
         var filePath = CarmlFilePath.builder()
                 .path("output.nq")
                 .root(VF.createIRI(RML_NS, "CurrentWorkingDirectory"))
@@ -289,9 +288,8 @@ class TargetWriterFactoryTest {
 
     @Test
     void createFileWriter_withRdfJsonSerialization_throwsIllegalArgumentException() {
-        // Given - RDF/JSON has no corresponding RdfSerializerProvider. Task 7.8 removed the
-        // RDFFormat-based shim; rejection now happens in the IRI -> token resolver (same message
-        // shape as any other unsupported Formats IRI), rather than in a format-specific shim
+        // Given - RDF/JSON has no corresponding RdfSerializerProvider. Rejection happens in the
+        // IRI -> token resolver, with the same message shape as any other unsupported Formats IRI
         var filePath = CarmlFilePath.builder()
                 .path("output.rj")
                 .root(VF.createIRI(RML_NS, "CurrentWorkingDirectory"))

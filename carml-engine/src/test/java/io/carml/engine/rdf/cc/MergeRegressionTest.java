@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 
 /**
- * Regression test for the streaming merge path. Guards Defect-B of Task 6.68: the previous merge
+ * Regression test for the streaming merge path. Guards the quadratic-merge defect: the previous
  * implementation used {@code RDFContainers.extract} on the accumulator's RDF model on every merge,
  * giving O(N²) cost across N pieces. The streaming refactor replaces that with an in-place
  * mutable accumulator: {@code merge} appends to the accumulator's element list in
@@ -29,8 +29,8 @@ import reactor.core.publisher.Flux;
  *   per linking subject/predicate pair).
  * </ul>
  *
- * <p>10,000 cycles × 1 element each is the dominant shape that surfaces the Defect-B asymptote;
- * the documented 100,000-element shape from the task spec is a single-piece scenario covered by
+ * <p>10,000 cycles × 1 element each is the dominant shape that surfaces that asymptote; the
+ * 100,000-element shape is a single-piece scenario covered by
  * {@link RdfCollectionsAndContainersStreamingTest}.
  */
 class MergeRegressionTest {
