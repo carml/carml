@@ -23,7 +23,11 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
-import org.eclipse.rdf4j.model.*;
+import org.eclipse.rdf4j.model.IRI;
+import org.eclipse.rdf4j.model.Resource;
+import org.eclipse.rdf4j.model.Statement;
+import org.eclipse.rdf4j.model.Value;
+import org.eclipse.rdf4j.model.ValueFactory;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 import reactor.core.publisher.Flux;
 
@@ -39,9 +43,11 @@ public class RdfSubjectMapper {
 
     private final Set<TermGenerator<Resource>> graphGenerators;
 
-    private final Set<MappedValue<? extends Value>> classes;
-
-    /** {@link #classes} as a list, converted once because the product factories take a list. */
+    /**
+     * The classes this subject map declares, as a list because the cartesian-product factories take
+     * their objects as one. Stored only in this form: holding the source {@code Set} alongside it
+     * would be two representations of one fact, kept in step by hand across the factory methods.
+     */
     private final List<MappedValue<? extends Value>> classList;
 
     @NonNull
@@ -76,7 +82,6 @@ public class RdfSubjectMapper {
         return new RdfSubjectMapper(
                 subjectGenerator,
                 RdfTriplesMapper.createGraphGenerators(subjectMap.getGraphMaps(), rdfTermGeneratorFactory),
-                classes,
                 List.copyOf(classes),
                 rdfMapperConfig.getValueFactorySupplier().get());
     }
@@ -112,7 +117,6 @@ public class RdfSubjectMapper {
         return new RdfSubjectMapper(
                 subjectGenerator,
                 RdfTriplesMapper.createGraphGenerators(subjectMap.getGraphMaps(), rdfTermGeneratorFactory),
-                Set.of(),
                 List.of(),
                 rdfMapperConfig.getValueFactorySupplier().get());
     }
@@ -177,7 +181,7 @@ public class RdfSubjectMapper {
         collectionResults = appendScopedCollectionResults(collectionResults, graphs, graphs);
 
         Flux<MappingResult<Statement>> results;
-        if (classes.isEmpty()) {
+        if (classList.isEmpty()) {
             results = collectionResults == null ? Flux.empty() : Flux.fromIterable(collectionResults);
         } else if (collectionResults == null) {
             results = mapTypeStatements(subjects, graphs);
@@ -194,7 +198,7 @@ public class RdfSubjectMapper {
      * @return {@code true} if at least one class is declared
      */
     boolean hasClasses() {
-        return !classes.isEmpty();
+        return !classList.isEmpty();
     }
 
     /**
@@ -242,7 +246,7 @@ public class RdfSubjectMapper {
             Set<MappedValue<Resource>> graphs,
             NTriplesTermEncoder encoder,
             boolean includeGraph) {
-        if (classes.isEmpty() || subjects.isEmpty()) {
+        if (classList.isEmpty() || subjects.isEmpty()) {
             return Flux.empty();
         }
 

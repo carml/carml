@@ -1,21 +1,22 @@
 package io.carml.logicalview;
 
-import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toUnmodifiableSet;
-
 import io.carml.functions.FunctionRegistry;
 import io.carml.logicalsourceresolver.*;
 import io.carml.model.*;
 import io.carml.model.impl.CarmlLogicalSource;
 import io.carml.util.CartesianProduct;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
-import java.util.stream.IntStream;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.vocabulary.XSD;
 import reactor.core.publisher.Flux;
+
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.stream.IntStream;
+
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toUnmodifiableSet;
 
 /**
  * Default implementation of {@link LogicalViewEvaluator} that evaluates a {@link LogicalView}
@@ -91,6 +92,61 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             Function<ReferenceFormulation, LogicalSourceResolver.ExpressionEvaluationFactory<Object>> factoryResolver,
             Function<ReferenceFormulation, Optional<Function<String, List<Object>>>> inlineRecordParserResolver,
             ExpressionMapEvaluator expressionMapValueEvaluator) {}
+
+    /**
+     * The per-field work that is fixed for a given field set, prefix and reference formulation: the
+     * absolute name, its index key, the reference-formulation map and the index-only natural-datatype
+     * map. Rebuilding these per record also defeats {@link String#hashCode()}'s cached hash, since a
+     * freshly concatenated key re-hashes on every map put and get.
+     */
+    private record PlannedField(
+            Field field,
+            String absoluteName,
+            String indexKey,
+            Map<String, ReferenceFormulation> refFormMap,
+            Map<String, IRI> indexOnlyDatatypes) {}
+
+    /** The planned fields of one field set, in evaluation order. */
+    private record FieldPlan(List<PlannedField> plannedFields, String prefix) {
+
+        static FieldPlan of(Set<Field> fields, String prefix, ReferenceFormulation refForm) {
+            var planned = fields.stream()
+                    .sorted(Comparator.comparing(Field::getFieldName))
+                    .map(field -> {
+                        // An IterableField's branch reads none of the expression-only state — it
+                        // derives its own sub-prefix and index key — so planning it would allocate
+                        // two maps per iterable per plan for nothing.
+                        if (!(field instanceof ExpressionField)) {
+                            return new PlannedField(field, null, null, Map.of(), Map.of());
+                        }
+
+                        var absoluteName = absoluteName(prefix, field);
+                        var indexKey = indexKeyOf(absoluteName);
+                        Map<String, ReferenceFormulation> refFormMap =
+                                refForm != null ? Map.of(absoluteName, refForm) : Map.of();
+                        return new PlannedField(
+                                field, absoluteName, indexKey, refFormMap, Map.of(indexKey, XSD.INTEGER));
+                    })
+                    .toList();
+
+            return new FieldPlan(planned, prefix);
+        }
+    }
+
+    /** The absolute name of a field under {@code prefix}. The one definition of that rule. */
+    private static String absoluteName(String prefix, Field field) {
+        return prefix + field.getFieldName();
+    }
+
+    /** The index-key companion of an absolute name. The one definition of that rule. */
+    private static String indexKeyOf(String absoluteName) {
+        return absoluteName + INDEX_KEY_SUFFIX;
+    }
+
+    /** The prefix under which a field's children are named. The one definition of that rule. */
+    private static String childPrefixOf(String absoluteName) {
+        return absoluteName + ".";
+    }
 
     @Override
     public Flux<ViewIteration> evaluate(
@@ -292,6 +348,17 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         // source record index. This preserves the source position semantics of # even when
         // joins expand one record into multiple iterations or filter records out.
         var sourceIndex = new AtomicInteger(0);
+        // The field set, its prefix and the root reference formulation are fixed for the whole
+        // evaluation, so the sorted order, the absolute names and their index keys are planned once
+        // here instead of per source record. Reusing the key instances also keeps their cached
+        // hashes, which a per-record concatenation throws away on every map operation.
+        //
+        // This reads the field names at assembly time and holds them for the pipeline's lifetime,
+        // where they used to be re-read per record. Field models are mutable, so a pass that renamed
+        // a field after assembly would leave rows keyed by the old name while collectFieldKeys, which
+        // reads live, computed the new one. All model rewriting happens during loading and
+        // resolution, before any pipeline is assembled, so nothing does that today.
+        var rootPlan = FieldPlan.of(fields, "", rootRefForm);
         return exprEvalFlux.flatMapIterable(pair -> {
             var idx = sourceIndex.getAndIncrement();
             var fieldCtx = new FieldEvaluationContext(
@@ -302,7 +369,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                     expressionMapValueEvaluator);
             // The root index is stamped while the row's maps are being built rather than copied in
             // afterward, so a single-field row costs no extra map per source record.
-            var fieldEvals = evaluateFields(fields, pair.exprEval(), "", fieldCtx, INDEX_KEY, idx);
+            var fieldEvals = evaluateFields(rootPlan, pair.exprEval(), fieldCtx, INDEX_KEY, idx);
             if (!context.retainSourceEvaluation()) {
                 return fieldEvals;
             }
@@ -518,20 +585,20 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         }
         for (var field : fields) {
             if (field instanceof ExpressionField expressionField) {
-                var absoluteName = prefix + expressionField.getFieldName();
+                var absoluteName = absoluteName(prefix, expressionField);
                 keys.add(absoluteName);
-                keys.add(absoluteName + INDEX_KEY_SUFFIX);
+                keys.add(indexKeyOf(absoluteName));
                 // Recurse into child fields for mixed-formulation support (ExpressionField with
                 // child IterableFields using a different reference formulation, e.g., CSV column
                 // containing JSON text or JSON field containing CSV text).
                 var childFields = expressionField.getFields();
                 if (childFields != null && !childFields.isEmpty()) {
-                    collectFieldKeys(childFields, absoluteName + ".", keys);
+                    collectFieldKeys(childFields, childPrefixOf(absoluteName), keys);
                 }
             } else if (field instanceof IterableField iterableField) {
-                var absoluteName = prefix + iterableField.getFieldName();
-                keys.add(absoluteName + INDEX_KEY_SUFFIX);
-                collectFieldKeys(iterableField.getFields(), absoluteName + ".", keys);
+                var absoluteName = absoluteName(prefix, iterableField);
+                keys.add(indexKeyOf(absoluteName));
+                collectFieldKeys(iterableField.getFields(), childPrefixOf(absoluteName), keys);
             }
         }
     }
@@ -637,67 +704,55 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
      *     {@code stampKey} is {@code null}
      */
     private static List<EvaluatedValues> evaluateFields(
-            Set<Field> fields,
+            FieldPlan plan,
             ExpressionEvaluation exprEval,
-            String prefix,
             FieldEvaluationContext fieldCtx,
             String stampKey,
             int stampIndex) {
 
-        var fieldContributions = fields.stream()
-                .sorted(Comparator.comparing(Field::getFieldName))
-                .map(field -> {
-                    if (field instanceof ExpressionField ef) {
-                        var values = fieldCtx.expressionMapValueEvaluator()
-                                .evaluate(ef, exprEval, fieldCtx.datatypeMapper());
-                        var absoluteName = prefix + ef.getFieldName();
-                        var indexKey = absoluteName + INDEX_KEY_SUFFIX;
-                        var refFormMap = fieldCtx.currentRefForm() != null
-                                ? Map.of(absoluteName, fieldCtx.currentRefForm())
-                                : Map.<String, ReferenceFormulation>of();
+        // A plain loop rather than a stream pipeline: this runs per source record, and the plan is
+        // already ordered, so there is nothing left for the pipeline to do but allocate.
+        var fieldContributions =
+                new ArrayList<List<EvaluatedValues>>(plan.plannedFields().size());
+        for (var planned : plan.plannedFields()) {
+            if (planned.field() instanceof ExpressionField ef) {
+                var values = fieldCtx.expressionMapValueEvaluator().evaluate(ef, exprEval, fieldCtx.datatypeMapper());
+                var absoluteName = planned.absoluteName();
+                var indexKey = planned.indexKey();
+                var refFormMap = planned.refFormMap();
 
-                        // Resolve natural datatype for reference expressions
-                        var naturalDatatypeMap =
-                                resolveNaturalDatatypes(ef, absoluteName, indexKey, fieldCtx.datatypeMapper());
+                // Resolve natural datatype for reference expressions
+                var naturalDatatypeMap = resolveNaturalDatatypes(ef, planned, fieldCtx.datatypeMapper());
 
-                        // Check for child fields (e.g., IterableField with a different ref formulation)
-                        var childFields = ef.getFields();
-                        if (childFields != null && !childFields.isEmpty()) {
-                            return evaluateExpressionFieldWithChildren(
-                                    values,
-                                    absoluteName,
-                                    indexKey,
-                                    refFormMap,
-                                    naturalDatatypeMap,
-                                    childFields,
-                                    fieldCtx);
-                        }
-
-                        if (values.isEmpty()) {
-                            // Field evaluates to null — still contribute a single entry
-                            // with the field key mapped to null and the index key set to 0,
-                            // so the Cartesian product does not collapse the entire row.
-                            // Use LinkedHashMap because Map.of() does not support null values.
-                            var nullMap = new LinkedHashMap<String, Object>();
-                            nullMap.put(absoluteName, null);
-                            nullMap.put(indexKey, 0);
-                            return List.of(new EvaluatedValues(nullMap, refFormMap, naturalDatatypeMap));
-                        }
-
-                        return IntStream.range(0, values.size())
-                                .mapToObj(i -> new EvaluatedValues(
-                                        Map.of(absoluteName, values.get(i), indexKey, i),
-                                        refFormMap,
-                                        naturalDatatypeMap))
-                                .toList();
-                    } else if (field instanceof IterableField itf) {
-                        return evaluateIterableField(itf, exprEval, prefix, fieldCtx);
-                    } else {
-                        throw new UnsupportedOperationException("Unsupported field type: %s"
-                                .formatted(field.getClass().getSimpleName()));
+                // Check for child fields (e.g., IterableField with a different ref formulation)
+                var childFields = ef.getFields();
+                if (childFields != null && !childFields.isEmpty()) {
+                    fieldContributions.add(evaluateExpressionFieldWithChildren(
+                            values, absoluteName, indexKey, refFormMap, naturalDatatypeMap, childFields, fieldCtx));
+                } else if (values.isEmpty()) {
+                    // Field evaluates to null — still contribute a single entry
+                    // with the field key mapped to null and the index key set to 0,
+                    // so the Cartesian product does not collapse the entire row.
+                    // Use LinkedHashMap because Map.of() does not support null values.
+                    var nullMap = new LinkedHashMap<String, Object>();
+                    nullMap.put(absoluteName, null);
+                    nullMap.put(indexKey, 0);
+                    fieldContributions.add(List.of(new EvaluatedValues(nullMap, refFormMap, naturalDatatypeMap)));
+                } else {
+                    var contributions = new ArrayList<EvaluatedValues>(values.size());
+                    for (var i = 0; i < values.size(); i++) {
+                        contributions.add(new EvaluatedValues(
+                                Map.of(absoluteName, values.get(i), indexKey, i), refFormMap, naturalDatatypeMap));
                     }
-                })
-                .toList();
+                    fieldContributions.add(contributions);
+                }
+            } else if (planned.field() instanceof IterableField itf) {
+                fieldContributions.add(evaluateIterableField(itf, exprEval, plan.prefix(), fieldCtx));
+            } else {
+                throw new UnsupportedOperationException("Unsupported field type: %s"
+                        .formatted(planned.field().getClass().getSimpleName()));
+            }
+        }
 
         // Every field contributed exactly one alternative, so the Cartesian product is a single
         // tuple. Assembling it directly trades one small ArrayList for the product machinery's two
@@ -792,14 +847,13 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             List<Object> subRecords,
             String iterableIndexKey,
             LogicalSourceResolver.ExpressionEvaluationFactory<Object> nestedFactory,
-            Set<Field> nestedFields,
-            String subPrefix,
+            FieldPlan nestedPlan,
             FieldEvaluationContext fieldCtx) {
         return IntStream.range(0, subRecords.size())
                 .boxed()
                 .flatMap(i -> {
                     var subExprEval = nestedFactory.apply(subRecords.get(i));
-                    return evaluateFields(nestedFields, subExprEval, subPrefix, fieldCtx, iterableIndexKey, i).stream();
+                    return evaluateFields(nestedPlan, subExprEval, fieldCtx, iterableIndexKey, i).stream();
                 })
                 .toList();
     }
@@ -809,7 +863,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
     }
 
     private static Map<String, IRI> resolveNaturalDatatypes(
-            ExpressionField ef, String absoluteName, String indexKey, DatatypeMapper datatypeMapper) {
+            ExpressionField ef, PlannedField planned, DatatypeMapper datatypeMapper) {
         // Natural datatypes are only resolved for reference expressions. Templates combine multiple
         // expressions (no single source datatype applies) and constants are string literals with no
         // source-determined datatype. The Optional is unwrapped by branching rather than mapped:
@@ -822,16 +876,16 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                 // k2, v2) randomizes iteration order per JVM run, and this map is putAll-ed into
                 // the merged natural-datatype map, where insertion order is observable.
                 var naturalDatatypes = new LinkedHashMap<String, IRI>(mapCapacity(2));
-                naturalDatatypes.put(indexKey, XSD.INTEGER);
-                naturalDatatypes.put(absoluteName, naturalDatatype.get());
+                naturalDatatypes.put(planned.indexKey(), XSD.INTEGER);
+                naturalDatatypes.put(planned.absoluteName(), naturalDatatype.get());
                 return naturalDatatypes;
             }
         }
 
         // Index keys always have xsd:integer natural datatype. When that is the only entry — the
-        // case for every field of a source that reports no natural datatypes — a one-entry
+        // case for every field of a source that reports no natural datatypes — the plan's one-entry
         // immutable map suffices; its iteration order is trivially deterministic.
-        return Map.of(indexKey, XSD.INTEGER);
+        return planned.indexOnlyDatatypes();
     }
 
     private static List<EvaluatedValues> evaluateIterableField(
@@ -880,6 +934,11 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
 
         var childPrefix = absoluteName + ".";
 
+        // Sorted once rather than per value: the order depends on the field set, not on the value.
+        var orderedChildFields = childFields.stream()
+                .sorted(Comparator.comparing(Field::getFieldName))
+                .toList();
+
         return IntStream.range(0, values.size())
                 .boxed()
                 .flatMap(i -> {
@@ -888,8 +947,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                             Map.of(absoluteName, value, indexKey, i), refFormMap, naturalDatatypeMap);
 
                     // Process child IterableFields via inline text parsing
-                    var childContributions = childFields.stream()
-                            .sorted(Comparator.comparing(Field::getFieldName))
+                    var childContributions = orderedChildFields.stream()
                             .map(childField -> {
                                 if (childField instanceof IterableField itf) {
                                     return evaluateInlineIterableField(itf, value, childPrefix, fieldCtx);
@@ -988,16 +1046,19 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             LogicalSourceResolver.ExpressionEvaluationFactory<Object> nestedFactory,
             Set<Field> nestedFields,
             FieldEvaluationContext fieldCtx) {
-        var subPrefix = prefix + field.getFieldName() + ".";
-        var iterableIndexKey = prefix + field.getFieldName() + INDEX_KEY_SUFFIX;
+        var fieldAbsoluteName = absoluteName(prefix, field);
+        var subPrefix = childPrefixOf(fieldAbsoluteName);
+        var iterableIndexKey = indexKeyOf(fieldAbsoluteName);
         var nestedFieldCtx = new FieldEvaluationContext(
                 nestedRefForm,
                 fieldCtx.datatypeMapper(),
                 fieldCtx.factoryResolver(),
                 fieldCtx.inlineRecordParserResolver(),
                 fieldCtx.expressionMapValueEvaluator());
-        return stampIndexOnSubRecords(
-                subRecords, iterableIndexKey, nestedFactory, nestedFields, subPrefix, nestedFieldCtx);
+        // One plan for the whole sub-record traversal: the nested field set, its prefix and its
+        // reference formulation are the same for every sub-record of this iterable.
+        var nestedPlan = FieldPlan.of(nestedFields, subPrefix, nestedRefForm);
+        return stampIndexOnSubRecords(subRecords, iterableIndexKey, nestedFactory, nestedPlan, nestedFieldCtx);
     }
 
     @SuppressWarnings("unchecked")

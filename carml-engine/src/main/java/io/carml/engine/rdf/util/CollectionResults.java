@@ -17,10 +17,13 @@ import org.eclipse.rdf4j.model.Value;
  * Recognizes the collection-valued terms ({@link RdfList}, {@link RdfContainer}) among a record's
  * mapped values, so the {@code instanceof} ladder that does it lives in one place instead of three.
  *
- * <p>Two variants, kept separate so a call site that does not scope is visible rather than implied:
- * {@link #scopedCollectionResult} applies the surrounding graphs via {@code withGraphs}, so the
- * collection's structural triples land in them, while {@link #collectionResult} returns the term
- * as-is. Both the statement and byte paths scope their collection results.
+ * <p>{@link #scopedCollectionResult} applies the surrounding graphs via {@code withGraphs}, so the
+ * collection's structural triples land in them. Both the statement and byte paths use it for every
+ * collection they emit.
+ *
+ * <p>{@link #collectionResult} does the same recognition without scoping and currently has no
+ * callers. It is the shape that emitted a collection subject's structural triples into the default
+ * graph instead of the subject's graph, so reaching for it is how that bug comes back.
  */
 @UtilityClass
 public class CollectionResults {
