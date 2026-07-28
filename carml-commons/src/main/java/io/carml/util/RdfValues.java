@@ -74,7 +74,16 @@ public final class RdfValues {
         return codePoint < ASCII_BOUND ? ASCII_IRI_CHARACTERS[codePoint] : isUcschar(codePoint);
     }
 
-    private static boolean isUcschar(int codePoint) {
+    /**
+     * Returns whether the given code point is a {@code ucschar} as per
+     * <a href="https://www.rfc-editor.org/rfc/rfc3987#section-2.2">RFC 3987 section 2.2</a>.
+     *
+     * <p>Package-private rather than private because {@link IriSafeMaker} needs the same rule, and
+     * one implementation of it in this package is worth more than two. {@code RdfValuesTest} pins it
+     * against the ABNF ranges over the whole code point space, so the two callers cannot drift from
+     * the RFC or from each other.
+     */
+    static boolean isUcschar(int codePoint) {
         // ucschar = %xA0-D7FF / %xF900-FDCF / %xFDF0-FFEF / %x10000-1FFFD / %x20000-2FFFD / … /
         // %xD0000-DFFFD / %xE1000-EFFFD
         if (codePoint <= 0xD7FF) {

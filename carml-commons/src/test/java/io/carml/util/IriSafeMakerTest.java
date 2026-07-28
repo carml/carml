@@ -3,8 +3,10 @@ package io.carml.util;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.text.Normalizer.Form;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -153,6 +155,82 @@ class IriSafeMakerTest {
 
         // URI-safe (RFC 3986): encodes Unicode as UTF-8 bytes, encodes space
         assertThat(uriSafeMaker.apply(input)).isEqualTo("Zo%C3%AB%20Kr%C3%BCger");
+    }
+
+    @Test
+    void safeMaker_givenValueNeedingNoEncoding_returnsTheInputInstance() {
+        // The scan-first fast path exists so that the common case allocates nothing at all: no
+        // StringBuilder, no copy. Instance identity is the only observable trace of it, and it holds
+        // because Normalizer.normalize returns its argument for already-normalized input.
+        //
+        // That last part is JDK behavior, not a documented contract. If this test ever fails while
+        // every other test here passes, suspect the normalizer rather than IriSafeMaker: the fast
+        // path would still be skipping the copy, but on a string the normalizer had already copied.
+        var alreadySafe = "item_1234";
+        var alreadyNormalizedUnicode = "Zoë";
+
+        assertThat(safeMaker.apply(alreadySafe)).isSameAs(alreadySafe);
+        assertThat(lcSafeMaker.apply(alreadySafe)).isSameAs(alreadySafe);
+        assertThat(safeMaker.apply(alreadyNormalizedUnicode)).isSameAs(alreadyNormalizedUnicode);
+    }
+
+    @Test
+    void safeMaker_givenDecomposedValueNeedingNoEncoding_returnsTheComposedForm() {
+        // Counterpart to the identity guard: when normalization does change the value, the fast path
+        // must return the normalized form and not the argument.
+        var decomposed = "Zoë";
+
+        assertThat(safeMaker.apply(decomposed)).isEqualTo("Zoë").isNotSameAs(decomposed);
+    }
+
+    /**
+     * Equivalence sweep against the pre-lookup-table implementation, reproduced verbatim in
+     * {@link ReferenceIriSafeMaker}. Covers every code point of the Basic Multilingual Plane plus,
+     * in the supplementary planes, every {@code ucschar} range boundary and its neighbors, the
+     * plane boundaries, and a strided sample of the rest. This is the guard that makes the rewrite
+     * of both the {@code iunreserved} test and the percent-encoding format provably behavior
+     * preserving rather than argued.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void safeMaker_forEveryCodePoint_matchesTheReferenceImplementation(boolean upperCaseHex) {
+        var reference = new ReferenceIriSafeMaker(Form.NFC, upperCaseHex);
+        var actual = IriSafeMaker.create(Form.NFC, upperCaseHex);
+
+        for (var codePoint : sweptCodePoints()) {
+            var value = Character.toString(codePoint);
+            assertThat(actual.apply(value))
+                    .as("code point U+%04X, upperCaseHex=%s", codePoint, upperCaseHex)
+                    .isEqualTo(reference.apply(value));
+
+            var embedded = "a" + value + "-b";
+            assertThat(actual.apply(embedded))
+                    .as("code point U+%04X embedded, upperCaseHex=%s", codePoint, upperCaseHex)
+                    .isEqualTo(reference.apply(embedded));
+        }
+    }
+
+    private static List<Integer> sweptCodePoints() {
+        var codePoints = new ArrayList<Integer>();
+        // Whole BMP, including the surrogate block: an unpaired surrogate is a code point this class
+        // can be handed, and both implementations must treat it the same way.
+        IntStream.rangeClosed(0, 0xFFFF).forEach(codePoints::add);
+
+        // Supplementary planes: every ucschar range edge and its neighbors, every plane boundary,
+        // and a strided sample in between. The stride is coprime with the plane size so it does not
+        // land on the same offset in every plane.
+        for (var rangeEdge : List.of(
+                0x10000, 0x1FFFD, 0x20000, 0x2FFFD, 0x30000, 0x3FFFD, 0x40000, 0x4FFFD, 0x50000, 0x5FFFD, 0x60000,
+                0x6FFFD, 0x70000, 0x7FFFD, 0x80000, 0x8FFFD, 0x90000, 0x9FFFD, 0xA0000, 0xAFFFD, 0xB0000, 0xBFFFD,
+                0xC0000, 0xCFFFD, 0xD0000, 0xDFFFD, 0xE0000, 0xE1000, 0xEFFFD, 0xF0000, 0xFFFFD, 0x100000, 0x10FFFD)) {
+            codePoints.add(rangeEdge - 1);
+            codePoints.add(rangeEdge);
+            codePoints.add(rangeEdge + 1);
+        }
+        for (var codePoint = 0x10000; codePoint <= Character.MAX_CODE_POINT; codePoint += 0x2AB) {
+            codePoints.add(codePoint);
+        }
+        return codePoints;
     }
 
     private void test(String toMakeIriSafe, String expectedResult, boolean upperCasePercentEncoding) {

@@ -2,6 +2,8 @@ package io.carml.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -138,6 +140,58 @@ class RdfValuesTest {
             assertThat(RdfValues.containsOnlyIriCharacters(grinningFace)).isTrue();
             assertThat(RdfValues.containsOnlyIriCharacters("a" + grinningFace + "b"))
                     .isTrue();
+        }
+    }
+
+    /**
+     * Pins the plane-arithmetic {@code ucschar} test against the ABNF it implements, over the whole
+     * code point space. {@link RdfValues#isUcschar} is the single implementation of that rule in
+     * this package — {@code IriSafeMaker} calls it too — so this is what stops either caller drifting
+     * from RFC 3987. The ABNF string below is the rule's source of truth; the code is an
+     * optimization of it.
+     */
+    @Nested
+    class UcscharRule {
+
+        private static final String UCSCHAR_ABNF = "%xA0-D7FF / %xF900-FDCF / %xFDF0-FFEF "
+                + "/ %x10000-1FFFD / %x20000-2FFFD / %x30000-3FFFD "
+                + "/ %x40000-4FFFD / %x50000-5FFFD / %x60000-6FFFD "
+                + "/ %x70000-7FFFD / %x80000-8FFFD / %x90000-9FFFD "
+                + "/ %xA0000-AFFFD / %xB0000-BFFFD / %xC0000-CFFFD "
+                + "/ %xD0000-DFFFD / %xE1000-EFFFD";
+
+        private record Range(int from, int to) {
+
+            boolean includes(int codePoint) {
+                return codePoint >= from && codePoint <= to;
+            }
+        }
+
+        private static List<Range> parseAbnfRanges() {
+            return Arrays.stream(UCSCHAR_ABNF.split("/"))
+                    .map(rangeStringPart -> {
+                        var range = rangeStringPart.trim().substring(2).split("-");
+                        return new Range(Integer.parseInt(range[0], 16), Integer.parseInt(range[1], 16));
+                    })
+                    .toList();
+        }
+
+        @Test
+        void isUcschar_forEveryCodePoint_matchesTheAbnfRanges() {
+            var ranges = parseAbnfRanges();
+
+            for (var codePoint = 0; codePoint <= Character.MAX_CODE_POINT; codePoint++) {
+                var expected = false;
+                for (var range : ranges) {
+                    if (range.includes(codePoint)) {
+                        expected = true;
+                        break;
+                    }
+                }
+                assertThat(RdfValues.isUcschar(codePoint))
+                        .as("U+%04X against the ucschar ABNF", codePoint)
+                        .isEqualTo(expected);
+            }
         }
     }
 }

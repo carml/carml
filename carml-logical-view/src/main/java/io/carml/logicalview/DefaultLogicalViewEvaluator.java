@@ -1,22 +1,21 @@
 package io.carml.logicalview;
 
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toUnmodifiableSet;
+
 import io.carml.functions.FunctionRegistry;
 import io.carml.logicalsourceresolver.*;
 import io.carml.model.*;
 import io.carml.model.impl.CarmlLogicalSource;
 import io.carml.util.CartesianProduct;
-import lombok.extern.slf4j.Slf4j;
-import org.eclipse.rdf4j.model.IRI;
-import org.eclipse.rdf4j.model.vocabulary.XSD;
-import reactor.core.publisher.Flux;
-
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.IntStream;
-
-import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toUnmodifiableSet;
+import lombok.extern.slf4j.Slf4j;
+import org.eclipse.rdf4j.model.IRI;
+import org.eclipse.rdf4j.model.vocabulary.XSD;
+import reactor.core.publisher.Flux;
 
 /**
  * Default implementation of {@link LogicalViewEvaluator} that evaluates a {@link LogicalView}
