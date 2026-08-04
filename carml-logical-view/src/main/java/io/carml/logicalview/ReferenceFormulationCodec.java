@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
  * executor stack) only need IRI identity — full RDF annotations are not required.
  *
  * <p>Used by both the in-module {@code SerializationProxy}s in {@link EvaluatedValues} and
- * {@link DefaultViewIteration} and by sibling-module wire formats (e.g. the Arrow IPC codec in
+ * {@link DefaultViewIteration} and by sibling-module wire formats (e.g. the join blob codec in
  * the DuckDB join executor module).
  */
 public final class ReferenceFormulationCodec {

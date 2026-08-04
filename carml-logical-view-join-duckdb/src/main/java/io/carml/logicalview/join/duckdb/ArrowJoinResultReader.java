@@ -21,7 +21,7 @@ import org.duckdb.DuckDBResultSet;
  * <p>Uses {@link DuckDBResultSet#arrowExportStream(Object, long)} to pull batches (columnar
  * vectors, default 2048 rows) from DuckDB with zero-copy from native memory, eliminating the
  * per-cell JNI overhead of JDBC {@code ResultSet.getObject()} / {@code getArray()}. Each row's
- * child and parent payloads are then decoded via {@link ArrowBlobCodec}.
+ * child and parent payloads are then decoded via {@link JoinBlobCodec}.
  *
  * <p>The input result set schema is fixed by {@code DuckDbJoinExecutor.buildJoinSql}: three
  * columns, where column 0 is an unused {@code INTEGER} (present only to satisfy {@code GROUP BY}
@@ -135,7 +135,7 @@ final class ArrowJoinResultReader {
                                     + " carry a payload")
                             .formatted(row));
         }
-        var child = ArrowBlobCodec.decodeChild(childVec.get(row));
+        var child = JoinBlobCodec.decodeChild(childVec.get(row));
 
         List<ViewIteration> parents;
         if (parentListVec.isNull(row)) {
@@ -152,7 +152,7 @@ final class ArrowJoinResultReader {
                     // elements should not occur. Guard defensively to mirror the previous
                     // JDBC-path null-check and avoid a hard failure on an unexpected null.
                     if (!parentInnerVec.isNull(inner)) {
-                        parents.add(ArrowBlobCodec.decodeParent(parentInnerVec.get(inner)));
+                        parents.add(JoinBlobCodec.decodeParent(parentInnerVec.get(inner)));
                     }
                 }
             }

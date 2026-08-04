@@ -29,7 +29,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
 
     // Mirrors of the public constants on EvaluatedValues so existing intra-package call sites
     // need not change. Single source of truth lives on EvaluatedValues — out-of-module consumers
-    // (e.g. spillable join executors that round-trip values through Arrow IPC) reference those.
+    // (e.g. spillable join executors that round-trip values through a wire format) reference those.
     static final String INDEX_KEY = EvaluatedValues.INDEX_KEY;
 
     static final String INDEX_KEY_SUFFIX = EvaluatedValues.INDEX_KEY_SUFFIX;

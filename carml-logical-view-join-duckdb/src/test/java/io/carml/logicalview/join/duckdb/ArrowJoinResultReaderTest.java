@@ -54,8 +54,8 @@ class ArrowJoinResultReaderTest {
 
         var parent = ViewIteration.of(0, Map.of("pid", "k", "name", "alpha"), Map.of(), Map.of());
         var child = new EvaluatedValues(Map.of("cid", "k"), Map.of(), Map.of());
-        appendParent(0, "k", ArrowBlobCodec.encodeParent(parent));
-        appendChild(0, "k", ArrowBlobCodec.encodeChild(child));
+        appendParent(0, "k", JoinBlobCodec.encodeParent(parent));
+        appendChild(0, "k", JoinBlobCodec.encodeChild(child));
 
         var rows = runJoinAndCollect(false);
 
@@ -74,10 +74,10 @@ class ArrowJoinResultReaderTest {
         // Three parents sharing the same key, appended in order row_id=0,1,2.
         for (int i = 0; i < 3; i++) {
             var parent = ViewIteration.of(i, Map.of("pid", "k", "name", "p" + i), Map.of(), Map.of());
-            appendParent(i, "k", ArrowBlobCodec.encodeParent(parent));
+            appendParent(i, "k", JoinBlobCodec.encodeParent(parent));
         }
         var child = new EvaluatedValues(Map.of("cid", "k"), Map.of(), Map.of());
-        appendChild(0, "k", ArrowBlobCodec.encodeChild(child));
+        appendChild(0, "k", JoinBlobCodec.encodeChild(child));
 
         var rows = runJoinAndCollect(false);
 
@@ -95,9 +95,9 @@ class ArrowJoinResultReaderTest {
         createTempTable(CHILD_TABLE);
 
         var parent = ViewIteration.of(0, Map.of("pid", "other"), Map.of(), Map.of());
-        appendParent(0, "other", ArrowBlobCodec.encodeParent(parent));
+        appendParent(0, "other", JoinBlobCodec.encodeParent(parent));
         var child = new EvaluatedValues(Map.of("cid", "no-match"), Map.of(), Map.of());
-        appendChild(0, "no-match", ArrowBlobCodec.encodeChild(child));
+        appendChild(0, "no-match", JoinBlobCodec.encodeChild(child));
 
         var rows = runJoinAndCollect(true);
 
@@ -125,9 +125,9 @@ class ArrowJoinResultReaderTest {
         // 10 children each matching a distinct parent.
         for (int i = 0; i < 10; i++) {
             var parent = ViewIteration.of(i, Map.of("pid", String.valueOf(i)), Map.of(), Map.of());
-            appendParent(i, String.valueOf(i), ArrowBlobCodec.encodeParent(parent));
+            appendParent(i, String.valueOf(i), JoinBlobCodec.encodeParent(parent));
             var child = new EvaluatedValues(Map.of("cid", String.valueOf(i)), Map.of(), Map.of());
-            appendChild(i, String.valueOf(i), ArrowBlobCodec.encodeChild(child));
+            appendChild(i, String.valueOf(i), JoinBlobCodec.encodeChild(child));
         }
 
         var sql = buildJoinSql(false);
@@ -163,9 +163,9 @@ class ArrowJoinResultReaderTest {
         int n = 5_000;
         for (int i = 0; i < n; i++) {
             var parent = ViewIteration.of(i, Map.of("pid", String.valueOf(i), "tag", "p" + i), Map.of(), Map.of());
-            appendParent(i, String.valueOf(i), ArrowBlobCodec.encodeParent(parent));
+            appendParent(i, String.valueOf(i), JoinBlobCodec.encodeParent(parent));
             var child = new EvaluatedValues(Map.of("cid", String.valueOf(i)), Map.of(), Map.of());
-            appendChild(i, String.valueOf(i), ArrowBlobCodec.encodeChild(child));
+            appendChild(i, String.valueOf(i), JoinBlobCodec.encodeChild(child));
         }
 
         var rows = runJoinAndCollect(false);

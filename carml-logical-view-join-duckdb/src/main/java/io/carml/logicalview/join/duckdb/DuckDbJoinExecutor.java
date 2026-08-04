@@ -50,8 +50,9 @@ import reactor.core.publisher.Mono;
  * intermediate spill is configurable via {@code temp_directory} (set to {@code workingDir} in
  * file-backed mode). The result stream is back-pressure aware via {@link PausableFluxBridge}.
  *
- * <p>Row payloads are encoded as Arrow IPC byte streams (see {@link ArrowBlobCodec}) into BLOB
- * columns. The codec stores all values as Utf8 with a parallel {@code naturalDatatypes} IRI map —
+ * <p>Row payloads are encoded as compact length-prefixed binary blobs (see {@link JoinBlobCodec})
+ * into BLOB columns. The codec stores all values as strings with a parallel
+ * {@code naturalDatatypes} IRI map —
  * RDF-output-equivalent to the original {@code Map<String, Object>} because downstream lexical
  * form generation is datatype-driven, not Java-runtime-type-driven. {@code sourceEvaluation} is
  * always {@code null} on the join path and is dropped on the wire.
@@ -225,7 +226,7 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
                                         childAppender,
                                         childRowId.getAndIncrement(),
                                         key,
-                                        ArrowBlobCodec.encodeChild(child),
+                                        JoinBlobCodec.encodeChild(child),
                                         keyArity);
                             })
                             .then(Mono.fromRunnable(() -> closeChildAppender(childAppender)));
@@ -358,7 +359,7 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
             parentRowId++;
             return;
         }
-        appendRow(parentAppender, parentRowId++, key, ArrowBlobCodec.encodeParent(parent), keyArity);
+        appendRow(parentAppender, parentRowId++, key, JoinBlobCodec.encodeParent(parent), keyArity);
     }
 
     private static void appendRow(DuckDBAppender appender, int rowId, List<Object> key, byte[] blob, int keyArity) {

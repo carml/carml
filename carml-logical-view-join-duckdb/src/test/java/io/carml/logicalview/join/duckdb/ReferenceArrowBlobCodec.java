@@ -34,32 +34,16 @@ import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.util.Values;
 
 /**
- * Encodes / decodes {@link ViewIteration} and {@link EvaluatedValues} as Arrow IPC streams for use
- * as DuckDB BLOB column payloads in {@link DuckDbJoinExecutor}.
+ * {@code ArrowBlobCodec} as it stood before {@link JoinBlobCodec} replaced it: one Arrow IPC stream
+ * per row, each with its own {@code RootAllocator} and {@code VectorSchemaRoot}.
  *
- * <p>The wire schema stores all values as Utf8 with a parallel {@code natural_datatypes} map of IRI
- * strings; this is RDF-output-equivalent to the previous Java-serialized {@code Map<String,
- * Object>} because downstream lexical-form generation (see CARML's {@code CanonicalRdfLexicalForm})
- * is datatype-driven, not Java-runtime-type-driven. Two encode-time conversions preserve canonical
- * forms for non-string source types:
- *
- * <ul>
- *   <li>{@link ByteBuffer} values are hex-printed (matches {@code xsd:hexBinary} canonical form).
- *   <li>{@link ZonedDateTime} values have the timezone stripped via {@code toLocalDateTime()} so
- *       that {@code xsd:dateTime} canonical form does not carry an offset that the engine would
- *       otherwise drop.
- *   <li>Other {@link TemporalAccessor} values are normalized via {@link Values#literal} to match
- *       the engine's canonical lexical form.
- * </ul>
- *
- * <p>{@link EvaluatedValues#sourceEvaluation()} is dropped on the wire — it is always {@code null}
- * in the join path, mirroring the existing {@code SerializationProxy} behavior.
- *
- * <p>Each encode / decode call allocates and closes its own {@link RootAllocator}; per-executor
- * or shared allocators are an optimization for a follow-up if benchmarks identify allocator setup
- * as hot. Schema instances are cached as {@code static final} fields since they are immutable.
+ * <p>Test-only, and kept <strong>verbatim</strong> (copied from the deleted production class). The
+ * differential round-trip test and the blob-size benchmark both compare against it, so it has to be
+ * what actually shipped rather than a paraphrase. If it is ever "cleaned up", the differential test
+ * stops proving that the format swap preserved behavior and the benchmark stops measuring the
+ * change that was made.
  */
-final class ArrowBlobCodec {
+public final class ReferenceArrowBlobCodec {
 
     private static final String INDEX_FIELD = "index";
 
@@ -84,12 +68,12 @@ final class ArrowBlobCodec {
             mapField(NATURAL_DATATYPES_FIELD, false),
             mapField(REFERENCE_FORMULATIONS_FIELD, false)));
 
-    private ArrowBlobCodec() {}
+    private ReferenceArrowBlobCodec() {}
 
     /**
      * Encodes a parent {@link ViewIteration} as a single-row Arrow IPC byte stream.
      */
-    static byte[] encodeParent(ViewIteration parent) {
+    public static byte[] encodeParent(ViewIteration parent) {
         try (var allocator = new RootAllocator();
                 var root = VectorSchemaRoot.create(PARENT_SCHEMA, allocator)) {
             var indexVector = (IntVector) root.getVector(INDEX_FIELD);
@@ -108,7 +92,7 @@ final class ArrowBlobCodec {
     /**
      * Encodes a child {@link EvaluatedValues} row as an Arrow IPC byte stream.
      */
-    static byte[] encodeChild(EvaluatedValues child) {
+    public static byte[] encodeChild(EvaluatedValues child) {
         try (var allocator = new RootAllocator();
                 var root = VectorSchemaRoot.create(CHILD_SCHEMA, allocator)) {
             writeValueMap(root, child.values());
@@ -125,7 +109,7 @@ final class ArrowBlobCodec {
     /**
      * Decodes a parent BLOB back into a {@link ViewIteration}.
      */
-    static ViewIteration decodeParent(byte[] bytes) {
+    public static ViewIteration decodeParent(byte[] bytes) {
         try (var allocator = new RootAllocator();
                 var reader = new ArrowStreamReader(new ByteArrayInputStream(bytes), allocator)) {
             if (!reader.loadNextBatch()) {
@@ -146,7 +130,7 @@ final class ArrowBlobCodec {
     /**
      * Decodes a child BLOB back into an {@link EvaluatedValues}.
      */
-    static EvaluatedValues decodeChild(byte[] bytes) {
+    public static EvaluatedValues decodeChild(byte[] bytes) {
         try (var allocator = new RootAllocator();
                 var reader = new ArrowStreamReader(new ByteArrayInputStream(bytes), allocator)) {
             if (!reader.loadNextBatch()) {
@@ -272,7 +256,7 @@ final class ArrowBlobCodec {
         // keys so downstream consumers (DefaultLogicalViewEvaluator's `(int) ev.values().get("#")`
         // unbox at line 204) see the original type. Other values stay as String — downstream RDF
         // lexical-form generation is datatype-driven, not Java-runtime-type-driven.
-        return readMap(root, VALUES_FIELD, ArrowBlobCodec::reinterpretValueByKey);
+        return readMap(root, VALUES_FIELD, ReferenceArrowBlobCodec::reinterpretValueByKey);
     }
 
     private static Object reinterpretValueByKey(String key, Object rawValue) {
