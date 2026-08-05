@@ -28,6 +28,9 @@ class DuckDbDirectSerializerTest {
 
     private static final String TEST_TABLE_QUERY = "SELECT * FROM test_table";
 
+    private static final DuckDbDirectSerializer.TermTypeColumns NO_TYPE_COLUMNS =
+            DuckDbDirectSerializer.TermTypeColumns.NONE;
+
     private static Connection connection;
 
     @TempDir
@@ -498,16 +501,57 @@ class DuckDbDirectSerializerTest {
 
         @Test
         void buildSerializationSql_ntFormat_containsExpectedExpressions() {
-            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nt");
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nt", NO_TYPE_COLUMNS);
 
             assertThat(sql).contains("REPLACE").contains("CASE WHEN").contains("test_table");
         }
 
         @Test
         void buildSerializationSql_nqFormat_containsGraphExpression() {
-            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq");
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq", NO_TYPE_COLUMNS);
 
             assertThat(sql).contains("REPLACE").contains("CASE WHEN").contains("\"graph\"");
+        }
+
+        @Test
+        void buildSerializationSql_withoutTypeColumns_fallsBackToThePrefixHeuristic() {
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq", NO_TYPE_COLUMNS);
+
+            assertThat(sql)
+                    .contains("starts_with(\"subject\", '_:')")
+                    .contains("starts_with(\"graph\", '_:')")
+                    .doesNotContain("\"subject_type\"")
+                    .doesNotContain("\"graph_type\"");
+        }
+
+        @Test
+        void buildSerializationSql_prefixTest_neverUsesLikeWhereUnderscoreIsAWildcard() {
+            // In LIKE, _ matches any single character, so '_:%' also matches every IRI with a
+            // one-letter scheme (x:foo) — which RFC 3986 permits. Those were written as bare blank
+            // nodes, i.e. output no parser accepts.
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq", NO_TYPE_COLUMNS);
+
+            assertThat(sql).doesNotContain("LIKE '_:%'");
+        }
+
+        @Test
+        void buildSerializationSql_withTypeColumns_discriminatesOnThoseColumns() {
+            var sql = DuckDbDirectSerializer.buildSerializationSql(
+                    TEST_TABLE_QUERY, "nq", new DuckDbDirectSerializer.TermTypeColumns(true, true));
+
+            assertThat(sql)
+                    .contains("\"subject_type\" = 'BNODE'")
+                    .contains("\"graph_type\" = 'BNODE'")
+                    .doesNotContain("starts_with");
+        }
+
+        @Test
+        void buildSerializationSql_escapeChain_appliesTheBackslashRuleFirst() {
+            // The chain nests innermost-first, so the backslash REPLACE has to be the one wrapping the
+            // bare column: run it later and it would double every backslash the other rules introduce.
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nt", NO_TYPE_COLUMNS);
+
+            assertThat(sql).contains("REPLACE(\"object\", CHR(92), '\\\\')");
         }
     }
 
