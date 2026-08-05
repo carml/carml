@@ -62,6 +62,7 @@ import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import lombok.AccessLevel;
@@ -82,6 +83,9 @@ import reactor.core.publisher.Flux;
 
 @Slf4j
 public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
+
+    /** Default for the byte-pipeline overloads that do not report line counts. */
+    private static final LongConsumer NO_LINE_COUNT_SINK = lines -> {};
 
     private static final IRI RML_BASE_IRI = iri("http://example.org/");
 
@@ -1107,7 +1111,32 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
      */
     public Flux<byte[]> mapToNTriplesBytes(
             Map<String, InputStream> namedInputStreams, Set<TriplesMap> triplesMapFilter) {
-        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, byteEncoderFactory(), false);
+        return mapToNTriplesBytes(namedInputStreams, triplesMapFilter, NO_LINE_COUNT_SINK);
+    }
+
+    /**
+     * Maps logical views to N-Triples bytes using the statement-less byte pipeline, reporting the
+     * line count of each emitted array to {@code lineCountSink} as it is emitted.
+     *
+     * <p>Exists so a caller that needs the statement count does not have to scan the output for
+     * {@code 0x0A} bytes to recover a number the encoder already had — a second pass over the whole
+     * output, measured at 55 ms for 436 MB and ~172 ms for 1.36 GB.
+     *
+     * <p>Two things the caller owns. The sink is invoked from the pipeline's worker threads, one per
+     * concurrent branch, so it must be thread-safe ({@link java.util.concurrent.atomic.LongAdder} is
+     * the intended shape). And the count is reported at <em>production</em>: if the returned Flux is
+     * truncated downstream — {@code take(n)}, or a cancelling subscriber — the sink may have been
+     * told about arrays that were never consumed, so the total is only equal to what a consumer
+     * received when the Flux is allowed to complete.
+     *
+     * @param namedInputStreams named input streams for resolving sources
+     * @param triplesMapFilter filter for specific TriplesMap instances; empty for all
+     * @param lineCountSink receives the line count of each emitted array, as it is emitted
+     * @return a Flux of N-Triples encoded byte arrays
+     */
+    public Flux<byte[]> mapToNTriplesBytes(
+            Map<String, InputStream> namedInputStreams, Set<TriplesMap> triplesMapFilter, LongConsumer lineCountSink) {
+        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, byteEncoderFactory(lineCountSink), false);
     }
 
     /**
@@ -1132,7 +1161,23 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
      * @return a Flux of N-Quads encoded byte arrays
      */
     public Flux<byte[]> mapToNQuadsBytes(Map<String, InputStream> namedInputStreams, Set<TriplesMap> triplesMapFilter) {
-        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, byteEncoderFactory(), true);
+        return mapToNQuadsBytes(namedInputStreams, triplesMapFilter, NO_LINE_COUNT_SINK);
+    }
+
+    /**
+     * Maps logical views to N-Quads bytes using the statement-less byte pipeline, reporting the line
+     * count of each emitted array to {@code lineCountSink} as it is emitted. Same contract as
+     * {@link #mapToNTriplesBytes(Map, Set, LongConsumer)} — read its notes on thread-safety and on
+     * counting at production rather than consumption.
+     *
+     * @param namedInputStreams named input streams for resolving sources
+     * @param triplesMapFilter filter for specific TriplesMap instances; empty for all
+     * @param lineCountSink receives the line count of each emitted array, as it is emitted
+     * @return a Flux of N-Quads encoded byte arrays
+     */
+    public Flux<byte[]> mapToNQuadsBytes(
+            Map<String, InputStream> namedInputStreams, Set<TriplesMap> triplesMapFilter, LongConsumer lineCountSink) {
+        return mapLogicalViewsToBytes(namedInputStreams, triplesMapFilter, byteEncoderFactory(lineCountSink), true);
     }
 
     /**
@@ -1141,9 +1186,12 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
      * the effective one resolved at build time ({@code 0} = line mode; forced to {@code 0} under
      * {@link DedupMode#FULL}).
      */
-    private Supplier<NTriplesTermEncoder> byteEncoderFactory() {
+    private Supplier<NTriplesTermEncoder> byteEncoderFactory(LongConsumer lineCountSink) {
         var chunkSize = byteChunkSize;
-        return () -> NTriplesTermEncoder.builder().chunkSizeBytes(chunkSize).build();
+        return () -> NTriplesTermEncoder.builder()
+                .chunkSizeBytes(chunkSize)
+                .lineCountSink(lineCountSink)
+                .build();
     }
 
     private Model toModel(Flux<Statement> statementFlux) {

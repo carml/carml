@@ -2,6 +2,7 @@ package io.carml.output;
 
 import java.io.OutputStream;
 import java.util.Arrays;
+import java.util.function.LongConsumer;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Resource;
 import org.eclipse.rdf4j.model.Value;
@@ -58,9 +59,26 @@ public final class NTriplesTermEncoder {
 
     private final GrowableBuffer buffer;
 
+    /**
+     * Told how many lines each emitted array holds, as it is emitted. Exists so a consumer can learn
+     * the statement count without walking the output a second time looking for {@code 0x0A} — a scan
+     * that measured 55 ms on a 436 MB output and ~172 ms on a 1.36 GB one. Called from whichever
+     * thread owns this encoder, so a sink shared across the pipeline's concurrent branches has to be
+     * thread-safe; {@link java.util.concurrent.atomic.LongAdder} is the intended shape.
+     */
+    private final LongConsumer lineCountSink;
+
     private long lineCount;
 
-    private NTriplesTermEncoder(int cacheMaxSize, int chunkSizeBytes) {
+    /**
+     * Lines already announced to {@link #lineCountSink}. The delta against {@link #lineCount} is
+     * what a drain reports, which keeps the accounting right when {@code encode*} (which returns its
+     * line directly) is interleaved with {@code append*} (whose lines stay buffered).
+     */
+    private long linesReported;
+
+    private NTriplesTermEncoder(int cacheMaxSize, int chunkSizeBytes, LongConsumer lineCountSink) {
+        this.lineCountSink = lineCountSink;
         this.termCache = new LruTermCache(cacheMaxSize);
         // Line mode flushes after every appended line (any non-empty buffer); chunk mode flushes
         // once the buffer reaches the target size.
@@ -122,6 +140,10 @@ public final class NTriplesTermEncoder {
         writeLine(subject, predicate, object, graph);
         var line = buffer.copyRange(start, buffer.length());
         buffer.truncate(start);
+        // Exactly one, not the delta: any appended lines are still in the buffer and belong to a
+        // later drain. Reporting the delta here would credit them to this array and then under-count
+        // the chunk that actually carries them.
+        report(1);
         return line;
     }
 
@@ -164,7 +186,7 @@ public final class NTriplesTermEncoder {
         if (length == 0 || length < flushThreshold) {
             return null;
         }
-        return buffer.drain();
+        return drainAndReport();
     }
 
     /**
@@ -174,7 +196,7 @@ public final class NTriplesTermEncoder {
      * @return the remaining buffered bytes, or {@code null} if the buffer is empty
      */
     public byte[] takeRemainder() {
-        return buffer.length() == 0 ? null : buffer.drain();
+        return buffer.length() == 0 ? null : drainAndReport();
     }
 
     /**
@@ -186,6 +208,18 @@ public final class NTriplesTermEncoder {
      */
     public long lineCount() {
         return lineCount;
+    }
+
+    private byte[] drainAndReport() {
+        report(lineCount - linesReported);
+        return buffer.drain();
+    }
+
+    private void report(long lines) {
+        if (lines > 0) {
+            linesReported += lines;
+            lineCountSink.accept(lines);
+        }
     }
 
     private void writeLine(Resource subject, IRI predicate, Value object, Resource graph) {
@@ -211,7 +245,24 @@ public final class NTriplesTermEncoder {
 
         private int chunkSizeBytes = 0;
 
+        private LongConsumer lineCountSink = lines -> {};
+
         private Builder() {}
+
+        /**
+         * Sets a sink told how many lines each emitted array holds, as it is emitted, so a consumer
+         * can obtain the statement count without re-scanning the output. Defaults to a no-op.
+         *
+         * <p>The sink is called from the thread that owns the encoder. The byte pipeline builds one
+         * encoder per concurrent branch, so a sink shared between them must be thread-safe.
+         *
+         * @param lineCountSink receives the line count of each emitted array
+         * @return this builder
+         */
+        public Builder lineCountSink(@NonNull LongConsumer lineCountSink) {
+            this.lineCountSink = lineCountSink;
+            return this;
+        }
 
         /**
          * Sets the maximum number of entries in the LRU term cache. When the cache exceeds this
@@ -251,7 +302,7 @@ public final class NTriplesTermEncoder {
          * @return a new encoder instance
          */
         public NTriplesTermEncoder build() {
-            return new NTriplesTermEncoder(cacheMaxSize, chunkSizeBytes);
+            return new NTriplesTermEncoder(cacheMaxSize, chunkSizeBytes, lineCountSink);
         }
     }
 

@@ -3,6 +3,7 @@ package io.carml.engine.rdf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Models.isomorphic;
 
+import io.carml.engine.DedupMode;
 import io.carml.engine.MappingExecutionObserver;
 import io.carml.engine.MappingExecutionResult;
 import io.carml.engine.ResolvedMapping;
@@ -16,8 +17,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
 import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.Rio;
@@ -107,6 +110,102 @@ class BytePipelineEquivalenceTest {
     void setUp() throws IOException {
         Files.writeString(tempDir.resolve("data.csv"), CSV_DATA, StandardCharsets.UTF_8);
         Files.writeString(tempDir.resolve("mapping.rml.ttl"), RML_MAPPING, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void mapToNTriplesBytes_reportedLineCountEqualsTheTerminatorsInTheEmittedBytes() throws IOException {
+        // The count the sink reports is what the CLI prints instead of re-scanning the output for
+        // 0x0A. It is only worth anything if it equals what that scan would have found — over the
+        // whole pipeline, not just inside the encoder, so this drives the real mapper.
+        var mapping = RmlMappingLoader.build().load(RDFFormat.TURTLE, tempDir.resolve("mapping.rml.ttl"));
+        var mapper = RdfRmlMapper.builder()
+                .triplesMaps(mapping)
+                .fileResolver(tempDir)
+                .build();
+
+        var reported = new LongAdder();
+        var output = new ByteArrayOutputStream();
+        mapper.mapToNTriplesBytes(Map.of(), Set.of(), reported::add).toStream().forEach(bytes -> {
+            try {
+                output.write(bytes);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+
+        var terminators = 0L;
+        for (var b : output.toByteArray()) {
+            if (b == '\n') {
+                terminators++;
+            }
+        }
+        assertThat(terminators).isPositive();
+        assertThat(reported.sum()).isEqualTo(terminators);
+    }
+
+    @Test
+    void mapToNTriplesBytes_underFullDedup_reportedCountStillMatches() {
+        // FULL dedup puts distinct(ByteBuffer::wrap) on the byte flux in assembleBytes, downstream of
+        // the encoder that produces the count — so in principle the count is an upper bound here.
+        // In practice it has not been possible to make distinct() drop anything: duplicate source
+        // rows, two identical TriplesMaps (S6's own dup.rml.ttl, at 1M rows, in both dedup modes) and
+        // duplicate predicate-object maps within one TriplesMap are each collapsed upstream of the
+        // encoder. This pins the current behaviour so that a change moving deduplication downstream
+        // is noticed here; the CLI does not rely on it either way and falls back to scanning
+        // terminators under --dedup full.
+        var mapping = RmlMappingLoader.build().load(RDFFormat.TURTLE, tempDir.resolve("mapping.rml.ttl"));
+        var mapper = RdfRmlMapper.builder()
+                .triplesMaps(mapping)
+                .fileResolver(tempDir)
+                .dedupMode(DedupMode.FULL)
+                .build();
+
+        var reported = new LongAdder();
+        var output = new ByteArrayOutputStream();
+        mapper.mapToNTriplesBytes(Map.of(), Set.of(), reported::add).toStream().forEach(bytes -> {
+            try {
+                output.write(bytes);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+
+        var terminators = 0L;
+        for (var b : output.toByteArray()) {
+            if (b == '\n') {
+                terminators++;
+            }
+        }
+        assertThat(terminators).isPositive();
+        assertThat(reported.sum()).isEqualTo(terminators);
+    }
+
+    @Test
+    void mapToNQuadsBytes_reportedLineCountEqualsTheTerminatorsInTheEmittedBytes() throws IOException {
+        var mapping = RmlMappingLoader.build().load(RDFFormat.TURTLE, tempDir.resolve("mapping.rml.ttl"));
+        var mapper = RdfRmlMapper.builder()
+                .triplesMaps(mapping)
+                .fileResolver(tempDir)
+                .build();
+
+        var reported = new LongAdder();
+        var output = new ByteArrayOutputStream();
+        mapper.mapToNQuadsBytes(Map.of(), Set.of(), reported::add).toStream().forEach(bytes -> {
+            try {
+                output.write(bytes);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+
+        var terminators = 0L;
+        for (var b : output.toByteArray()) {
+            if (b == '\n') {
+                terminators++;
+            }
+        }
+        assertThat(terminators).isPositive();
+        assertThat(reported.sum()).isEqualTo(terminators);
     }
 
     @Test
