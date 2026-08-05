@@ -24,6 +24,14 @@
 			<artifactId>rdf4j-rio-api</artifactId>
 		</dependency>
 
+		<!-- DatatypeConverter.printHexBinary, for the xsd:hexBinary canonical form in
+		     CanonicalRdfLexicalForm. Already a transitive dependency of every module that
+		     consumes this one. -->
+		<dependency>
+			<groupId>jakarta.xml.bind</groupId>
+			<artifactId>jakarta.xml.bind-api</artifactId>
+		</dependency>
+
 		<dependency>
 			<groupId>com.google.guava</groupId>
 			<artifactId>guava</artifactId>

@@ -6,6 +6,7 @@ import io.carml.logicalview.EvaluatedValues;
 import io.carml.logicalview.ViewIteration;
 import io.carml.model.ReferenceFormulation;
 import io.carml.model.impl.CarmlReferenceFormulation;
+import io.carml.util.CanonicalRdfLexicalForm;
 import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -24,19 +25,25 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Differential test between {@link JoinBlobCodec} and {@link ReferenceArrowBlobCodec}, the per-row
- * Arrow IPC implementation it replaced.
+ * Pins what a row yields after a round trip against what the engine would have produced from the
+ * original values — {@link CanonicalRdfLexicalForm}, the shared conversion, applied to each field
+ * under its own natural datatype.
  *
- * <p>The two produce different <em>bytes</em> by design — that is the whole point of the change — so
- * what is compared is what each round-trip <em>yields</em>: the decoded index, the values map (keys,
- * insertion order, values and their Java types), the natural datatypes and the reference
- * formulations. {@code JoinBlobCodecTest} pins the same contract on hand-written cases; this pins it
- * across a generated corpus that reaches the shapes hand-written cases tend to miss — reference
- * formulations on a subset of keys (so that map is never empty and never mirrors the datatypes map),
- * unicode and empty keys, values long enough to force the writer's buffer to grow, index keys at both the root
- * and nested positions, null values interleaved with present ones, and rows with many fields.
+ * <p>This used to compare against a frozen copy of the codec's own previous implementation. That
+ * oracle could only ever prove the codec still behaved as it had, and it did: the copy had drifted
+ * several fixes behind the engine, and the differential test agreed with the drift at every step.
+ * Comparing against the engine's conversion is what detects drift, because drift is exactly a
+ * difference from it.
+ *
+ * <p>The corpus reaches the shapes hand-written cases tend to miss — reference formulations on a
+ * subset of keys (so that map is never empty and never mirrors the datatypes map), unicode and empty
+ * keys, values long enough to force the writer's buffer to grow, index keys at both root and nested
+ * positions, null values interleaved with present ones, rows with many fields, and every value type
+ * whose {@code toString()} would lose the content.
  */
 class JoinBlobCodecDifferentialTest {
+
+    private static final CanonicalRdfLexicalForm LEXICAL_FORM = CanonicalRdfLexicalForm.get();
 
     private record Row(
             String name,
@@ -87,7 +94,11 @@ class JoinBlobCodecDifferentialTest {
         var many = new LinkedHashMap<String, Object>();
         var manyDatatypes = new LinkedHashMap<String, IRI>();
         for (var field = 0; field < 64; field++) {
-            many.put("field_%02d".formatted(field), field % 3 == 0 ? null : "value_%02d".formatted(field));
+            // Odd fields are declared xsd:integer, so they carry a value that is one. The engine's
+            // conversion is the oracle here and it rejects "value_01" as an integer — as it should,
+            // and as it would on the non-spill path too.
+            var value = field % 2 == 0 ? "value_%02d".formatted(field) : Integer.toString(field);
+            many.put("field_%02d".formatted(field), field % 3 == 0 ? null : value);
             manyDatatypes.put("field_%02d".formatted(field), field % 2 == 0 ? XSD.STRING : XSD.INTEGER);
         }
         rows.add(row("64 fields", 6, many, manyDatatypes));
@@ -116,6 +127,55 @@ class JoinBlobCodecDifferentialTest {
                         Boolean.TRUE),
                 Map.of("bytes", XSD.HEXBINARY, "zoned", XSD.DATETIME, "integer", XSD.INTEGER)));
 
+        // The value types whose toString() is unusable, under the datatype that reaches the branch.
+        // byte[] is what the SQL evaluator emits for binary columns; the ByteBuffer variants are the
+        // shapes ByteBuffer.array() cannot handle.
+        var direct = ByteBuffer.allocateDirect(4);
+        direct.put(new byte[] {0x01, 0x02, 0x03, 0x04});
+        direct.flip();
+        rows.add(row(
+                "binary values under xsd:hexBinary",
+                9,
+                values(
+                        "byteArray",
+                        new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE},
+                        "emptyByteArray",
+                        new byte[] {},
+                        "sliced",
+                        ByteBuffer.wrap(new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE}, 2, 2),
+                        "readOnly",
+                        ByteBuffer.wrap(new byte[] {0x01, 0x02}).asReadOnlyBuffer(),
+                        "direct",
+                        direct),
+                Map.of(
+                        "byteArray", XSD.HEXBINARY,
+                        "emptyByteArray", XSD.HEXBINARY,
+                        "sliced", XSD.HEXBINARY,
+                        "readOnly", XSD.HEXBINARY,
+                        "direct", XSD.HEXBINARY)));
+
+        // Timestamps landing on a whole minute, whose canonical form loses its seconds field if the
+        // conversion goes via toLocalDateTime().toString() — the engine then rejects it outright.
+        rows.add(row(
+                "timestamps on a whole minute",
+                10,
+                values(
+                        "zonedWholeMinute",
+                        ZonedDateTime.of(2026, 4, 22, 12, 0, 0, 0, ZoneOffset.ofHours(2)),
+                        "localWholeMinute",
+                        LocalDateTime.of(2026, 4, 22, 12, 0),
+                        "untypedWholeMinute",
+                        LocalDateTime.of(2026, 4, 22, 12, 0)),
+                Map.of("zonedWholeMinute", XSD.DATETIME, "localWholeMinute", XSD.DATETIME)));
+
+        // Values a datatype-driven normalization would rewrite. The wire form must leave them alone:
+        // the datatype here is the field's natural one, and a template term map has none at all.
+        rows.add(row(
+                "values normalization would rewrite",
+                11,
+                values("ratio", 3.14d, "padded", "05", "trailing", "-5.9000"),
+                Map.of("ratio", XSD.DOUBLE, "padded", XSD.INTEGER, "trailing", XSD.DECIMAL)));
+
         return rows;
     }
 
@@ -126,8 +186,7 @@ class JoinBlobCodecDifferentialTest {
     /**
      * Reference formulations for every other key of the row, so the third wire map is non-empty,
      * differently shaped from the natural-datatypes map, and would not survive the two being
-     * swapped. Every row in this corpus previously passed {@code Map.of()} here, which left that map
-     * untested by the differential corpus entirely.
+     * swapped.
      */
     private static Map<String, ReferenceFormulation> referenceFormulationsFor(Map<String, Object> values) {
         var formulations = new LinkedHashMap<String, ReferenceFormulation>();
@@ -152,30 +211,53 @@ class JoinBlobCodecDifferentialTest {
         return map;
     }
 
+    /**
+     * What a value must read as after the round trip: the engine's canonical form, taken from the
+     * original value. Index keys are the one place the codec restores a Java type rather than a
+     * string, so they are compared as such.
+     */
+    private static void assertValueMatchesTheEngine(Row row, String key, Object roundTripped) {
+        var original = row.values().get(key);
+        if (original == null) {
+            assertThat(roundTripped).as("null value for key '%s'", key).isNull();
+            return;
+        }
+
+        var datatype = row.datatypes().get(key);
+        var expected = LEXICAL_FORM.apply(original, datatype);
+        var viaWire = LEXICAL_FORM.apply(roundTripped, datatype);
+
+        assertThat(viaWire)
+                .as("key '%s': engine's lexical form after the round trip", key)
+                .isEqualTo(expected);
+    }
+
     @ParameterizedTest(name = "parent: {0}")
     @MethodSource("corpus")
-    @DisplayName("parent round-trip yields the same result as the Arrow IPC codec")
-    void parentRoundTrip_matchesTheArrowCodec(Row row) {
+    @DisplayName("a parent round trip yields the lexical forms the engine would have produced")
+    void parentRoundTrip_yieldsTheEnginesLexicalForms(Row row) {
         var parent = ViewIteration.of(row.index(), row.values(), row.referenceFormulations(), row.datatypes());
 
-        var actual = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
-        var reference = ReferenceArrowBlobCodec.decodeParent(ReferenceArrowBlobCodec.encodeParent(parent));
+        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
 
-        assertThat(actual.getIndex()).isEqualTo(reference.getIndex());
-        assertThat(actual.getKeys()).containsExactlyElementsOf(reference.getKeys());
-        for (var key : reference.getKeys()) {
-            assertThat(actual.getValue(key)).as("value for key '%s'", key).isEqualTo(reference.getValue(key));
-            assertThat(actual.getNaturalDatatype(key))
+        assertThat(decoded.getIndex()).isEqualTo(row.index());
+        assertThat(decoded.getKeys()).containsExactlyElementsOf(row.values().keySet());
+        for (var key : row.values().keySet()) {
+            assertValueMatchesTheEngine(row, key, decoded.getValue(key).orElse(null));
+            assertThat(decoded.getNaturalDatatype(key))
                     .as("natural datatype for key '%s'", key)
-                    .isEqualTo(reference.getNaturalDatatype(key));
-            assertThat(actual.getFieldReferenceFormulation(key))
+                    .isEqualTo(java.util.Optional.ofNullable(row.datatypes().get(key)));
+            assertThat(decoded.getFieldReferenceFormulation(key)
+                            .map(formulation -> formulation.getAsResource().stringValue()))
                     .as("reference formulation for key '%s'", key)
-                    .isEqualTo(reference.getFieldReferenceFormulation(key));
+                    .isEqualTo(java.util.Optional.ofNullable(
+                                    row.referenceFormulations().get(key))
+                            .map(formulation -> formulation.getAsResource().stringValue()));
         }
         // Guards against the natural-datatypes and reference-formulations maps being swapped: they
         // are deliberately differently shaped, so an empty expectation on either side would not hold.
-        assertThat(actual.getKeys().stream()
-                        .filter(key -> actual.getFieldReferenceFormulation(key).isPresent())
+        assertThat(decoded.getKeys().stream()
+                        .filter(key -> decoded.getFieldReferenceFormulation(key).isPresent())
                         .count())
                 .as("the corpus must actually carry reference formulations")
                 .isEqualTo(row.referenceFormulations().size());
@@ -183,21 +265,22 @@ class JoinBlobCodecDifferentialTest {
 
     @ParameterizedTest(name = "child: {0}")
     @MethodSource("corpus")
-    @DisplayName("child round-trip yields the same result as the Arrow IPC codec")
-    void childRoundTrip_matchesTheArrowCodec(Row row) {
+    @DisplayName("a child round trip yields the lexical forms the engine would have produced")
+    void childRoundTrip_yieldsTheEnginesLexicalForms(Row row) {
         var child = new EvaluatedValues(row.values(), row.referenceFormulations(), row.datatypes());
 
-        var actual = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
-        var reference = ReferenceArrowBlobCodec.decodeChild(ReferenceArrowBlobCodec.encodeChild(child));
+        var decoded = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
 
-        assertThat(actual.values()).containsExactlyEntriesOf(reference.values());
-        assertThat(actual.naturalDatatypes()).containsExactlyEntriesOf(reference.naturalDatatypes());
-        assertThat(actual.referenceFormulations()).containsExactlyEntriesOf(reference.referenceFormulations());
+        assertThat(decoded.values().keySet())
+                .containsExactlyElementsOf(row.values().keySet());
+        assertThat(decoded.naturalDatatypes()).containsExactlyEntriesOf(row.datatypes());
+        assertThat(decoded.referenceFormulations().keySet())
+                .containsExactlyElementsOf(row.referenceFormulations().keySet());
 
-        // Java types matter: index keys must come back as Integer, everything else as String. An
-        // assertion on the maps alone would pass if both sides degraded a value the same way, so the
-        // types are asserted against the source row rather than against the reference.
-        for (var entry : actual.values().entrySet()) {
+        for (var entry : decoded.values().entrySet()) {
+            assertValueMatchesTheEngine(row, entry.getKey(), entry.getValue());
+
+            // Java types matter: index keys must come back as Integer, everything else as String.
             var isIndexKey = "#".equals(entry.getKey()) || entry.getKey().endsWith(".#");
             if (entry.getValue() != null) {
                 assertThat(entry.getValue())
@@ -205,25 +288,5 @@ class JoinBlobCodecDifferentialTest {
                         .isInstanceOf(isIndexKey ? Integer.class : String.class);
             }
         }
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("corpus")
-    @DisplayName("the compact blob is materially smaller than the Arrow IPC one")
-    void blob_isSmallerThanTheArrowIpcBlob(Row row) {
-        var parent = ViewIteration.of(row.index(), row.values(), row.referenceFormulations(), row.datatypes());
-
-        var compact = JoinBlobCodec.encodeParent(parent).length;
-        var arrow = ReferenceArrowBlobCodec.encodeParent(parent).length;
-
-        // What the change removes is a per-row *constant* — the schema flatbuffer and record-batch
-        // metadata — so the absolute saving is the invariant, not the ratio. Measured across this
-        // corpus it is ~1,730 bytes whether the row carries 5 bytes of payload or 12 KB, which is
-        // also why the ratio is uninformative: it is 99% on a tiny row and 12% on a huge one, while
-        // the bytes removed barely move. A first version of this test asserted the ratio and failed
-        // on the two large rows for exactly that reason.
-        assertThat(arrow - compact)
-                .as("bytes removed for row '%s' (arrow %d, compact %d)", row.name(), arrow, compact)
-                .isGreaterThan(1_000);
     }
 }

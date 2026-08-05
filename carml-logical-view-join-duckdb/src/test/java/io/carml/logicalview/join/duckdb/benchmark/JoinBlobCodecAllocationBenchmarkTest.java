@@ -1,23 +1,22 @@
 package io.carml.logicalview.join.duckdb.benchmark;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.sun.management.ThreadMXBean;
 import io.carml.logicalview.EvaluatedValues;
 import io.carml.logicalview.ViewIteration;
 import io.carml.logicalview.join.duckdb.JoinBlobCodecBenchmarkAccess;
 import io.carml.logicalview.join.duckdb.ReferenceArrowBlobCodec;
-import lombok.extern.slf4j.Slf4j;
-import org.eclipse.rdf4j.model.vocabulary.XSD;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
-
 import java.lang.management.ManagementFactory;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import lombok.extern.slf4j.Slf4j;
+import org.eclipse.rdf4j.model.vocabulary.XSD;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 
 /**
  * Allocation benchmark for the join blob codec's move off per-row Arrow IPC.

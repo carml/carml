@@ -37,11 +37,18 @@ import org.eclipse.rdf4j.model.util.Values;
  * {@code ArrowBlobCodec} as it stood before {@link JoinBlobCodec} replaced it: one Arrow IPC stream
  * per row, each with its own {@code RootAllocator} and {@code VectorSchemaRoot}.
  *
- * <p>Test-only, and kept <strong>verbatim</strong> (copied from the deleted production class). The
- * differential round-trip test and the blob-size benchmark both compare against it, so it has to be
- * what actually shipped rather than a paraphrase. If it is ever "cleaned up", the differential test
- * stops proving that the format swap preserved behavior and the benchmark stops measuring the
- * change that was made.
+ * <p>Test-only, and kept <strong>verbatim</strong> (copied from the deleted production class), so
+ * that {@code JoinBlobCodecAllocationBenchmarkTest} measures the framing cost that was actually
+ * removed rather than a paraphrase of it. If it is ever "cleaned up", the benchmark stops measuring
+ * the change that was made.
+ *
+ * <p><strong>Not a correctness oracle.</strong> Its {@code canonicalString} is the drifted copy of
+ * the engine's conversion that {@link JoinBlobCodec} was later fixed to stop reproducing — it hands
+ * back a per-JVM identity hash for {@code byte[]}, ignores a {@link ByteBuffer}'s position and limit,
+ * throws on read-only and direct buffers, and drops the seconds field from a timestamp landing on a
+ * whole minute. A differential test against it would assert those bugs, which is precisely how they
+ * went undetected. The benchmark's corpus is strings and integers, where old and new agree, so the
+ * comparison it draws stays fair.
  */
 public final class ReferenceArrowBlobCodec {
 

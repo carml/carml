@@ -4,11 +4,8 @@ import io.carml.logicalview.EvaluatedValues;
 import io.carml.logicalview.ReferenceFormulationCodec;
 import io.carml.logicalview.ViewIteration;
 import io.carml.model.ReferenceFormulation;
-import jakarta.xml.bind.DatatypeConverter;
-import java.nio.ByteBuffer;
+import io.carml.util.CanonicalRdfLexicalForm;
 import java.nio.charset.StandardCharsets;
-import java.time.ZonedDateTime;
-import java.time.temporal.TemporalAccessor;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,19 +18,18 @@ import org.eclipse.rdf4j.model.util.Values;
  * for {@link DuckDbJoinExecutor}, using a compact length-prefixed binary layout.
  *
  * <p>The wire form stores all values as UTF-8 strings with a parallel {@code natural datatypes} map
- * of IRI strings; this is RDF-output-equivalent to a {@code Map<String, Object>} because downstream
- * lexical-form generation (see CARML's {@code CanonicalRdfLexicalForm}) is datatype-driven, not
- * Java-runtime-type-driven. Three encode-time conversions preserve canonical forms for non-string
- * source types:
+ * of IRI strings. What makes that RDF-output-equivalent to the {@code Map<String, Object>} it
+ * replaces is that the engine's lexical-form generation is datatype-driven rather than
+ * Java-runtime-type-driven — with one exception, the handful of runtime types whose {@code
+ * toString()} loses the content ({@code byte[]} and {@code ByteBuffer} under {@code xsd:hexBinary},
+ * and every {@code TemporalAccessor}). {@link CanonicalRdfLexicalForm} is applied here at encode
+ * time so those survive; the engine applies it again on the far side under the same datatype, which
+ * is a no-op because the conversion is idempotent.
  *
- * <ul>
- *   <li>{@link ByteBuffer} values are hex-printed (matches {@code xsd:hexBinary} canonical form).
- *   <li>{@link ZonedDateTime} values have the timezone stripped via {@code toLocalDateTime()} so
- *       that {@code xsd:dateTime} canonical form does not carry an offset that the engine would
- *       otherwise drop.
- *   <li>Other {@link TemporalAccessor} values are normalized via {@link Values#literal} to match
- *       the engine's canonical lexical form.
- * </ul>
+ * <p>What the wire cannot carry is the value's Java <em>type</em>, and the engine inspects it in one
+ * place: the {@code TemporalAccessor} branch, which — unlike the {@code xsd:hexBinary} branch beside
+ * it — fires for any non-null datatype. A temporal value therefore has to arrive with the same
+ * natural datatype it left with, which it does, since that map travels alongside.
  *
  * <p>{@link EvaluatedValues#sourceEvaluation()} is dropped on the wire — it is always {@code null}
  * in the join path.
@@ -59,6 +55,12 @@ import org.eclipse.rdf4j.model.util.Values;
  */
 final class JoinBlobCodec {
 
+    /**
+     * Held rather than obtained per call: {@code get()} allocates, and this runs once per value per
+     * join row per side.
+     */
+    private static final CanonicalRdfLexicalForm CANONICAL_LEXICAL_FORM = CanonicalRdfLexicalForm.get();
+
     private static final byte FORMAT_VERSION = 1;
 
     /** String length marking a {@code null} value; no real string can have a negative length. */
@@ -71,11 +73,12 @@ final class JoinBlobCodec {
 
     /** Encodes a parent {@link ViewIteration} as a blob. */
     static byte[] encodeParent(ViewIteration parent) {
+        var naturalDatatypes = collectNaturalDatatypes(parent);
         var writer = new BlobWriter();
         writer.writeByte(FORMAT_VERSION);
         writer.writeInt(parent.getIndex());
-        writeValueMap(writer, collectValues(parent));
-        writeStringMap(writer, toIriStringMap(collectNaturalDatatypes(parent)));
+        writeValueMap(writer, collectValues(parent), naturalDatatypes);
+        writeStringMap(writer, toIriStringMap(naturalDatatypes));
         writeStringMap(writer, ReferenceFormulationCodec.toIris(collectReferenceFormulations(parent)));
         return writer.toByteArray();
     }
@@ -84,7 +87,7 @@ final class JoinBlobCodec {
     static byte[] encodeChild(EvaluatedValues child) {
         var writer = new BlobWriter();
         writer.writeByte(FORMAT_VERSION);
-        writeValueMap(writer, child.values());
+        writeValueMap(writer, child.values(), child.naturalDatatypes());
         writeStringMap(writer, toIriStringMap(child.naturalDatatypes()));
         writeStringMap(writer, ReferenceFormulationCodec.toIris(child.referenceFormulations()));
         return writer.toByteArray();
@@ -136,14 +139,17 @@ final class JoinBlobCodec {
     }
 
     /**
-     * Writes the values map. A null key drops the entry; a null value is kept, since the absence of
-     * a value for a present key is meaningful downstream.
+     * Writes the values map, each value converted under its own field's natural datatype. A null key
+     * drops the entry; a null value is kept, since the absence of a value for a present key is
+     * meaningful downstream.
      */
-    private static void writeValueMap(BlobWriter writer, Map<String, Object> entries) {
+    private static void writeValueMap(
+            BlobWriter writer, Map<String, Object> entries, Map<String, IRI> naturalDatatypes) {
         if (entries == null || entries.isEmpty()) {
             writer.writeInt(0);
             return;
         }
+        var datatypes = naturalDatatypes == null ? Map.<String, IRI>of() : naturalDatatypes;
         var countPosition = writer.reserveInt();
         var written = 0;
         for (var entry : entries.entrySet()) {
@@ -151,7 +157,7 @@ final class JoinBlobCodec {
                 continue;
             }
             writer.writeString(entry.getKey());
-            writer.writeString(canonicalString(entry.getValue()));
+            writer.writeString(wireString(entry.getValue(), datatypes.get(entry.getKey())));
             written++;
         }
         writer.setInt(countPosition, written);
@@ -254,31 +260,13 @@ final class JoinBlobCodec {
     }
 
     /**
-     * Returns the canonical string form for a value. Mirrors the type-aware lexical-form choices in
-     * CARML's {@code CanonicalRdfLexicalForm} so the codec stores forms equivalent to what the
-     * engine would have produced from the original {@code Object} value.
+     * Returns the canonical lexical form to store for a value, or null for a null value — which the
+     * shared conversion cannot be handed, since it has no lexical form to produce. The engine
+     * canonicalizes again on the far side under the same natural datatype, which is a no-op:
+     * the conversion is idempotent.
      */
-    private static String canonicalString(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof ByteBuffer byteBuffer) {
-            // Match xsd:hexBinary canonical form. RML resolvers produce array-backed buffers (the
-            // ByteBuffer wraps a byte[] holding the source bytes).
-            return DatatypeConverter.printHexBinary(byteBuffer.array());
-        }
-        if (value instanceof ZonedDateTime zdt) {
-            // Strip timezone for xsd:dateTime canonical form — the engine does the same in
-            // CanonicalRdfLexicalForm so the round-trip via ZonedDateTime.toString() (which keeps
-            // the offset) would otherwise diverge.
-            return zdt.toLocalDateTime().toString();
-        }
-        if (value instanceof TemporalAccessor temporalAccessor) {
-            // Defer to RDF4J's Values.literal() for canonical lexical form (matches what the
-            // engine's CanonicalRdfLexicalForm produces via Values.literal(...).stringValue()).
-            return Values.literal(temporalAccessor).stringValue();
-        }
-        return value.toString();
+    private static String wireString(Object value, IRI naturalDatatype) {
+        return value == null ? null : CANONICAL_LEXICAL_FORM.apply(value, naturalDatatype);
     }
 
     /**

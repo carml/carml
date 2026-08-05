@@ -5,7 +5,6 @@ import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.management.ThreadMXBean;
-import io.carml.engine.rdf.CanonicalRdfLexicalForm;
 import io.carml.engine.rdf.RdfExpressionMapEvaluation;
 import io.carml.functions.FunctionRegistry;
 import io.carml.logicalsourceresolver.DatatypeMapper;
@@ -18,6 +17,7 @@ import io.carml.model.impl.CarmlTemplate.ExpressionSegment;
 import io.carml.model.impl.CarmlTemplate.TextSegment;
 import io.carml.model.impl.template.CompiledTemplate;
 import io.carml.model.impl.template.TemplateParser;
+import io.carml.util.CanonicalRdfLexicalForm;
 import io.carml.util.IriSafeMaker;
 import java.lang.management.ManagementFactory;
 import java.text.Normalizer;

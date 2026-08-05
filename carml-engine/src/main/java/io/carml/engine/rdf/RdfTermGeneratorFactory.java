@@ -23,6 +23,7 @@ import io.carml.model.RefObjectMap;
 import io.carml.model.SubjectMap;
 import io.carml.model.TermMap;
 import io.carml.model.TermType;
+import io.carml.util.CanonicalRdfLexicalForm;
 import io.carml.util.IriSafeMaker;
 import io.carml.util.RdfValues;
 import java.util.List;

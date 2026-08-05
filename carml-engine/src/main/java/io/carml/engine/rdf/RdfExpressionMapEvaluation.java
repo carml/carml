@@ -24,6 +24,7 @@ import io.carml.model.TermMap;
 import io.carml.model.TermType;
 import io.carml.model.TriplesMap;
 import io.carml.model.impl.template.CompiledTemplate;
+import io.carml.util.CanonicalRdfLexicalForm;
 import io.carml.vocab.Rdf;
 import java.text.Normalizer;
 import java.util.Collection;
@@ -46,7 +47,6 @@ import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.util.ModelCollector;
 import org.eclipse.rdf4j.model.util.Models;
-import org.eclipse.rdf4j.model.vocabulary.XSD;
 
 /**
  * Evaluates an {@link ExpressionMap} against a row's {@link ExpressionEvaluation} and
@@ -253,9 +253,16 @@ public class RdfExpressionMapEvaluation {
             int expressionIndex, ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
         var reference = templateReferences[expressionIndex];
 
-        var datatype = datatypeMapper == null
-                ? XSD.STRING
-                : datatypeMapper.apply(reference).orElse(XSD.STRING);
+        // A field with no natural datatype falls through to the value's own toString(), which is what
+        // a reference term map does for the same field (getReferenceGenerator resolves the mapped
+        // datatype with orElse(null)). Defaulting to xsd:string here instead made the two disagree:
+        // xsd:string is non-null, so CanonicalRdfLexicalForm took its TemporalAccessor branch — that
+        // branch, unlike the xsd:hexBinary one next to it, is not gated on the datatype — and an
+        // untyped LocalDateTime rendered as 2026-04-22T12:00:00.0 inside a template while the same
+        // field rendered as 2026-04-22T12:00 through a reference. Only values whose Java runtime type
+        // the conversion inspects are affected; normalize(x, xsd:string) is the identity.
+        var datatype =
+                datatypeMapper == null ? null : datatypeMapper.apply(reference).orElse(null);
 
         return expressionEvaluation
                 .apply(reference)

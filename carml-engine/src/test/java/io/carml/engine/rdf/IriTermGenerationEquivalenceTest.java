@@ -12,14 +12,11 @@ import io.carml.model.TermMap;
 import io.carml.model.TermType;
 import io.carml.model.impl.CarmlPredicateMap;
 import io.carml.model.impl.template.TemplateParser;
+import io.carml.util.CanonicalRdfLexicalForm;
 import io.carml.util.IriSafeMaker;
 import io.carml.util.RdfValues;
 import java.text.Normalizer;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.eclipse.rdf4j.model.IRI;
@@ -192,7 +189,7 @@ class IriTermGenerationEquivalenceTest {
 
     private static ExpressionEvaluation row(Map<String, List<String>> fields) {
         var copy = new LinkedHashMap<>(fields);
-        return reference -> Optional.<Object>ofNullable(copy.get(reference));
+        return reference -> Optional.ofNullable(copy.get(reference));
     }
 
     private static Outcome attempt(Supplier<List<Value>> arm) {
