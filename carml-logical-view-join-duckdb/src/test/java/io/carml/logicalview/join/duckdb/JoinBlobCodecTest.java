@@ -25,6 +25,12 @@ import org.junit.jupiter.api.Test;
 
 class JoinBlobCodecTest {
 
+    /**
+     * One codec per test class, mirroring production: a blob's schema id is only meaningful to the
+     * registry that issued it, so encode and decode have to share an instance.
+     */
+    private final JoinBlobCodec codec = new JoinBlobCodec();
+
     private static ReferenceFormulation refFormulation(String iri) {
         return CarmlReferenceFormulation.builder().id(iri).build();
     }
@@ -32,8 +38,8 @@ class JoinBlobCodecTest {
     @Test
     void encodeDecodeParent_emptyValues_roundtripsCleanly() {
         var parent = ViewIteration.of(0, Map.of(), Map.of(), Map.of());
-        var bytes = JoinBlobCodec.encodeParent(parent);
-        var decoded = JoinBlobCodec.decodeParent(bytes);
+        var bytes = codec.encodeParent(parent);
+        var decoded = codec.decodeParent(bytes);
 
         assertThat(decoded.getIndex()).isZero();
         assertThat(decoded.getKeys()).isEmpty();
@@ -45,7 +51,7 @@ class JoinBlobCodecTest {
         values.put("name", "alpha");
         var parent = ViewIteration.of(3, values, Map.of(), Map.of());
 
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getIndex()).isEqualTo(3);
         assertThat(decoded.getKeys()).hasSize(1);
@@ -60,7 +66,7 @@ class JoinBlobCodecTest {
         values.put("m", "middle");
         var parent = ViewIteration.of(7, values, Map.of(), Map.of());
 
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(List.copyOf(decoded.getKeys())).isEqualTo(List.of("z", "a", "m"));
     }
@@ -72,7 +78,7 @@ class JoinBlobCodecTest {
         values.put("missing", null);
         var parent = ViewIteration.of(0, values, Map.of(), Map.of());
 
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getValue("present").orElseThrow()).hasToString("yes");
         // ViewIteration.getValue returns Optional.empty() for null entries (see DefaultViewIteration#getValue).
@@ -94,7 +100,7 @@ class JoinBlobCodecTest {
         datatypes.put("ratio", XSD.DOUBLE);
 
         var parent = ViewIteration.of(0, values, Map.of(), datatypes);
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getNaturalDatatype("str").orElseThrow()).isEqualTo(XSD.STRING);
         assertThat(decoded.getNaturalDatatype("count").orElseThrow()).isEqualTo(XSD.INTEGER);
@@ -116,7 +122,7 @@ class JoinBlobCodecTest {
         var datatypes = Map.of("blob", XSD.HEXBINARY);
 
         var parent = ViewIteration.of(0, values, Map.of(), datatypes);
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getValue("blob").orElseThrow()).hasToString("CAFEBABE");
     }
@@ -129,8 +135,8 @@ class JoinBlobCodecTest {
         var datatypes = Map.of("blob", XSD.HEXBINARY);
 
         var parent = ViewIteration.of(0, values, Map.of(), datatypes);
-        var encoded = JoinBlobCodec.encodeParent(parent);
-        var decoded = JoinBlobCodec.decodeParent(encoded);
+        var encoded = codec.encodeParent(parent);
+        var decoded = codec.decodeParent(encoded);
 
         var decodedHex = decoded.getValue("blob").orElseThrow().toString();
         assertThat(decodedHex).as("hex form, not ByteBuffer.toString()").isEqualTo("CAFEBABE");
@@ -148,7 +154,7 @@ class JoinBlobCodecTest {
         var datatypes = Map.of("blob", XSD.HEXBINARY);
 
         var parent = ViewIteration.of(0, values, Map.of(), datatypes);
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getValue("blob").orElseThrow()).hasToString("BABE");
     }
@@ -161,7 +167,7 @@ class JoinBlobCodecTest {
         var datatypes = Map.of("blob", XSD.HEXBINARY);
 
         var parent = ViewIteration.of(0, values, Map.of(), datatypes);
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getValue("blob").orElseThrow()).hasToString("0102");
     }
@@ -174,7 +180,7 @@ class JoinBlobCodecTest {
         var datatypes = Map.of("ts", XSD.DATETIME);
 
         var parent = ViewIteration.of(0, values, Map.of(), datatypes);
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         // No "+02:00" / no "[Europe/Berlin]" — the timezone is stripped to match the engine's
         // canonical xsd:dateTime form. The seconds field has to stay: "2026-04-22T12:00" is not a
@@ -195,7 +201,7 @@ class JoinBlobCodecTest {
         values.put("instant", instant);
 
         var parent = ViewIteration.of(0, values, Map.of(), Map.of());
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getValue("local").orElseThrow()).hasToString(ldt.toString());
         assertThat(decoded.getValue("offset").orElseThrow()).hasToString(odt.toString());
@@ -209,7 +215,7 @@ class JoinBlobCodecTest {
         values.put("d", ld);
 
         var parent = ViewIteration.of(0, values, Map.of(), Map.of());
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getValue("d").orElseThrow()).hasToString("2026-04-22");
     }
@@ -224,7 +230,7 @@ class JoinBlobCodecTest {
         var datatypes = Map.of("ratio", XSD.DOUBLE, "padded", XSD.INTEGER);
 
         var parent = ViewIteration.of(0, values, Map.of(), datatypes);
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getValue("ratio").orElseThrow()).hasToString("3.14E0");
         assertThat(decoded.getValue("padded").orElseThrow()).hasToString("5");
@@ -237,7 +243,7 @@ class JoinBlobCodecTest {
         refForms.put("col2", refFormulation("http://w3id.org/rml/JSONPath"));
 
         var parent = ViewIteration.of(0, Map.of("col1", "v1", "col2", "v2"), refForms, Map.of());
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getFieldReferenceFormulation("col1")
                         .map(rf -> rf.getAsResource().stringValue())
@@ -252,7 +258,7 @@ class JoinBlobCodecTest {
     @Test
     void encodeDecodeChild_emptyValues_roundtripsCleanly() {
         var child = new EvaluatedValues(Map.of(), Map.of(), Map.of());
-        var decoded = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
+        var decoded = codec.decodeChild(codec.encodeChild(child));
 
         assertThat(decoded.values().entrySet()).isEmpty();
         assertThat(decoded.referenceFormulations().entrySet()).isEmpty();
@@ -271,7 +277,7 @@ class JoinBlobCodecTest {
         datatypes.put("count", XSD.INTEGER);
 
         var child = new EvaluatedValues(values, Map.of(), datatypes);
-        var decoded = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
+        var decoded = codec.decodeChild(codec.encodeChild(child));
 
         // Order preserved; null preserved as a true null map entry.
         assertThat(List.copyOf(decoded.values().keySet())).isEqualTo(List.of("name", "count", "missing"));
@@ -287,7 +293,7 @@ class JoinBlobCodecTest {
         refForms.put("c", refFormulation("http://w3id.org/rml/XPath"));
 
         var child = new EvaluatedValues(Map.of("c", "x"), refForms, Map.of());
-        var decoded = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
+        var decoded = codec.decodeChild(codec.encodeChild(child));
 
         assertThat(decoded.referenceFormulations().get("c").getAsResource().stringValue())
                 .isEqualTo("http://w3id.org/rml/XPath");
@@ -298,7 +304,7 @@ class JoinBlobCodecTest {
         // Even if a caller constructs an EvaluatedValues with a sourceEvaluation, the codec drops
         // it (the join path always sees null sourceEvaluation, mirroring SerializationProxy).
         var child = new EvaluatedValues(Map.of("k", "v"), Map.of(), Map.of(), s -> java.util.Optional.of("ignored"));
-        var decoded = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
+        var decoded = codec.decodeChild(codec.encodeChild(child));
 
         assertThat(decoded.sourceEvaluation()).isNull();
     }
@@ -314,7 +320,7 @@ class JoinBlobCodecTest {
         values.put("name", "child");
 
         var child = new EvaluatedValues(values, Map.of(), Map.of());
-        var decoded = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
+        var decoded = codec.decodeChild(codec.encodeChild(child));
 
         // INDEX_KEY recovers as Integer (not String); plain field stays String per the
         // RDF-output-equivalent encoding contract.
@@ -332,7 +338,7 @@ class JoinBlobCodecTest {
         values.put("items.value", "hello");
 
         var child = new EvaluatedValues(values, Map.of(), Map.of());
-        var decoded = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
+        var decoded = codec.decodeChild(codec.encodeChild(child));
 
         assertThat(decoded.values()).containsEntry("items.#", 7);
         assertThat(decoded.values().get("items.value")).hasToString("hello");
@@ -348,7 +354,7 @@ class JoinBlobCodecTest {
         values.put("col", "v");
 
         var parent = ViewIteration.of(5, values, Map.of(), Map.of());
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getIndex()).isEqualTo(5);
         assertThat(decoded.getValue(EvaluatedValues.INDEX_KEY).orElseThrow()).isEqualTo(5);
@@ -360,27 +366,27 @@ class JoinBlobCodecTest {
         // The version byte earns its keep only if it is checked. A blob from a different format —
         // stale, truncated at the front, or simply not one of ours — must be rejected rather than
         // misparsed into plausible nonsense, since every field after it is positional.
-        var blob = JoinBlobCodec.encodeParent(ViewIteration.of(1, Map.of("k", "v"), Map.of(), Map.of()));
+        var blob = codec.encodeParent(ViewIteration.of(1, Map.of("k", "v"), Map.of(), Map.of()));
         blob[0] = (byte) (blob[0] + 1);
 
-        assertThatThrownBy(() -> JoinBlobCodec.decodeParent(blob))
+        assertThatThrownBy(() -> codec.decodeParent(blob))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("format version");
     }
 
     @Test
     void decodeChild_truncatedBlob_failsLoudly() {
-        var blob = JoinBlobCodec.encodeChild(new EvaluatedValues(Map.of("k", "a longer value"), Map.of(), Map.of()));
+        var blob = codec.encodeChild(new EvaluatedValues(Map.of("k", "a longer value"), Map.of(), Map.of()));
         var truncated = java.util.Arrays.copyOf(blob, blob.length - 4);
 
-        assertThatThrownBy(() -> JoinBlobCodec.decodeChild(truncated))
+        assertThatThrownBy(() -> codec.decodeChild(truncated))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Malformed join blob");
     }
 
     @Test
     void decodeChild_emptyBlob_failsLoudly() {
-        assertThatThrownBy(() -> JoinBlobCodec.decodeChild(new byte[0]))
+        assertThatThrownBy(() -> codec.decodeChild(new byte[0]))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Malformed join blob");
     }
@@ -391,7 +397,7 @@ class JoinBlobCodecTest {
         var large = ViewIteration.of(2, Map.of("k", "v".repeat(12_000)), Map.of(), Map.of());
 
         for (var parent : List.of(small, large)) {
-            var compact = JoinBlobCodec.encodeParent(parent).length;
+            var compact = codec.encodeParent(parent).length;
             var arrow = ReferenceArrowBlobCodec.encodeParent(parent).length;
 
             // What the compact format removes is a per-row *constant* — the schema flatbuffer and

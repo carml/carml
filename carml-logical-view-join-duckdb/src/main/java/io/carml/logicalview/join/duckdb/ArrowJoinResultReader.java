@@ -50,7 +50,10 @@ final class ArrowJoinResultReader {
      * cancellation this method returns early without completing anything.
      */
     static void emit(
-            DuckDBResultSet resultSet, PausableFluxBridge.Emitter<MatchedRow> emitter, DuckDbPausableSource source)
+            DuckDBResultSet resultSet,
+            PausableFluxBridge.Emitter<MatchedRow> emitter,
+            DuckDbPausableSource source,
+            JoinBlobCodec codec)
             throws IOException, SQLException {
         try (var allocator = new RootAllocator()) {
             var readerObj = resultSet.arrowExportStream(allocator, BATCH_SIZE);
@@ -65,7 +68,7 @@ final class ArrowJoinResultReader {
                                         : readerObj.getClass().getName()));
             }
             try (reader) {
-                emitBatches(reader, emitter, source);
+                emitBatches(reader, emitter, source, codec);
             }
         }
     }
@@ -82,7 +85,10 @@ final class ArrowJoinResultReader {
     }
 
     private static void emitBatches(
-            ArrowReader reader, PausableFluxBridge.Emitter<MatchedRow> emitter, DuckDbPausableSource source)
+            ArrowReader reader,
+            PausableFluxBridge.Emitter<MatchedRow> emitter,
+            DuckDbPausableSource source,
+            JoinBlobCodec codec)
             throws IOException {
         while (reader.loadNextBatch()) {
             var root = reader.getVectorSchemaRoot();
@@ -95,7 +101,7 @@ final class ArrowJoinResultReader {
                 if (source.isCancelled()) {
                     return;
                 }
-                emitter.next(readRow(row, vectors.child(), vectors.parentList(), vectors.parentInner()));
+                emitter.next(readRow(row, vectors.child(), vectors.parentList(), vectors.parentInner(), codec));
                 source.awaitDemand();
             }
         }
@@ -128,14 +134,18 @@ final class ArrowJoinResultReader {
     private record BatchVectors(VarBinaryVector child, ListVector parentList, VarBinaryVector parentInner) {}
 
     private static MatchedRow readRow(
-            int row, VarBinaryVector childVec, ListVector parentListVec, VarBinaryVector parentInnerVec) {
+            int row,
+            VarBinaryVector childVec,
+            ListVector parentListVec,
+            VarBinaryVector parentInnerVec,
+            JoinBlobCodec codec) {
         if (childVec.isNull(row)) {
             throw new IllegalStateException(
                     ("Unexpected null child BLOB at row %d — join result schema requires every child row to"
                                     + " carry a payload")
                             .formatted(row));
         }
-        var child = JoinBlobCodec.decodeChild(childVec.get(row));
+        var child = codec.decodeChild(childVec.get(row));
 
         List<ViewIteration> parents;
         if (parentListVec.isNull(row)) {
@@ -152,7 +162,7 @@ final class ArrowJoinResultReader {
                     // elements should not occur. Guard defensively to mirror the previous
                     // JDBC-path null-check and avoid a hard failure on an unexpected null.
                     if (!parentInnerVec.isNull(inner)) {
-                        parents.add(JoinBlobCodec.decodeParent(parentInnerVec.get(inner)));
+                        parents.add(codec.decodeParent(parentInnerVec.get(inner)));
                     }
                 }
             }

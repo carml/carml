@@ -42,16 +42,27 @@ import org.eclipse.rdf4j.model.util.Values;
  * {@code BLOB} column and handed back untouched — so the container is free to be whatever is
  * cheapest, and at one row per blob a columnar format buys nothing.
  *
- * <p><b>Layout.</b> A version byte, then for a parent the {@code int} index, then three maps in the
- * order values / natural datatypes / reference formulations. Each map is an entry count followed by
- * that many key-value pairs; each string is a byte length followed by its UTF-8 bytes, with length
+ * <p><b>Layout.</b> A version byte, then for a parent the {@code int} index, then the {@code int}
+ * schema id, then — only when that id is {@link JoinSchemaRegistry#INLINE_SCHEMA} — the natural
+ * datatype and reference formulation maps, then the values map. Each map is an entry count followed
+ * by that many key-value pairs; each string is a byte length followed by its UTF-8 bytes, with length
  * {@value #NULL_LENGTH} denoting {@code null}. Keys are never null (null-keyed entries are dropped
  * at encode time, as they were before); only a value in the values map may be.
  *
- * <p>The blobs live in a DuckDB temp table for the duration of a single join and are never
- * persisted, so the format needs no backward compatibility. The version byte is there so that a
- * malformed or stale blob fails immediately and legibly rather than being misparsed into plausible
- * nonsense.
+ * <p><b>Why the shape is a reference and not two maps.</b> Both of those maps describe the view, not
+ * the row, and re-sending them per row cost 66% of an S7 parent blob (119 bytes of 179) and 45.7% of
+ * that scenario's CPU — mostly re-parsing the same {@code xsd:integer} IRI text through full RFC 3987
+ * validation, once per row. {@link JoinSchemaRegistry} interns them instead, and the blob carries an
+ * id. The registry is capped; past the cap it hands back {@code INLINE_SCHEMA} and the maps go into
+ * the blob exactly as they used to, so a mapping whose shape genuinely varies per row degrades to the
+ * old size and speed rather than growing memory without bound.
+ *
+ * <p>That reference is only meaningful to the registry that issued it, which is why this class is no
+ * longer static: one instance belongs to one {@link DuckDbJoinExecutor}. The blobs live in a DuckDB
+ * temp table for the duration of a single join and are never persisted, so writer and reader are
+ * always the same instance and the format needs no backward compatibility. The version byte is there
+ * so that a malformed or stale blob fails immediately and legibly rather than being misparsed into
+ * plausible nonsense.
  */
 final class JoinBlobCodec {
 
@@ -61,7 +72,7 @@ final class JoinBlobCodec {
      */
     private static final CanonicalRdfLexicalForm CANONICAL_LEXICAL_FORM = CanonicalRdfLexicalForm.get();
 
-    private static final byte FORMAT_VERSION = 1;
+    private static final byte FORMAT_VERSION = 2;
 
     /** String length marking a {@code null} value; no real string can have a negative length. */
     private static final int NULL_LENGTH = -1;
@@ -69,49 +80,99 @@ final class JoinBlobCodec {
     /** Comfortably holds a typical join row without a growth step. */
     private static final int INITIAL_CAPACITY = 256;
 
-    private JoinBlobCodec() {}
+    private final JoinSchemaRegistry schemas;
+
+    JoinBlobCodec() {
+        this(new JoinSchemaRegistry());
+    }
+
+    JoinBlobCodec(JoinSchemaRegistry schemas) {
+        this.schemas = schemas;
+    }
 
     /** Encodes a parent {@link ViewIteration} as a blob. */
-    static byte[] encodeParent(ViewIteration parent) {
+    byte[] encodeParent(ViewIteration parent) {
         var naturalDatatypes = collectNaturalDatatypes(parent);
+        var referenceFormulations = collectReferenceFormulations(parent);
         var writer = new BlobWriter();
         writer.writeByte(FORMAT_VERSION);
         writer.writeInt(parent.getIndex());
+        writeSchema(writer, naturalDatatypes, referenceFormulations);
         writeValueMap(writer, collectValues(parent), naturalDatatypes);
-        writeStringMap(writer, toIriStringMap(naturalDatatypes));
-        writeStringMap(writer, ReferenceFormulationCodec.toIris(collectReferenceFormulations(parent)));
         return writer.toByteArray();
     }
 
     /** Encodes a child {@link EvaluatedValues} row as a blob. */
-    static byte[] encodeChild(EvaluatedValues child) {
+    byte[] encodeChild(EvaluatedValues child) {
         var writer = new BlobWriter();
         writer.writeByte(FORMAT_VERSION);
+        writeSchema(writer, child.naturalDatatypes(), child.referenceFormulations());
         writeValueMap(writer, child.values(), child.naturalDatatypes());
-        writeStringMap(writer, toIriStringMap(child.naturalDatatypes()));
-        writeStringMap(writer, ReferenceFormulationCodec.toIris(child.referenceFormulations()));
         return writer.toByteArray();
     }
 
     /** Decodes a parent blob back into a {@link ViewIteration}. */
-    static ViewIteration decodeParent(byte[] bytes) {
+    ViewIteration decodeParent(byte[] bytes) {
         var reader = new BlobReader(bytes);
         reader.readAndCheckVersion();
         var index = reader.readInt();
+        var schema = readSchema(reader);
         var values = readValueMap(reader);
-        var naturalDatatypes = readIriMap(reader);
-        var referenceFormulations = ReferenceFormulationCodec.fromIris(readStringMap(reader));
-        return ViewIteration.of(index, values, referenceFormulations, naturalDatatypes);
+        // The copied forms are already Map.copyOf results, so ViewIteration.of's defensive copy of
+        // each returns the very same instance instead of rebuilding a map per row.
+        return ViewIteration.of(index, values, schema.copiedFormulations(), schema.copiedDatatypes());
     }
 
     /** Decodes a child blob back into an {@link EvaluatedValues}. */
-    static EvaluatedValues decodeChild(byte[] bytes) {
+    EvaluatedValues decodeChild(byte[] bytes) {
         var reader = new BlobReader(bytes);
         reader.readAndCheckVersion();
+        var schema = readSchema(reader);
         var values = readValueMap(reader);
-        var naturalDatatypes = readIriMap(reader);
-        var referenceFormulations = ReferenceFormulationCodec.fromIris(readStringMap(reader));
-        return new EvaluatedValues(values, referenceFormulations, naturalDatatypes);
+        // EvaluatedValues is a record and stores what it is given, so these hand the shared,
+        // insertion-ordered maps straight through — no copy, and the iteration order the inline
+        // form produced is preserved.
+        return new EvaluatedValues(values, schema.formulations(), schema.datatypes());
+    }
+
+    /**
+     * Writes the shape as an id, or as the two maps inline when the registry declines to intern it.
+     * Interning is the whole point of the format, but declining has to stay cheap and correct: a
+     * mapping whose shape varies per row must degrade to the old encoding rather than grow the
+     * registry without bound.
+     */
+    private void writeSchema(
+            BlobWriter writer,
+            Map<String, IRI> naturalDatatypes,
+            Map<String, ReferenceFormulation> referenceFormulations) {
+        var datatypes = naturalDatatypes == null ? Map.<String, IRI>of() : naturalDatatypes;
+        var formulations =
+                referenceFormulations == null ? Map.<String, ReferenceFormulation>of() : referenceFormulations;
+
+        var schemaId = schemas.idFor(datatypes, formulations);
+        writer.writeInt(schemaId);
+        if (schemaId != JoinSchemaRegistry.INLINE_SCHEMA) {
+            return;
+        }
+        writeStringMap(writer, toIriStringMap(datatypes));
+        writeStringMap(writer, ReferenceFormulationCodec.toIris(formulations));
+    }
+
+    private JoinSchemaRegistry.Schema readSchema(BlobReader reader) {
+        var schemaId = reader.readInt();
+        if (schemaId == JoinSchemaRegistry.INLINE_SCHEMA) {
+            return JoinSchemaRegistry.Schema.of(
+                    readIriMap(reader), ReferenceFormulationCodec.fromIris(readStringMap(reader)));
+        }
+        var schema = schemas.schemaFor(schemaId);
+        if (schema == null) {
+            // Only reachable from a blob this registry did not write — a stale table, or a codec
+            // paired with the wrong executor. Fail here rather than hand back an empty shape, which
+            // would silently strip every datatype from the row and change the RDF.
+            throw new IllegalStateException("Malformed join blob: unknown schema id %d (registry holds %d)"
+                    .formatted(schemaId, schemas.size()));
+        }
+        return schema;
     }
 
     private static Map<String, Object> collectValues(ViewIteration parent) {

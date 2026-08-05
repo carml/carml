@@ -77,6 +77,12 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
 
     private final ExpressionMapEvaluator evaluator;
 
+    /**
+     * One codec per executor, because its blobs reference shapes interned in a registry it owns.
+     * Writer and reader are always this instance: the blobs never leave the temp table of this join.
+     */
+    private final JoinBlobCodec codec = new JoinBlobCodec();
+
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
     private final AtomicBoolean subscribed = new AtomicBoolean(false);
@@ -226,7 +232,7 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
                                         childAppender,
                                         childRowId.getAndIncrement(),
                                         key,
-                                        JoinBlobCodec.encodeChild(child),
+                                        codec.encodeChild(child),
                                         keyArity);
                             })
                             .then(Mono.fromRunnable(() -> closeChildAppender(childAppender)));
@@ -278,7 +284,7 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
                 throw new IllegalStateException("Expected DuckDBResultSet but got %s"
                         .formatted(rresultSet.getClass().getName()));
             }
-            ArrowJoinResultReader.emit(duckDbResultSet, emitter, source);
+            ArrowJoinResultReader.emit(duckDbResultSet, emitter, source, codec);
             source.complete();
             emitter.complete();
         } catch (Exception e) {
@@ -359,7 +365,7 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
             parentRowId++;
             return;
         }
-        appendRow(parentAppender, parentRowId++, key, JoinBlobCodec.encodeParent(parent), keyArity);
+        appendRow(parentAppender, parentRowId++, key, codec.encodeParent(parent), keyArity);
     }
 
     private static void appendRow(DuckDBAppender appender, int rowId, List<Object> key, byte[] blob, int keyArity) {

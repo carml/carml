@@ -43,6 +43,12 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class JoinBlobCodecDifferentialTest {
 
+    /**
+     * One codec per test class, mirroring production: a blob's schema id is only meaningful to the
+     * registry that issued it, so encode and decode have to share an instance.
+     */
+    private final JoinBlobCodec codec = new JoinBlobCodec();
+
     private static final CanonicalRdfLexicalForm LEXICAL_FORM = CanonicalRdfLexicalForm.get();
 
     private record Row(
@@ -238,7 +244,7 @@ class JoinBlobCodecDifferentialTest {
     void parentRoundTrip_yieldsTheEnginesLexicalForms(Row row) {
         var parent = ViewIteration.of(row.index(), row.values(), row.referenceFormulations(), row.datatypes());
 
-        var decoded = JoinBlobCodec.decodeParent(JoinBlobCodec.encodeParent(parent));
+        var decoded = codec.decodeParent(codec.encodeParent(parent));
 
         assertThat(decoded.getIndex()).isEqualTo(row.index());
         assertThat(decoded.getKeys()).containsExactlyElementsOf(row.values().keySet());
@@ -269,7 +275,7 @@ class JoinBlobCodecDifferentialTest {
     void childRoundTrip_yieldsTheEnginesLexicalForms(Row row) {
         var child = new EvaluatedValues(row.values(), row.referenceFormulations(), row.datatypes());
 
-        var decoded = JoinBlobCodec.decodeChild(JoinBlobCodec.encodeChild(child));
+        var decoded = codec.decodeChild(codec.encodeChild(child));
 
         assertThat(decoded.values().keySet())
                 .containsExactlyElementsOf(row.values().keySet());
