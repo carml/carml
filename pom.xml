@@ -77,9 +77,9 @@
 		<rdf4j.version>5.3.1</rdf4j.version>
 		<commons-lang3.version>3.20.0</commons-lang3.version>
 		<commons-io.version>2.22.0</commons-io.version>
-		<slf4j.version>2.0.17</slf4j.version>
+		<slf4j.version>2.0.18</slf4j.version>
 		<guava.version>33.6.0-jre</guava.version>
-		<reactor.version>2025.0.5</reactor.version>
+		<reactor.version>2025.0.6</reactor.version>
 		<netty.version>4.2.10.Final</netty.version>
 		<jakarta.xml.bind-api.version>4.0.5</jakarta.xml.bind-api.version>
 		<lombok.version>1.18.46</lombok.version>
@@ -650,7 +650,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-enforcer-plugin</artifactId>
-					<version>3.6.2</version>
+					<version>3.6.3</version>
 					<executions>
 						<execution>
 							<id>enforce-maven</id>
@@ -676,7 +676,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
-					<version>3.5.5</version>
+					<version>3.5.6</version>
 					<configuration>
 						<argLine>-XX:+AllowRedefinitionToAddDeleteMethods</argLine>
 					</configuration>
@@ -745,7 +745,7 @@
 				<plugin>
 					<groupId>org.jacoco</groupId>
 					<artifactId>jacoco-maven-plugin</artifactId>
-					<version>0.8.14</version>
+					<version>0.8.15</version>
 					<configuration>
 						<excludes>
 							<exclude>io/carml/test/**/*</exclude>
