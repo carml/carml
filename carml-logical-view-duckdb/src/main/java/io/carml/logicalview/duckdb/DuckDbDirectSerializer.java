@@ -61,6 +61,13 @@ import org.jooq.impl.DSL;
  * become {@code &#92;u00XX}. Rows containing none of the rarer control characters pay only a five-way
  * replacement, so the common case stays cheap.
  *
+ * <p><strong>Only the literal value is escaped.</strong> {@code object_lang},
+ * {@code object_datatype} and every IRI are spliced in verbatim, exactly as the Java encoder does,
+ * so a language tag ending the statement early would inject a second one. Term construction is what
+ * prevents that ({@code io.carml.util.RdfValues#isValidLanguageTag} and
+ * {@code #isIriSerializationSafe}); a caller filling these columns from anything but validated terms
+ * owes the same check.
+ *
  * <p>The output is UTF-8 (DuckDB's default for COPY TO), as N-Triples requires. Note that this
  * differs from the Java encoder ({@code io.carml.output.NTriplesTermEncoder}) in one respect: it
  * writes non-ASCII characters as raw UTF-8 where the Java encoder escapes them to {@code

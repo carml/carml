@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.function.UnaryOperator;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +46,11 @@ import org.eclipse.rdf4j.model.vocabulary.XSD;
 public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
 
     private static final ValueFactory SIMPLE_VALUE_FACTORY = SimpleValueFactory.getInstance();
+
+    /** Bounded so source data cannot turn the language-tag memo into a leak. */
+    private static final int MAX_CACHED_LANGUAGE_TAGS = 256;
+
+    private final Map<String, Boolean> validLanguageTags = new ConcurrentHashMap<>();
 
     private final RdfTermGeneratorConfig rdfTermGeneratorConfig;
 
@@ -305,7 +311,31 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
             return List.of();
         }
 
-        return languageEvaluation.evaluate(expressionEvaluation, datatypeMapper, String.class);
+        var languageTags = languageEvaluation.evaluate(expressionEvaluation, datatypeMapper, String.class);
+        languageTags.forEach(this::requireValidLanguageTag);
+
+        return languageTags;
+    }
+
+    /**
+     * Rejects a language tag that could not be written out as itself. A tag has no escape mechanism
+     * — it is concatenated after the {@code @} verbatim — so a tag carrying a quote and a period
+     * yields a <em>well-formed</em> line that ends the statement early and asserts whatever
+     * follows. {@code rml:languageMap} is expression-valued, so that can be source data.
+     *
+     * <p>Memoized because the check is per row while a dataset's distinct tags number in the
+     * handful. Bounded against hostile input, and only tags that passed are recorded.
+     */
+    private void requireValidLanguageTag(String languageTag) {
+        if (validLanguageTags.containsKey(languageTag)) {
+            return;
+        }
+        if (!RdfValues.isValidLanguageTag(languageTag)) {
+            throw new TermGeneratorFactoryException("Encountered invalid language tag [%s]".formatted(languageTag));
+        }
+        if (validLanguageTags.size() < MAX_CACHED_LANGUAGE_TAGS) {
+            validLanguageTags.put(languageTag, Boolean.TRUE);
+        }
     }
 
     /**
@@ -384,6 +414,16 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
     private MappedValue<Value> generateUnsafeIriTerm(String lexicalForm, TermMap termMap) {
         // SIMPLE_VALUE_FACTORY is used intentionally to bypass IRI validation, since rml:UnsafeIRI
         // produces IRIs without percent-encoding that may contain characters invalid per RFC 3987.
+        // What it must still not do is decide the shape of the output: an unencoded '>' or newline
+        // closes the term and turns the rest of the value into further statements.
+        if (!RdfValues.isIriSerializationSafe(lexicalForm)) {
+            throw new TermGeneratorFactoryException("""
+                    Encountered unsafe IRI term lexical form [%s] containing a character that would \
+                    change the structure of the serialized output. Characters outside RFC 3987 are \
+                    allowed for term type rml:UnsafeIRI, but the term delimiters < > " , the escape \
+                    character \\ and control characters are not.""".formatted(lexicalForm));
+        }
+
         if (lexicalForm.contains(":")) {
             return RdfMappedValue.of(SIMPLE_VALUE_FACTORY.createIRI(lexicalForm), termMap.getLogicalTargets());
         }

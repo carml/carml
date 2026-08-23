@@ -12,6 +12,109 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class RdfValuesTest {
 
+    @Nested
+    class LanguageTagValidity {
+
+        @ParameterizedTest
+        @ValueSource(strings = {"en", "es", "eng", "en-US", "nl-BE", "zh-Hans-CN", "i-klingon", "x-private"})
+        void isValidLanguageTag_acceptsWellFormedTags(String languageTag) {
+            assertThat(RdfValues.isValidLanguageTag(languageTag)).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    // The injection shape: closes the literal, ends the statement, opens another.
+                    "en\" . <http://evil> <http://evil> <http://evil",
+                    "en .\n<http://evil> <http://evil> <http://evil>",
+                    "en US",
+                    "en\tx",
+                    "en>",
+                    "en_US",
+                    "en-",
+                    "..",
+                    "@@",
+                    "1",
+                    // One-letter primary subtag: legal per LANGTAG, not per BCP 47. RMLTC0015b
+                    // requires the error, which is why the stricter rule is the right one.
+                    "a-english",
+                    "a-spanish"
+                })
+        void isValidLanguageTag_rejectsIllFormedTags(String languageTag) {
+            assertThat(RdfValues.isValidLanguageTag(languageTag)).isFalse();
+        }
+    }
+
+    @Nested
+    class IriSerializationSafety {
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    // Ungrammatical but unambiguous, and rml:UnsafeIRI exists to emit exactly these.
+                    "http://example.com/Person/Emily Smith",
+                    "http://ex.org/a{b}",
+                    "http://ex.org/a|b",
+                    "http://ex.org/a^b",
+                    "http://ex.org/a`b",
+                    "http://ex.org/Zoë Krüger",
+                    "http://ex.org/😀",
+                    "http://ex.org/ok"
+                })
+        void isIriSerializationSafe_acceptsWhatCannotChangeTheTerm(String iri) {
+            assertThat(RdfValues.isIriSerializationSafe(iri)).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "http://ex.org/a>b",
+                    "http://ex.org/a<b",
+                    "http://ex.org/a\"b",
+                    "http://ex.org/a\\b",
+                    "http://ex.org/a\nb",
+                    "http://ex.org/a\rb",
+                    "http://ex.org/a\tb",
+                })
+        // NUL and DEL left out: a literal control character in source is one an editor can eat. The
+        // sweep below covers them, and every other code point.
+        void isIriSerializationSafe_rejectsWhatEndsOrRewritesTheTerm(String iri) {
+            assertThat(RdfValues.isIriSerializationSafe(iri)).isFalse();
+        }
+
+        @Test
+        void isIriSerializationSafe_overTheWholeCodePointSpace_rejectsExactlyTheTermBreakingSet() {
+            for (var codePoint = 0; codePoint <= Character.MAX_CODE_POINT; codePoint++) {
+                if (Character.isSurrogate((char) codePoint)) {
+                    // Lone surrogates are rejected earlier, where IRIs are built.
+                    continue;
+                }
+                var expected = !(codePoint < 0x20
+                        || codePoint == 0x7F
+                        || codePoint == '<'
+                        || codePoint == '>'
+                        || codePoint == '"'
+                        || codePoint == '\\');
+
+                assertThat(RdfValues.isIriSerializationSafe(new String(Character.toChars(codePoint))))
+                        .as("U+%04X", codePoint)
+                        .isEqualTo(expected);
+            }
+        }
+
+        @Test
+        void isIriSerializationSafe_readsAstralCharactersAsOneCodePointNotTwo() {
+            // Pins the claim the char-wise loop rests on: no surrogate half hits the rejected set.
+            for (var codePoint = Character.MIN_SUPPLEMENTARY_CODE_POINT;
+                    codePoint <= Character.MAX_CODE_POINT;
+                    codePoint++) {
+                assertThat(RdfValues.isIriSerializationSafe(new String(Character.toChars(codePoint))))
+                        .as("U+%04X", codePoint)
+                        .isTrue();
+            }
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({
         "http://foo.bar, true",

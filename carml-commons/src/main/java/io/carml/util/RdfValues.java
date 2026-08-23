@@ -3,6 +3,7 @@ package io.carml.util;
 import java.net.URISyntaxException;
 import lombok.NonNull;
 import org.eclipse.rdf4j.common.net.ParsedIRI;
+import org.eclipse.rdf4j.model.util.Literals;
 
 public final class RdfValues {
 
@@ -12,7 +13,52 @@ public final class RdfValues {
 
     private static final boolean[] ASCII_IRI_CHARACTERS = asciiIriCharacters();
 
+    private static final int DELETE = 0x7F;
+
     private RdfValues() {}
+
+    /**
+     * Returns whether the given language tag is well-formed.
+     *
+     * <p>Delegates to RDF4J, which writes and parses the tag, rather than transcribing the grammar
+     * here where the two could drift. Note this is stricter than the N-Triples {@code LANGTAG}
+     * production: BCP 47 rejects a one-letter primary subtag, and RMLTC0015b requires
+     * {@code "a-english"} to be an error.
+     */
+    public static boolean isValidLanguageTag(@NonNull String languageTag) {
+        return Literals.isValidLanguageTag(languageTag);
+    }
+
+    /**
+     * Returns whether the given IRI string can be written between angle brackets and read back as
+     * the same term. Rejects {@code < > " \} and control characters.
+     *
+     * <p>Much weaker than {@link #isValidIri(String)} by design, because it exists for
+     * {@code rml:UnsafeIRI}, which RMLTC0027b requires to emit
+     * {@code <http://example.com/Person/Emily Smith>} — space and all. So the rule is not the
+     * {@code IRIREF} production but "cannot change which statements the output contains": the term
+     * delimiters, the {@code UCHAR} escape introducer, and the controls that split a line. Space,
+     * {@code {}}, {@code |}, {@code ^} and backtick stay: ungrammatical, but still the same term.
+     */
+    public static boolean isIriSerializationSafe(@NonNull String iri) {
+        // Safe by char where containsOnlyIriCharacters needs code points: nothing rejected here is
+        // above U+007F, so no surrogate half can be mistaken for one.
+        for (var index = 0; index < iri.length(); index++) {
+            if (isIriTermBreaking(iri.charAt(index))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isIriTermBreaking(char character) {
+        return character < ' '
+                || character == DELETE
+                || character == '<'
+                || character == '>'
+                || character == '"'
+                || character == '\\';
+    }
 
     public static boolean isValidIri(@NonNull String str) {
         if (!str.contains(":")) {
