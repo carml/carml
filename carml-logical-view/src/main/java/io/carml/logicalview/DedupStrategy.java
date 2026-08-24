@@ -20,6 +20,31 @@ public interface DedupStrategy {
     Flux<ViewIteration> deduplicate(Flux<ViewIteration> source, Set<String> keyFields);
 
     /**
+     * Names this strategy's semantics for a caller that has to reason about deduplication before any
+     * iteration exists — a planner deciding whether an equivalent can be expressed elsewhere. The
+     * default is {@link DedupSemantics#UNSUPPORTED} so that a strategy which forgets to declare its
+     * semantics is refused rather than silently taken for one of the two below.
+     *
+     * @return this strategy's semantics
+     */
+    default DedupSemantics semantics() {
+        return DedupSemantics.UNSUPPORTED;
+    }
+
+    /** The {@link DedupStrategy} semantics a caller may reason about without running the strategy. */
+    enum DedupSemantics {
+
+        /** Every iteration is passed through. */
+        PASS_THROUGH,
+
+        /** Iterations with a previously seen key-field combination are dropped. */
+        EXACT,
+
+        /** Anything else, including strategies that have not declared themselves. */
+        UNSUPPORTED
+    }
+
+    /**
      * Returns an exact deduplication strategy using a thread-safe {@code ConcurrentHashMap}-backed
      * set to track seen composite keys. For each iteration, the key field values are extracted into
      * a list; iterations with a previously seen combination are filtered out. Absent field values
