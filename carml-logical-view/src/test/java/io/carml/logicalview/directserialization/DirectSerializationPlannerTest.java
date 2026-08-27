@@ -49,6 +49,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class DirectSerializationPlannerTest {
 
+    /**
+     * Asserts every field is a plain string column. True of the fixtures here, and deliberately not
+     * offered by the SPI: only the view's own schema can answer this for a real source.
+     */
+    private static final FieldTypeOracle ALL_VARCHAR = fieldName -> FieldKind.VARCHAR;
+
     private static final ValueFactory VF = SimpleValueFactory.getInstance();
 
     private static final IRI EX_NAME = VF.createIRI("http://example.org/name");
@@ -215,7 +221,7 @@ class DirectSerializationPlannerTest {
                         pom(EX_NAME, CarmlObjectMap.builder().reference("name").build()))
                 .build();
 
-        var plan = planner.plan(request(triplesMap, OutputFormat.NTRIPLES, FieldTypeOracle.allVarchar(), false))
+        var plan = planner.plan(request(triplesMap, OutputFormat.NTRIPLES, ALL_VARCHAR, false))
                 .plan()
                 .orElseThrow();
 
@@ -255,8 +261,7 @@ class DirectSerializationPlannerTest {
                         .build())
                 .build();
 
-        assertThat(reasonsOf(
-                        planner.plan(request(triplesMap, OutputFormat.NTRIPLES, FieldTypeOracle.allVarchar(), false))))
+        assertThat(reasonsOf(planner.plan(request(triplesMap, OutputFormat.NTRIPLES, ALL_VARCHAR, false))))
                 .containsExactly(IneligibilityReason.MAPPING_PRODUCES_NO_STATEMENTS);
     }
 
@@ -393,8 +398,30 @@ class DirectSerializationPlannerTest {
         assertThat(plan.guards()).isEmpty();
     }
 
+    /**
+     * The cartesian expansion is right for objects and wrong for predicates. The engine collects a row's
+     * predicates into a {@code Set} but keeps its objects in a {@code List}, so two predicate maps that
+     * render the same IRI for a row give it one statement where a union of branches gives two.
+     */
     @Test
-    void plan_multiplePredicatesAndObjects_producesOneBranchPerCombination() {
+    void plan_multipleObjectsUnderOnePredicate_producesOneBranchPerObject() {
+        var triplesMap = CarmlTriplesMap.builder()
+                .subjectMap(templateSubject("http://example.org/item/{id}"))
+                .predicateObjectMap(CarmlPredicateObjectMap.builder()
+                        .predicateMap(
+                                CarmlPredicateMap.builder().constant(EX_NAME).build())
+                        .objectMap(CarmlObjectMap.builder().reference("a").build())
+                        .objectMap(CarmlObjectMap.builder().reference("b").build())
+                        .build())
+                .build();
+
+        var plan = planner.plan(request(triplesMap)).plan().orElseThrow();
+
+        assertThat(plan.branches()).hasSize(2);
+    }
+
+    @Test
+    void plan_multiplePredicateMaps_isIneligible() {
         var triplesMap = CarmlTriplesMap.builder()
                 .subjectMap(templateSubject("http://example.org/item/{id}"))
                 .predicateObjectMap(CarmlPredicateObjectMap.builder()
@@ -403,13 +430,10 @@ class DirectSerializationPlannerTest {
                         .predicateMap(
                                 CarmlPredicateMap.builder().constant(EX_VALUE).build())
                         .objectMap(CarmlObjectMap.builder().reference("a").build())
-                        .objectMap(CarmlObjectMap.builder().reference("b").build())
                         .build())
                 .build();
 
-        var plan = planner.plan(request(triplesMap)).plan().orElseThrow();
-
-        assertThat(plan.branches()).hasSize(4);
+        assertThat(reasonsOf(planner.plan(request(triplesMap)))).contains(IneligibilityReason.MULTIPLE_PREDICATE_MAPS);
     }
 
     // --------------------------------------------------------------------- graph maps
@@ -431,8 +455,12 @@ class DirectSerializationPlannerTest {
         assertThat(plan.branches().get(0).graph()).contains(new TermRecipe.ConstantIri(EX_GRAPH.stringValue()));
     }
 
+    /**
+     * Graph terms are collected into a {@code Set} for the same reason predicates are, so a union of two
+     * graph maps rendering the same IRI would diverge per row. Refused rather than expanded.
+     */
     @Test
-    void plan_subjectAndPomGraphMaps_areUnionedIntoOneBranchEach() {
+    void plan_subjectAndPomGraphMaps_areIneligible() {
         var pomGraph = VF.createIRI("http://example.org/pomGraph");
         var triplesMap = CarmlTriplesMap.builder()
                 .subjectMap(CarmlSubjectMap.builder()
@@ -447,14 +475,54 @@ class DirectSerializationPlannerTest {
                         .build())
                 .build();
 
+        assertThat(reasonsOf(planner.plan(request(triplesMap, OutputFormat.NQUADS))))
+                .contains(IneligibilityReason.MULTIPLE_GRAPH_MAPS);
+    }
+
+    /**
+     * A nullable graph map produces two branches, because RML emits the statement whether or not the
+     * graph term is present — into the named graph when it is, into the default graph when it is not.
+     */
+    @Test
+    void plan_nullableGraphMap_producesACompanionBranchForTheAbsentCase() {
+        var triplesMap = CarmlTriplesMap.builder()
+                .subjectMap(CarmlSubjectMap.builder()
+                        .template(template("http://example.org/item/{id}"))
+                        .graphMap(CarmlGraphMap.builder()
+                                .template(template("http://example.org/g/{region}"))
+                                .build())
+                        .build())
+                .predicateObjectMap(
+                        pom(EX_NAME, CarmlObjectMap.builder().reference("name").build()))
+                .build();
+
         var plan = planner.plan(request(triplesMap, OutputFormat.NQUADS)).plan().orElseThrow();
 
         assertThat(plan.branches()).hasSize(2);
-        assertThat(plan.branches())
-                .extracting(branch -> branch.graph().orElseThrow())
-                .containsExactlyInAnyOrder(
-                        new TermRecipe.ConstantIri(EX_GRAPH.stringValue()),
-                        new TermRecipe.ConstantIri(pomGraph.stringValue()));
+        var companion = plan.branches().stream()
+                .filter(branch -> branch.graph().isEmpty())
+                .findFirst()
+                .orElseThrow();
+        assertThat(companion.anyNullFields()).containsExactly("region");
+        assertThat(companion.requiredNonNullFields()).doesNotContain("region");
+    }
+
+    /** A constant graph term is never absent, so no companion branch is added — it would duplicate. */
+    @Test
+    void plan_constantGraphMap_producesNoCompanionBranch() {
+        var triplesMap = CarmlTriplesMap.builder()
+                .subjectMap(CarmlSubjectMap.builder()
+                        .template(template("http://example.org/item/{id}"))
+                        .graphMap(CarmlGraphMap.builder().constant(EX_GRAPH).build())
+                        .build())
+                .predicateObjectMap(
+                        pom(EX_NAME, CarmlObjectMap.builder().reference("name").build()))
+                .build();
+
+        var plan = planner.plan(request(triplesMap, OutputFormat.NQUADS)).plan().orElseThrow();
+
+        assertThat(plan.branches()).hasSize(1);
+        assertThat(plan.branches().get(0).anyNullFields()).isEmpty();
     }
 
     /** Only the POM names a graph, so the subject contributes no default-graph branch beside it. */
@@ -523,22 +591,45 @@ class DirectSerializationPlannerTest {
                 Arguments.of("subject only, explicit default", Rdf.Rr.defaultGraph, null, List.of(defaultGraph)),
                 Arguments.of("pom only, named", null, pomGraph, List.of(namedPom)),
                 Arguments.of("pom only, explicit default", null, Rdf.Rr.defaultGraph, List.of(defaultGraph)),
-                Arguments.of("both named", EX_GRAPH, pomGraph, List.of(named, namedPom)),
-                Arguments.of(
-                        "named subject, explicit default pom",
-                        EX_GRAPH,
-                        Rdf.Rr.defaultGraph,
-                        List.of(named, defaultGraph)),
-                Arguments.of(
-                        "explicit default subject, named pom",
-                        Rdf.Rr.defaultGraph,
-                        pomGraph,
-                        List.of(defaultGraph, namedPom)),
                 Arguments.of(
                         "explicit default at both levels",
                         Rdf.Rr.defaultGraph,
                         Rdf.Rr.defaultGraph,
                         List.of(defaultGraph)));
+    }
+
+    /**
+     * The combinations that put two graph terms on one statement. They were expanded into a branch each
+     * until the engine's per-row set semantics were checked: it collects graphs by value, so two graph
+     * maps rendering the same IRI give it one statement where a union gives two.
+     */
+    @ParameterizedTest
+    @MethodSource
+    void plan_twoGraphTermsOnOneStatement_areIneligible(String label, IRI subjectGraph, IRI pomGraph) {
+        var triplesMap = CarmlTriplesMap.builder()
+                .subjectMap(CarmlSubjectMap.builder()
+                        .template(template("http://example.org/item/{id}"))
+                        .graphMap(CarmlGraphMap.builder().constant(subjectGraph).build())
+                        .build())
+                .predicateObjectMap(CarmlPredicateObjectMap.builder()
+                        .predicateMap(
+                                CarmlPredicateMap.builder().constant(EX_NAME).build())
+                        .objectMap(CarmlObjectMap.builder().reference("name").build())
+                        .graphMap(CarmlGraphMap.builder().constant(pomGraph).build())
+                        .build())
+                .build();
+
+        assertThat(reasonsOf(planner.plan(request(triplesMap, OutputFormat.NQUADS))))
+                .as(label)
+                .contains(IneligibilityReason.MULTIPLE_GRAPH_MAPS);
+    }
+
+    static Stream<Arguments> plan_twoGraphTermsOnOneStatement_areIneligible() {
+        var pomGraph = VF.createIRI("http://example.org/pomGraph");
+        return Stream.of(
+                Arguments.of("both named", EX_GRAPH, pomGraph),
+                Arguments.of("named subject, explicit default pom", EX_GRAPH, Rdf.Rr.defaultGraph),
+                Arguments.of("explicit default subject, named pom", Rdf.Rr.defaultGraph, pomGraph));
     }
 
     @ParameterizedTest
@@ -1030,7 +1121,7 @@ class DirectSerializationPlannerTest {
                 EvaluationContext.defaults(),
                 triplesMap.getPredicateObjectMaps(),
                 OutputFormat.NTRIPLES,
-                FieldTypeOracle.allVarchar(),
+                ALL_VARCHAR,
                 true);
 
         var plan = planner.plan(request).plan().orElseThrow();
@@ -1079,12 +1170,15 @@ class DirectSerializationPlannerTest {
     }
 
     @Test
-    void planAll_mixedWithoutGlobalDedup_keepsTheEligiblePlans() {
+    void planAll_mixedWithoutGlobalDedup_yieldsNoPlansAtAll() {
+        // The eligible subset is not a usable answer: the refused mappings still have to be produced, so
+        // a caller that executed the subset and stopped would write output missing their statements.
         var result = planner.planAll(List.of(request(simpleTriplesMap()), request(ineligibleTriplesMap())), false);
 
         assertThat(result.isFullyEligible()).isFalse();
-        assertThat(result.directPlans()).hasSize(1);
+        assertThat(result.directPlans()).isEmpty();
         assertThat(result.setIneligibilities()).isEmpty();
+        assertThat(result.results()).anyMatch(DirectPlanResult::isEligible);
     }
 
     @Test
@@ -1190,7 +1284,7 @@ class DirectSerializationPlannerTest {
     }
 
     private static DirectPlanRequest request(TriplesMap triplesMap, OutputFormat format) {
-        return request(triplesMap, format, FieldTypeOracle.allVarchar(), true);
+        return request(triplesMap, format, ALL_VARCHAR, true);
     }
 
     private static DirectPlanRequest request(TriplesMap triplesMap, EvaluationContext evaluationContext) {
@@ -1200,7 +1294,7 @@ class DirectSerializationPlannerTest {
                 evaluationContext,
                 triplesMap.getPredicateObjectMaps(),
                 OutputFormat.NTRIPLES,
-                FieldTypeOracle.allVarchar(),
+                ALL_VARCHAR,
                 true);
     }
 

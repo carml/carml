@@ -228,8 +228,8 @@ public class DirectSerializationPlanner {
                 return DirectPlanResult.ineligible(ineligibilities);
             }
 
-            return DirectPlanResult.eligible(
-                    new DirectPlan(subject.orElseThrow(), branches, DedupPlan.NONE, List.copyOf(guards)));
+            return DirectPlanResult.eligible(new DirectPlan(
+                    subject.orElseThrow(), branches, DedupPlan.NONE, List.copyOf(guards), request.format()));
         }
 
         private Optional<SubjectMap> resolveSubjectMap() {
@@ -271,15 +271,13 @@ public class DirectSerializationPlanner {
             var branches = new ArrayList<PomBranch>();
             for (var classIri : subjectMap.getClasses()) {
                 for (var graph : subjectGraphs) {
-                    branches.add(new PomBranch(
+                    branches.addAll(branchesFor(
                             new TermRecipe.ConstantIri(RDF.TYPE.stringValue()),
                             new TermRecipe.ConstantIri(classIri.stringValue()),
-                            graph,
-                            requiredNonNullFields(
-                                    subjectFields,
-                                    List.of(),
-                                    List.of(),
-                                    graph.map(TermRecipe::referencedFields).orElseGet(List::of))));
+                            graph.stream().toList(),
+                            subjectFields,
+                            List.of(),
+                            List.of()));
                 }
             }
             return branches;
@@ -291,6 +289,19 @@ public class DirectSerializationPlanner {
                 List<Optional<TermRecipe>> subjectGraphs,
                 List<String> subjectFields) {
             var graphs = graphsFor(pom, subjectGraphMaps, subjectGraphs);
+            if (graphs.size() > 1) {
+                reject(
+                        IneligibilityReason.MULTIPLE_GRAPH_MAPS,
+                        "%d graph maps apply to %s".formatted(graphs.size(), pom.getResourceName()));
+                return List.of();
+            }
+            if (pom.getPredicateMaps().size() > 1) {
+                reject(
+                        IneligibilityReason.MULTIPLE_PREDICATE_MAPS,
+                        "%d predicate maps declared on %s"
+                                .formatted(pom.getPredicateMaps().size(), pom.getResourceName()));
+                return List.of();
+            }
 
             var predicates = pom.getPredicateMaps().stream()
                     .map(predicateMap -> classifyTerm(predicateMap, TermPosition.PREDICATE))
@@ -305,19 +316,54 @@ public class DirectSerializationPlanner {
             for (var predicate : predicates) {
                 for (var object : objects) {
                     for (var graph : graphs) {
-                        branches.add(new PomBranch(
+                        branches.addAll(branchesFor(
                                 predicate,
                                 object,
-                                graph,
-                                requiredNonNullFields(
-                                        subjectFields,
-                                        predicate.referencedFields(),
-                                        object.referencedFields(),
-                                        graph.map(TermRecipe::referencedFields).orElseGet(List::of))));
+                                graph.stream().toList(),
+                                subjectFields,
+                                predicate.referencedFields(),
+                                object.referencedFields()));
                     }
                 }
             }
             return branches;
+        }
+
+        /**
+         * One statement shape becomes two when its graph is nullable. The engine emits the statement
+         * either way — into the named graph when the graph term is present, into the default graph when
+         * it is absent — so a single branch filtered on the graph's fields would drop every row the graph
+         * does not cover.
+         *
+         * <p>No companion is added for a graph that reads no field: a constant graph term is never
+         * absent, and a companion guarded by nothing would duplicate every statement.
+         */
+        private List<PomBranch> branchesFor(
+                TermRecipe predicate,
+                TermRecipe object,
+                List<TermRecipe> graph,
+                List<String> subjectFields,
+                List<String> predicateFields,
+                List<String> objectFields) {
+            var graphTerm = graph.stream().findFirst();
+            var graphFields = graphTerm.map(TermRecipe::referencedFields).orElseGet(List::of);
+            var withGraph = new PomBranch(
+                    predicate,
+                    object,
+                    graphTerm,
+                    requiredNonNullFields(subjectFields, predicateFields, objectFields, graphFields),
+                    Set.of());
+
+            if (graphFields.isEmpty()) {
+                return List.of(withGraph);
+            }
+            var withoutGraph = new PomBranch(
+                    predicate,
+                    object,
+                    Optional.empty(),
+                    requiredNonNullFields(subjectFields, predicateFields, objectFields, List.of()),
+                    Set.copyOf(graphFields));
+            return List.of(withGraph, withoutGraph);
         }
 
         /**
@@ -479,6 +525,21 @@ public class DirectSerializationPlanner {
         }
 
         private Optional<TermRecipe> classifyIri(TermMap termMap, TermPosition position) {
+            // The engine builds the datatype generator and passes the language map before it looks at the
+            // term type, and evaluates both per row, so an invalid tag aborts the mapping even though the
+            // emitted term would have ignored it.
+            if (termMap instanceof ObjectMap objectMap) {
+                if (objectMap.getLanguageMap() != null) {
+                    return reject(
+                            IneligibilityReason.LANGUAGE_MAP_IN_IRI_POSITION,
+                            describe(termMap, position, "carries a language map in an IRI position"));
+                }
+                if (objectMap.getDatatypeMap() != null) {
+                    return reject(
+                            IneligibilityReason.DATATYPE_MAP_IN_IRI_POSITION,
+                            describe(termMap, position, "carries a datatype map in an IRI position"));
+                }
+            }
             if (termMap.getReference() != null) {
                 return reject(
                         IneligibilityReason.REFERENCE_IN_IRI_POSITION,

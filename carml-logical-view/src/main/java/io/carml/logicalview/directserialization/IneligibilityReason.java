@@ -52,6 +52,32 @@ public enum IneligibilityReason {
     MULTIPLE_SUBJECT_MAPS,
 
     /**
+     * A predicate-object map declares more than one predicate map. The engine collects a row's
+     * predicates into a {@code Set}, so two predicate maps rendering the same IRI for a row yield one
+     * statement there and two identical lines here — a divergence that depends on the data.
+     */
+    MULTIPLE_PREDICATE_MAPS,
+
+    /**
+     * More than one graph map applies to a statement, counting both levels. Graph terms are collected
+     * into a {@code Set} for the same reason predicates are, and a union of two graph maps that render
+     * the same IRI would diverge per row.
+     */
+    MULTIPLE_GRAPH_MAPS,
+
+    /**
+     * An IRI-position object map carries a language map. The engine builds and evaluates it whatever the
+     * term type is, and only then discards the result, so an invalid tag still aborts the mapping.
+     */
+    LANGUAGE_MAP_IN_IRI_POSITION,
+
+    /**
+     * An IRI-position object map carries a datatype map, which the engine evaluates before discovering
+     * that the term type makes it irrelevant.
+     */
+    DATATYPE_MAP_IN_IRI_POSITION,
+
+    /**
      * A referencing object map. Resolving it needs the RefObjectMap-to-prefix mapping that lives on
      * {@code ResolvedMapping} in {@code carml-engine}, which the planner deliberately does not
      * depend on. This is the first extension point to open.

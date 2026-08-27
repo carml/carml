@@ -13,15 +13,6 @@ public interface FieldTypeOracle {
 
     FieldKind kindOf(String fieldName);
 
-    /**
-     * Reports every field as {@link FieldKind#VARCHAR}. This is an assertion by the caller, not a
-     * fact about any source: a view's index and join keys acquire a datatype even where the source
-     * columns are all strings, so a real oracle has to answer per field.
-     */
-    static FieldTypeOracle allVarchar() {
-        return fieldName -> FieldKind.VARCHAR;
-    }
-
     /** Nothing is known about any field, so nothing that depends on a field type is eligible. */
     static FieldTypeOracle unknown() {
         return fieldName -> FieldKind.UNKNOWN;

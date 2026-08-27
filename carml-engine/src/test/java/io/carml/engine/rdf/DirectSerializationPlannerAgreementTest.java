@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.carml.logicalview.EvaluationContext;
 import io.carml.logicalview.directserialization.DirectPlanRequest;
 import io.carml.logicalview.directserialization.DirectSerializationPlanner;
+import io.carml.logicalview.directserialization.FieldKind;
 import io.carml.logicalview.directserialization.FieldTypeOracle;
 import io.carml.logicalview.directserialization.Ineligibility;
 import io.carml.logicalview.directserialization.IneligibilityReason;
@@ -43,6 +44,9 @@ import org.junit.jupiter.params.provider.ValueSource;
  * the converse would cost wrong output.
  */
 class DirectSerializationPlannerAgreementTest {
+
+    /** Asserts every field is a plain string column, which the corpus's fixtures satisfy. */
+    private static final FieldTypeOracle ALL_VARCHAR = fieldName -> FieldKind.VARCHAR;
 
     private static final ValueFactory VF = SimpleValueFactory.getInstance();
 
@@ -188,7 +192,7 @@ class DirectSerializationPlannerAgreementTest {
                 EvaluationContext.defaults(),
                 triplesMap.getPredicateObjectMaps(),
                 OutputFormat.NTRIPLES,
-                FieldTypeOracle.allVarchar(),
+                ALL_VARCHAR,
                 true);
     }
 }

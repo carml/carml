@@ -37,12 +37,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The contract between the two RDF output paths: {@link DuckDbDirectSerializer}, which builds every
- * line inside DuckDB, and {@link NTriplesTermEncoder}, which builds it in Java. The direct path has
- * no production callers yet, so nothing else would notice the two drifting apart.
+ * line inside DuckDB, and {@link NTriplesTermEncoder}, which builds it in Java. Nothing else compares
+ * them, so this suite is what would notice the two drifting apart.
  *
  * <p>Equivalence is asserted at two strengths, because the paths are deliberately not identical:
  *
@@ -218,53 +217,28 @@ class DuckDbDirectSerializerEquivalenceTest {
     // --- Subject term-type discrimination ---
 
     @Test
-    @DisplayName("without subject_type, a subject starting with _: is read as a blank node")
-    void withoutSubjectTypeColumn_theUnderscoreColonPrefixDecides() throws Exception {
-        createTable(false);
-        insertRawRow(false, "_:looksLikeABlankNode", null, null, null);
-
-        assertThat(serializeToString("nt")).startsWith("_:looksLikeABlankNode <");
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"x:foo", "c:data/1", "s:1", "urn:isbn:1", "http://example.org/s"})
-    @DisplayName("the prefix heuristic treats no IRI as a blank node, whatever its scheme")
-    void withoutSubjectTypeColumn_shortSchemeIrisAreStillIris(String subject) throws Exception {
-        // Written with LIKE '_:%' this failed for every one-letter scheme, because _ is LIKE's
-        // single-character wildcard — so x:foo came out as a bare `x:foo`, which no parser accepts.
-        // RFC 3986 allows a one-letter scheme, so these are well-formed IRIs, not malformed input.
-        createTable(false);
-        insertRawRow(false, subject, null, null, null);
-
-        assertThat(serializeToString("nt")).startsWith("<%s> <".formatted(subject));
-    }
-
-    @Test
     @DisplayName("with subject_type='IRI', a subject starting with _: stays an IRI")
-    void withSubjectTypeColumn_anUnderscoreColonSubjectStaysAnIri() throws Exception {
-        // The reason the column exists. The prefix heuristic cannot tell a blank node from an IRI that
-        // happens to start with _:, and silently picking the wrong term type changes what the output
-        // means rather than making it fail to parse.
-        createTable(true);
-        insertRawRow(true, "_:looksLikeABlankNode", "IRI", null, null);
+    void subjectTypeColumn_keepsAnUnderscoreColonSubjectAnIri() throws Exception {
+        // The reason the column exists. No prefix test can tell a blank node from an IRI that happens
+        // to start with _:, and silently picking the wrong term type changes what the output means
+        // rather than making it fail to parse.
+        insertRawRow("_:looksLikeABlankNode", "IRI", null, null);
 
         assertThat(serializeToString("nt")).startsWith("<_:looksLikeABlankNode> <");
     }
 
     @Test
     @DisplayName("with subject_type='BNODE', the subject is a blank node")
-    void withSubjectTypeColumn_bnodeIsHonoured() throws Exception {
-        createTable(true);
-        insertRawRow(true, "_:b1", "BNODE", null, null);
+    void subjectTypeColumn_bnodeIsHonoured() throws Exception {
+        insertRawRow("_:b1", "BNODE", null, null);
 
         assertThat(serializeToString("nt")).startsWith("_:b1 <");
     }
 
     @Test
     @DisplayName("a NULL subject_type is treated as an IRI")
-    void withSubjectTypeColumn_nullMeansIri() throws Exception {
-        createTable(true);
-        insertRawRow(true, "http://example.org/s", null, null, null);
+    void subjectTypeColumn_nullMeansIri() throws Exception {
+        insertRawRow("http://example.org/s", null, null, null);
 
         assertThat(serializeToString("nt")).startsWith("<http://example.org/s> <");
     }
@@ -282,28 +256,17 @@ class DuckDbDirectSerializerEquivalenceTest {
     }
 
     @Test
-    @DisplayName("without graph_type, a graph starting with _: is read as a blank node")
-    void withoutGraphTypeColumn_theUnderscoreColonPrefixDecides() throws Exception {
-        createTable(false);
-        insertRawRow(false, "http://example.org/s", null, "_:g1", null);
-
-        assertThat(serializeToString("nq")).endsWith("\"value\" _:g1 .\n");
-    }
-
-    @Test
     @DisplayName("with graph_type='IRI', a graph starting with _: stays an IRI")
-    void withGraphTypeColumn_anUnderscoreColonGraphStaysAnIri() throws Exception {
-        createTable(true);
-        insertRawRow(true, "http://example.org/s", "IRI", "_:looksLikeABlankNode", "IRI");
+    void graphTypeColumn_keepsAnUnderscoreColonGraphAnIri() throws Exception {
+        insertRawRow("http://example.org/s", "IRI", "_:looksLikeABlankNode", "IRI");
 
         assertThat(serializeToString("nq")).endsWith("\"value\" <_:looksLikeABlankNode> .\n");
     }
 
     @Test
-    @DisplayName("a NULL graph is omitted entirely, whether or not graph_type is present")
+    @DisplayName("a NULL graph is omitted entirely")
     void nullGraph_isOmitted() throws Exception {
-        createTable(true);
-        insertRawRow(true, "http://example.org/s", "IRI", null, null);
+        insertRawRow("http://example.org/s", "IRI", null, null);
 
         assertThat(serializeToString("nq")).endsWith("\"value\" .\n");
     }
@@ -403,7 +366,7 @@ class DuckDbDirectSerializerEquivalenceTest {
     }
 
     private static String serializeWithDuckDb(List<Statement> statements, String rdfFormat) throws Exception {
-        createTable(true);
+        createTable();
         try (var insert =
                 connection.prepareStatement("INSERT INTO %s VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)".formatted(TABLE))) {
             for (var statement : statements) {
@@ -457,41 +420,26 @@ class DuckDbDirectSerializerEquivalenceTest {
         return literal.getDatatype().stringValue();
     }
 
-    /**
-     * Creates the column contract, with or without the optional term-type columns. Without them the
-     * serializer falls back to the {@code _:} prefix heuristic for subjects and graphs.
-     */
-    private static void createTable(boolean withTypeColumns) throws SQLException {
-        var subjectTypeColumn = withTypeColumns ? "subject_type VARCHAR, " : "";
-        var graphTypeColumn = withTypeColumns ? ", graph_type VARCHAR" : "";
-
+    /** Creates the column contract. Both term-type columns are required by the serializer. */
+    private static void createTable() throws SQLException {
         try (var statement = connection.createStatement()) {
-            statement.execute("CREATE OR REPLACE TABLE %s (subject VARCHAR, %spredicate VARCHAR, object VARCHAR,"
-                            .formatted(TABLE, subjectTypeColumn)
-                    + " object_type VARCHAR, object_lang VARCHAR, object_datatype VARCHAR, graph VARCHAR%s)"
-                            .formatted(graphTypeColumn));
+            statement.execute("CREATE OR REPLACE TABLE %s (subject VARCHAR, subject_type VARCHAR,".formatted(TABLE)
+                    + " predicate VARCHAR, object VARCHAR, object_type VARCHAR, object_lang VARCHAR,"
+                    + " object_datatype VARCHAR, graph VARCHAR, graph_type VARCHAR)");
         }
     }
 
     /** Inserts a row whose subject and graph are given raw, bypassing the RDF4J-derived binding. */
-    private static void insertRawRow(
-            boolean withTypeColumns, String subject, String subjectType, String graph, String graphType)
+    private static void insertRawRow(String subject, String subjectType, String graph, String graphType)
             throws SQLException {
-        var subjectTypeValue = withTypeColumns ? "?, " : "";
-        var graphTypeValue = withTypeColumns ? ", ?" : "";
-
+        createTable();
         try (var insert = connection.prepareStatement(
-                "INSERT INTO %s VALUES (?, %s'http://example.org/p', 'value', 'LITERAL', NULL, NULL, ?%s)"
-                        .formatted(TABLE, subjectTypeValue, graphTypeValue))) {
-            var index = 1;
-            insert.setString(index++, subject);
-            if (withTypeColumns) {
-                insert.setString(index++, subjectType);
-            }
-            insert.setString(index++, graph);
-            if (withTypeColumns) {
-                insert.setString(index, graphType);
-            }
+                "INSERT INTO %s VALUES (?, ?, 'http://example.org/p', 'value', 'LITERAL', NULL, NULL, ?, ?)"
+                        .formatted(TABLE))) {
+            insert.setString(1, subject);
+            insert.setString(2, subjectType);
+            insert.setString(3, graph);
+            insert.setString(4, graphType);
             insert.execute();
         }
     }

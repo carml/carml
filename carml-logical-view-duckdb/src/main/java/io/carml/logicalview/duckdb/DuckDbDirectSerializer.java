@@ -1,13 +1,14 @@
 package io.carml.logicalview.duckdb;
 
-import static org.jooq.impl.DSL.*;
+import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.name;
+import static org.jooq.impl.DSL.sql;
 
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -34,26 +35,25 @@ import org.jooq.impl.DSL;
  *
  * <ul>
  *   <li>{@code subject} (String) — the subject IRI or blank node identifier
- *   <li>{@code subject_type} (String, <em>optional</em>) — {@code 'IRI'} or {@code 'BNODE'}; see
- *       below
+ *   <li>{@code subject_type} (String) — {@code 'IRI'} or {@code 'BNODE'}
  *   <li>{@code predicate} (String) — the predicate IRI
  *   <li>{@code object} (String) — the object value (IRI, literal, or blank node identifier)
  *   <li>{@code object_type} (String) — {@code 'IRI'}, {@code 'LITERAL'}, or {@code 'BNODE'}
  *   <li>{@code object_lang} (String, nullable) — language tag for language-tagged literals
  *   <li>{@code object_datatype} (String, nullable) — datatype IRI for typed literals
  *   <li>{@code graph} (String, nullable) — named graph IRI or blank node identifier (N-Quads only)
- *   <li>{@code graph_type} (String, <em>optional</em>) — {@code 'IRI'} or {@code 'BNODE'}
+ *   <li>{@code graph_type} (String) — {@code 'IRI'} or {@code 'BNODE'}; read for N-Quads only
  * </ul>
  *
  * <p><strong>How subject and graph term types are decided.</strong> Both positions accept an IRI or
- * a blank node, and both are resolved the same way. When the query exposes the matching term-type
- * column it is authoritative: {@code 'BNODE'} writes the value verbatim, and anything else
- * (including {@code NULL}) wraps it in angle brackets. Otherwise the serializer falls back to a
- * prefix heuristic — a value starting with {@code _:} is taken to be a blank node. The heuristic is
- * correct for well-formed input, since {@code _} may not begin a URI scheme, but it cannot tell a
- * malformed IRI from a blank node, so a producer that can emit the columns should. Either way a
- * blank node's {@code _:} prefix belongs to the value itself. Blank node objects are identified by
- * {@code object_type}, and carry their prefix the same way.
+ * a blank node, and their term-type column says which: {@code 'BNODE'} writes the value verbatim,
+ * anything else — including {@code NULL} — wraps it in angle brackets. A blank node's {@code _:}
+ * prefix belongs to the value itself. Blank node objects are identified by {@code object_type} and
+ * carry their prefix the same way. Omitting a term-type column is not a supported mode: the query
+ * fails at bind time with a column-not-found error naming the column. A term-type column holding the
+ * <em>wrong</em> value is not detectable at all — {@code subject_type = 'IRI'} on a value of
+ * {@code _:b0} writes {@code <_:b0>}, which no parser accepts — so a caller producing these columns
+ * owes the term type, not a guess at it.
  *
  * <p><strong>Escaping.</strong> Literal values are escaped for the full N-Triples grammar: {@code
  * &#92;}, {@code "}, and the control characters the grammar forbids raw — U+0000–U+001F and U+007F.
@@ -74,13 +74,11 @@ import org.jooq.impl.DSL;
  * &#92;uXXXX}. Both forms are legal N-Triples and denote the same term, so the two paths are
  * equivalent as RDF and byte-identical only for all-ASCII literals.
  *
- * <p><strong>Row count:</strong> The returned row count comes from a separate {@code SELECT
- * COUNT(*)} run before the {@code COPY TO}, so the source query is executed twice. This is not
- * necessary: on the pinned driver (duckdb_jdbc 1.5.1.0), {@code Statement.executeUpdate} and {@code
- * getUpdateCount()} both report the copied row count exactly, for 0 rows and for millions. Removing
- * the second pass belongs to the task that gives this class its first production caller, which also
- * has to decide what the count means for a row the query left {@code NULL} — such a row is written
- * as an empty line but still counted here.
+ * <p><strong>Row count:</strong> The returned count is what {@code COPY TO} itself reports, taken as a
+ * {@code long}, so the result query is executed exactly once and the number cannot disagree with the
+ * file. It counts <em>rows copied</em>, which is the number of statements only while no row leaves a
+ * term {@code NULL}: SQL {@code ||} propagates NULL, so such a row collapses to a counted blank line.
+ * Excluding those rows is the producer's job.
  *
  * <p><strong>Thread safety:</strong> This class is stateless and all methods are static. However,
  * the provided {@link Connection} must not be shared with concurrent callers, as DuckDB JDBC
@@ -96,16 +94,11 @@ public final class DuckDbDirectSerializer {
 
     /**
      * Column name for the subject IRI or blank node identifier. Blank node subjects carry the
-     * {@code _:} prefix (e.g., {@code _:b0}); without {@link #SUBJECT_TYPE_COL} that prefix is also
-     * what marks them as blank nodes, so IRI subjects must then not start with it.
+     * {@code _:} prefix (e.g., {@code _:b0}).
      */
     public static final String SUBJECT_COL = "subject";
 
-    /**
-     * Column name for the optional subject term type ({@code 'IRI'} or {@code 'BNODE'}). When the
-     * result query exposes this column it decides the subject's term type outright, which removes the
-     * need for the {@code _:} prefix heuristic.
-     */
+    /** Column name for the subject term type ({@code 'IRI'} or {@code 'BNODE'}). Required. */
     public static final String SUBJECT_TYPE_COL = "subject_type";
 
     /** Column name for the predicate IRI. */
@@ -127,9 +120,9 @@ public final class DuckDbDirectSerializer {
     public static final String GRAPH_COL = "graph";
 
     /**
-     * Column name for the optional graph term type ({@code 'IRI'} or {@code 'BNODE'}). The graph
-     * position accepts a blank node just as the subject position does, and is discriminated the same
-     * way.
+     * Column name for the graph term type ({@code 'IRI'} or {@code 'BNODE'}). The graph position
+     * accepts a blank node just as the subject position does, and is discriminated the same way. Read
+     * for N-Quads output only.
      */
     public static final String GRAPH_TYPE_COL = "graph_type";
 
@@ -137,9 +130,12 @@ public final class DuckDbDirectSerializer {
 
     static final String FORMAT_NQUADS = "nq";
 
-    private static final String TERM_TYPE_IRI = "IRI";
+    /** The term-type tokens the contract columns carry. Shared with the producer of those columns. */
+    static final String TERM_TYPE_IRI = "IRI";
 
-    private static final String TERM_TYPE_BNODE = "BNODE";
+    static final String TERM_TYPE_BNODE = "BNODE";
+
+    static final String TERM_TYPE_LITERAL = "LITERAL";
 
     private static final DSLContext CTX = DSL.using(SQLDialect.DUCKDB);
 
@@ -148,18 +144,6 @@ public final class DuckDbDirectSerializer {
      * replaces it.
      */
     private record Escape(int codePoint, String replacement) {}
-
-    /**
-     * Which optional term-type columns a result query exposes. Absent means the {@code _:} prefix
-     * decides that position's term type.
-     *
-     * @param subject whether {@link #SUBJECT_TYPE_COL} is present
-     * @param graph whether {@link #GRAPH_TYPE_COL} is present
-     */
-    record TermTypeColumns(boolean subject, boolean graph) {
-
-        static final TermTypeColumns NONE = new TermTypeColumns(false, false);
-    }
 
     /**
      * The escapes every row pays for. Order is load-bearing: the backslash rule must run first, or it
@@ -190,19 +174,18 @@ public final class DuckDbDirectSerializer {
      * Serializes RDF data from a DuckDB result query directly to an output file in N-Triples or
      * N-Quads format using DuckDB's {@code COPY TO} statement.
      *
-     * <p>The method first counts the number of rows to be written, then executes a {@code COPY TO}
-     * statement that performs all string concatenation and escaping within DuckDB's query engine.
+     * <p>All string concatenation and escaping happens inside DuckDB's query engine, and the row count
+     * comes from the {@code COPY TO} itself, so {@code resultQuery} is executed exactly once.
      *
      * @param duckdbConn the DuckDB JDBC connection
      * @param resultQuery SQL query producing the expected RDF columns
      * @param rdfFormat the RDF format — must be {@code "nt"} (N-Triples) or {@code "nq"} (N-Quads)
      * @param outputPath the output file path
-     * @return the number of statements written
+     * @return the number of rows copied
      * @throws IllegalArgumentException if {@code rdfFormat} is not {@code "nt"} or {@code "nq"}
      * @throws NullPointerException if any parameter is {@code null}
      * @throws DuckDbDirectSerializationException if the DuckDB query fails
      */
-    @SuppressWarnings("java:S2077") // SQL is constructed programmatically, not from user input
     public static long serialize(Connection duckdbConn, String resultQuery, String rdfFormat, Path outputPath) {
         Objects.requireNonNull(duckdbConn, "duckdbConn must not be null");
         Objects.requireNonNull(resultQuery, "resultQuery must not be null");
@@ -211,23 +194,14 @@ public final class DuckDbDirectSerializer {
 
         validateFormat(rdfFormat);
 
-        var isNQuads = FORMAT_NQUADS.equals(rdfFormat);
-        var typeColumns = describeTermTypeColumns(duckdbConn, resultQuery);
-        var innerSelect = buildSerializationSelect(resultQuery, isNQuads, typeColumns);
+        var innerSelect = buildSerializationSelect(resultQuery, FORMAT_NQUADS.equals(rdfFormat));
         var copyToSql = buildCopyToSql(innerSelect, outputPath);
 
-        LOG.debug(
-                "Executing DuckDB COPY TO for {} output to [{}]; subject term type by {}, graph term type by {}",
-                rdfFormat,
-                outputPath,
-                typeColumns.subject() ? SUBJECT_TYPE_COL : "'_:' prefix",
-                typeColumns.graph() ? GRAPH_TYPE_COL : "'_:' prefix");
+        LOG.debug("Executing DuckDB COPY TO for {} output to [{}]", rdfFormat, outputPath);
 
-        var rowCount = countRows(duckdbConn, resultQuery);
+        var rowCount = executeCopyTo(duckdbConn, copyToSql);
 
-        executeCopyTo(duckdbConn, copyToSql);
-
-        LOG.debug("Wrote {} statements to [{}]", rowCount, outputPath);
+        LOG.debug("Wrote {} rows to [{}]", rowCount, outputPath);
         return rowCount;
     }
 
@@ -237,12 +211,10 @@ public final class DuckDbDirectSerializer {
      *
      * @param resultQuery SQL query producing the expected RDF columns
      * @param rdfFormat the RDF format — must be {@code "nt"} or {@code "nq"}
-     * @param typeColumns which optional term-type columns the query exposes
      * @return the serialization SELECT SQL string
      */
-    static String buildSerializationSql(String resultQuery, String rdfFormat, TermTypeColumns typeColumns) {
-        var isNQuads = FORMAT_NQUADS.equals(rdfFormat);
-        return buildSerializationSelect(resultQuery, isNQuads, typeColumns);
+    static String buildSerializationSql(String resultQuery, String rdfFormat) {
+        return buildSerializationSelect(resultQuery, FORMAT_NQUADS.equals(rdfFormat));
     }
 
     // --- Validation ---
@@ -264,14 +236,14 @@ public final class DuckDbDirectSerializer {
      * <p>The SQL uses CASE expressions to handle different term types (IRI, BNODE, LITERAL) and
      * nested REPLACE chains for N-Triples escaping.
      */
-    private static String buildSerializationSelect(String resultQuery, boolean isNQuads, TermTypeColumns typeColumns) {
-        var subjectExpr = buildResourceExpression(SUBJECT_COL, SUBJECT_TYPE_COL, typeColumns.subject());
+    private static String buildSerializationSelect(String resultQuery, boolean isNQuads) {
+        var subjectExpr = buildResourceExpression(SUBJECT_COL, SUBJECT_TYPE_COL);
         var predicateExpr = buildPredicateExpression();
         var objectExpr = buildObjectExpression();
 
         String lineExpr;
         if (isNQuads) {
-            var graphExpr = buildResourceExpression(GRAPH_COL, GRAPH_TYPE_COL, typeColumns.graph());
+            var graphExpr = buildResourceExpression(GRAPH_COL, GRAPH_TYPE_COL);
             // <subject> <predicate> <object> <graph> .
             // When graph is NULL, omit the graph part (produces N-Triple line within N-Quads file)
             lineExpr = "%s || ' ' || %s || ' ' || %s || CASE WHEN %s IS NOT NULL THEN ' ' || %s ELSE '' END || ' .'"
@@ -288,21 +260,11 @@ public final class DuckDbDirectSerializer {
 
     /**
      * Builds a term expression for a position that holds a resource — a subject or a graph. Both can
-     * be IRIs ({@code <iri>}) or blank nodes ({@code _:id}), discriminated by their term-type column
-     * when the query has one and by the {@code _:} prefix otherwise.
-     *
-     * <p>The prefix test is {@code starts_with}, not {@code LIKE '_:%'}: in {@code LIKE}, {@code _}
-     * is the single-character wildcard, so that pattern matches anything whose second character is a
-     * colon. Every IRI with a one-letter scheme — {@code x:foo}, and RFC 3986 allows those — was
-     * therefore written as a bare blank node, producing output no parser accepts.
+     * be IRIs ({@code <iri>}) or blank nodes ({@code _:id}), discriminated by their term-type column.
      */
-    private static String buildResourceExpression(String column, String typeColumn, boolean typeColumnPresent) {
-        var discriminator = typeColumnPresent
-                ? "%s = '%s'".formatted(quotedCol(typeColumn), TERM_TYPE_BNODE)
-                : "starts_with(%s, '_:')".formatted(quotedCol(column));
-
-        return "CASE WHEN %s THEN %s ELSE '<' || %s || '>' END"
-                .formatted(discriminator, quotedCol(column), quotedCol(column));
+    private static String buildResourceExpression(String column, String typeColumn) {
+        return "CASE WHEN %s = '%s' THEN %s ELSE '<' || %s || '>' END"
+                .formatted(quotedCol(typeColumn), TERM_TYPE_BNODE, quotedCol(column), quotedCol(column));
     }
 
     /**
@@ -460,45 +422,41 @@ public final class DuckDbDirectSerializer {
     // --- Execution ---
 
     /**
-     * Reports which optional term-type columns the result query exposes, via {@code DESCRIBE} — which
-     * binds the query without running it.
+     * Runs the {@code COPY TO} and returns the row count it reports.
+     *
+     * <p>{@code executeLargeUpdate} rather than {@code executeUpdate}, whose {@code int} would cap the
+     * count at 2^31 — reachable for the workloads this class exists to serve. Verified supported on the
+     * pinned driver (duckdb_jdbc 1.5.1.0), exact at 0, 1 and 12,345 rows.
      */
-    private static TermTypeColumns describeTermTypeColumns(Connection duckdbConn, String resultQuery) {
-        var columnNames = new HashSet<String>();
-
-        try (var statement = duckdbConn.createStatement();
-                var resultSet = statement.executeQuery("DESCRIBE %s".formatted(resultQuery))) {
-            while (resultSet.next()) {
-                columnNames.add(resultSet.getString(1).toLowerCase(Locale.ROOT));
-            }
-        } catch (SQLException e) {
-            throw new DuckDbDirectSerializationException(
-                    "Failed to inspect the columns of the direct serialization query", e);
-        }
-
-        return new TermTypeColumns(columnNames.contains(SUBJECT_TYPE_COL), columnNames.contains(GRAPH_TYPE_COL));
-    }
-
-    private static long countRows(Connection duckdbConn, String resultQuery) {
-        var countSql =
-                CTX.selectCount().from(sql("(%s)".formatted(resultQuery))).getSQL();
-
-        try (var statement = duckdbConn.createStatement();
-                var resultSet = statement.executeQuery(countSql)) {
-            resultSet.next();
-            return resultSet.getLong(1);
-        } catch (SQLException e) {
-            throw new DuckDbDirectSerializationException("Failed to count rows for direct serialization", e);
-        }
-    }
-
-    private static void executeCopyTo(Connection duckdbConn, String copyToSql) {
+    @SuppressWarnings("java:S2077") // SQL is constructed programmatically, not from user input
+    private static long executeCopyTo(Connection duckdbConn, String copyToSql) {
         try (var statement = duckdbConn.createStatement()) {
-            statement.execute(copyToSql);
+            var reported = statement.executeLargeUpdate(copyToSql);
+            // A driver may answer SUCCESS_NO_INFO (-2) rather than a count. The file is written either
+            // way, so the count is clamped here rather than allowed to reach a caller that would read a
+            // negative number as a failure.
+            return Math.max(reported, 0L);
         } catch (SQLException e) {
             throw new DuckDbDirectSerializationException(
-                    "Failed to execute DuckDB COPY TO: %s".formatted(e.getMessage()), e);
+                    "Failed to execute DuckDB COPY TO: %s".formatted(mostSpecificLine(e)), e);
         }
+    }
+
+    /**
+     * DuckDB's JDBC driver leads a failed {@code COPY} with a generic "unsuccessful or closed pending
+     * query result" line and puts the diagnosis on the next one. This lifts that line to the front, so
+     * a caller reading only the first line of the message sees what is actually wrong; the full text
+     * stays available on the cause.
+     */
+    private static String mostSpecificLine(SQLException e) {
+        var message = e.getMessage();
+        if (message == null) {
+            return e.toString();
+        }
+        return message.lines()
+                .filter(line -> line.startsWith("Error: "))
+                .findFirst()
+                .orElseGet(() -> message.lines().findFirst().orElse(message));
     }
 
     /**

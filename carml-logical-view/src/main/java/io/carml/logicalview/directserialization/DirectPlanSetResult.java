@@ -21,9 +21,15 @@ public record DirectPlanSetResult(List<DirectPlanResult> results, List<Ineligibi
         return setIneligibilities.isEmpty() && results.stream().allMatch(DirectPlanResult::isEligible);
     }
 
-    /** The plans that may be executed; empty when a set-level reason applies. */
+    /**
+     * The plans that may be executed, which is nothing at all unless the whole set is eligible.
+     *
+     * <p>Returning the eligible subset would be a trap: the mappings that were refused still have to be
+     * produced, so a caller that executed the subset and stopped would write output silently missing
+     * their statements.
+     */
     public List<DirectPlan> directPlans() {
-        if (!setIneligibilities.isEmpty()) {
+        if (!isFullyEligible()) {
             return List.of();
         }
         return results.stream().flatMap(result -> result.plan().stream()).toList();

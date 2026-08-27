@@ -28,9 +28,6 @@ class DuckDbDirectSerializerTest {
 
     private static final String TEST_TABLE_QUERY = "SELECT * FROM test_table";
 
-    private static final DuckDbDirectSerializer.TermTypeColumns NO_TYPE_COLUMNS =
-            DuckDbDirectSerializer.TermTypeColumns.NONE;
-
     private static Connection connection;
 
     @TempDir
@@ -48,19 +45,25 @@ class DuckDbDirectSerializerTest {
         }
     }
 
+    /**
+     * Creates the full column contract. Every value tuple therefore carries its subject and graph term
+     * type, which the serializer requires.
+     */
     private void createAndPopulateTestTable(String tableName, String... insertStatements) throws SQLException {
         try (var stmt = connection.createStatement()) {
             stmt.execute(
-                    "CREATE OR REPLACE TABLE %s (%s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR)"
+                    "CREATE OR REPLACE TABLE %s (%s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR, %s VARCHAR)"
                             .formatted(
                                     tableName,
                                     DuckDbDirectSerializer.SUBJECT_COL,
+                                    DuckDbDirectSerializer.SUBJECT_TYPE_COL,
                                     DuckDbDirectSerializer.PREDICATE_COL,
                                     DuckDbDirectSerializer.OBJECT_COL,
                                     DuckDbDirectSerializer.OBJECT_TYPE_COL,
                                     DuckDbDirectSerializer.OBJECT_LANG_COL,
                                     DuckDbDirectSerializer.OBJECT_DATATYPE_COL,
-                                    DuckDbDirectSerializer.GRAPH_COL));
+                                    DuckDbDirectSerializer.GRAPH_COL,
+                                    DuckDbDirectSerializer.GRAPH_TYPE_COL));
             for (var insert : insertStatements) {
                 stmt.execute(insert);
             }
@@ -86,10 +89,10 @@ class DuckDbDirectSerializerTest {
         void setUpTable() throws SQLException {
             createAndPopulateTestTable(
                     "nt_test",
-                    "INSERT INTO nt_test VALUES ('http://example.org/s1', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'http://example.org/Person', 'IRI', NULL, NULL, NULL)",
-                    "INSERT INTO nt_test VALUES ('http://example.org/s1', 'http://example.org/name', 'Alice', 'LITERAL', NULL, NULL, NULL)",
-                    "INSERT INTO nt_test VALUES ('http://example.org/s1', 'http://example.org/label', 'Alice', 'LITERAL', 'en', NULL, NULL)",
-                    "INSERT INTO nt_test VALUES ('http://example.org/s1', 'http://example.org/age', '30', 'LITERAL', NULL, 'http://www.w3.org/2001/XMLSchema#integer', NULL)");
+                    "INSERT INTO nt_test VALUES ('http://example.org/s1', 'IRI', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'http://example.org/Person', 'IRI', NULL, NULL, NULL, 'IRI')",
+                    "INSERT INTO nt_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/name', 'Alice', 'LITERAL', NULL, NULL, NULL, 'IRI')",
+                    "INSERT INTO nt_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/label', 'Alice', 'LITERAL', 'en', NULL, NULL, 'IRI')",
+                    "INSERT INTO nt_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/age', '30', 'LITERAL', NULL, 'http://www.w3.org/2001/XMLSchema#integer', NULL, 'IRI')");
         }
 
         @Test
@@ -165,9 +168,9 @@ class DuckDbDirectSerializerTest {
         void setUpTable() throws SQLException {
             createAndPopulateTestTable(
                     "nq_test",
-                    "INSERT INTO nq_test VALUES ('http://example.org/s1', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'http://example.org/Person', 'IRI', NULL, NULL, 'http://example.org/graph1')",
-                    "INSERT INTO nq_test VALUES ('http://example.org/s1', 'http://example.org/name', 'Alice', 'LITERAL', NULL, NULL, 'http://example.org/graph1')",
-                    "INSERT INTO nq_test VALUES ('http://example.org/s1', 'http://example.org/label', 'Bob', 'LITERAL', NULL, NULL, NULL)");
+                    "INSERT INTO nq_test VALUES ('http://example.org/s1', 'IRI', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'http://example.org/Person', 'IRI', NULL, NULL, 'http://example.org/graph1', 'IRI')",
+                    "INSERT INTO nq_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/name', 'Alice', 'LITERAL', NULL, NULL, 'http://example.org/graph1', 'IRI')",
+                    "INSERT INTO nq_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/label', 'Bob', 'LITERAL', NULL, NULL, NULL, 'IRI')");
         }
 
         @Test
@@ -229,16 +232,16 @@ class DuckDbDirectSerializerTest {
         void setUpTable() throws SQLException {
             createAndPopulateTestTable(
                     "bnode_test",
-                    "INSERT INTO bnode_test VALUES ('_:b1', 'http://example.org/name', 'Alice', 'LITERAL', NULL, NULL, NULL)",
-                    "INSERT INTO bnode_test VALUES ('http://example.org/s1', 'http://example.org/knows', '_:b2', 'BNODE', NULL, NULL, NULL)");
+                    "INSERT INTO bnode_test VALUES ('_:b1', 'BNODE', 'http://example.org/name', 'Alice', 'LITERAL', NULL, NULL, NULL, 'IRI')",
+                    "INSERT INTO bnode_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/knows', '_:b2', 'BNODE', NULL, NULL, NULL, 'IRI')");
         }
 
         @Test
-        void serialize_blankNodeSubject_usesUnderscoreColonPrefix() throws IOException {
+        void serialize_blankNodeSubject_writesItWithoutAngleBrackets() throws IOException {
             var outputPath = tempDir.resolve("bnode_subject_test.nt");
 
             var count = DuckDbDirectSerializer.serialize(
-                    connection, "SELECT * FROM bnode_test WHERE subject LIKE '_:%'", "nt", outputPath);
+                    connection, "SELECT * FROM bnode_test WHERE subject_type = 'BNODE'", "nt", outputPath);
 
             assertThat(count).isEqualTo(1L);
             var lines = Files.readAllLines(outputPath);
@@ -246,7 +249,7 @@ class DuckDbDirectSerializerTest {
         }
 
         @Test
-        void serialize_blankNodeObject_usesUnderscoreColonPrefix() throws IOException {
+        void serialize_blankNodeObject_writesItWithoutAngleBrackets() throws IOException {
             var outputPath = tempDir.resolve("bnode_object_test.nt");
 
             var count = DuckDbDirectSerializer.serialize(
@@ -299,7 +302,7 @@ class DuckDbDirectSerializerTest {
         void serialize_escapedLiteral_producesExpectedOutput(String name, String insertValue, String expectedLine)
                 throws IOException, SQLException {
             try (var pstmt = connection.prepareStatement(
-                    "INSERT INTO escape_test VALUES ('http://example.org/s1', 'http://example.org/text', ?, 'LITERAL', NULL, NULL, NULL)")) {
+                    "INSERT INTO escape_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/text', ?, 'LITERAL', NULL, NULL, NULL, 'IRI')")) {
                 pstmt.setString(1, insertValue);
                 pstmt.execute();
             }
@@ -320,7 +323,7 @@ class DuckDbDirectSerializerTest {
         void serialize_newlineInLiteral_escapesAsBackslashN() throws IOException, SQLException {
             try (var stmt = connection.createStatement()) {
                 stmt.execute(
-                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'http://example.org/text', 'line1' || CHR(10) || 'line2', 'LITERAL', NULL, NULL, NULL)");
+                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/text', 'line1' || CHR(10) || 'line2', 'LITERAL', NULL, NULL, NULL, 'IRI')");
             }
             try {
                 var outputPath = tempDir.resolve("newline_escape_test.nt");
@@ -341,7 +344,7 @@ class DuckDbDirectSerializerTest {
             try (var stmt = connection.createStatement()) {
                 // Stored value: he said "hi\<LF><TAB>here" (backslash, then literal newline, then literal tab)
                 stmt.execute(
-                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'http://example.org/text', 'he said \"hi\\' || CHR(10) || CHR(9) || 'here\"', 'LITERAL', NULL, NULL, NULL)");
+                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/text', 'he said \"hi\\' || CHR(10) || CHR(9) || 'here\"', 'LITERAL', NULL, NULL, NULL, 'IRI')");
             }
             try {
                 var outputPath = tempDir.resolve("multi_escape_test.nt");
@@ -362,11 +365,11 @@ class DuckDbDirectSerializerTest {
         void serialize_escapedLiterals_parseableByRdf4j() throws IOException, SQLException {
             try (var stmt = connection.createStatement()) {
                 stmt.execute(
-                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'http://example.org/q', 'She said \"hello\"', 'LITERAL', NULL, NULL, NULL)");
+                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/q', 'She said \"hello\"', 'LITERAL', NULL, NULL, NULL, 'IRI')");
                 stmt.execute(
-                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'http://example.org/p', 'C:\\Users\\Alice', 'LITERAL', NULL, NULL, NULL)");
+                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/p', 'C:\\Users\\Alice', 'LITERAL', NULL, NULL, NULL, 'IRI')");
                 stmt.execute(
-                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'http://example.org/t', 'col1' || CHR(9) || 'col2', 'LITERAL', NULL, NULL, NULL)");
+                        "INSERT INTO escape_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/t', 'col1' || CHR(9) || 'col2', 'LITERAL', NULL, NULL, NULL, 'IRI')");
             }
             try {
                 var outputPath = tempDir.resolve("escape_rdf4j.nt");
@@ -440,6 +443,67 @@ class DuckDbDirectSerializerTest {
                     () -> DuckDbDirectSerializer.serialize(
                             connection, "SELECT * FROM nonexistent_table", "nt", outputPath));
         }
+
+        @Test
+        void serialize_queryWithoutSubjectTypeColumn_failsNamingTheColumn() throws SQLException {
+            try (var stmt = connection.createStatement()) {
+                stmt.execute("CREATE OR REPLACE TABLE no_subject_type (subject VARCHAR, predicate VARCHAR,"
+                        + " object VARCHAR, object_type VARCHAR, object_lang VARCHAR, object_datatype VARCHAR,"
+                        + " graph VARCHAR, graph_type VARCHAR)");
+            }
+            var outputPath = tempDir.resolve("missing_subject_type.nt");
+
+            // The columns are required, and a producer that omits one gets DuckDB's own
+            // column-not-found error rather than a silently different term type.
+            var exception = assertThrows(
+                    DuckDbDirectSerializationException.class,
+                    () -> DuckDbDirectSerializer.serialize(
+                            connection, "SELECT * FROM no_subject_type", "nt", outputPath));
+
+            // On the first line, not buried under the driver's generic "unsuccessful or closed pending
+            // query result" lead — a caller that logs only the first line has to see the cause.
+            assertThat(firstLine(exception)).contains(DuckDbDirectSerializer.SUBJECT_TYPE_COL);
+        }
+
+        @Test
+        void serialize_nQuadsQueryWithoutGraphTypeColumn_failsNamingTheColumn() throws SQLException {
+            try (var stmt = connection.createStatement()) {
+                stmt.execute("CREATE OR REPLACE TABLE no_graph_type (subject VARCHAR, subject_type VARCHAR,"
+                        + " predicate VARCHAR, object VARCHAR, object_type VARCHAR, object_lang VARCHAR,"
+                        + " object_datatype VARCHAR, graph VARCHAR)");
+            }
+            var outputPath = tempDir.resolve("missing_graph_type.nq");
+
+            var exception = assertThrows(
+                    DuckDbDirectSerializationException.class,
+                    () -> DuckDbDirectSerializer.serialize(
+                            connection, "SELECT * FROM no_graph_type", "nq", outputPath));
+
+            assertThat(firstLine(exception)).contains(DuckDbDirectSerializer.GRAPH_TYPE_COL);
+        }
+
+        @Test
+        void serialize_nTriplesQueryWithoutGraphTypeColumn_succeeds() throws IOException, SQLException {
+            // The graph columns are read for N-Quads only, so N-Triples output does not require them.
+            try (var stmt = connection.createStatement()) {
+                stmt.execute("CREATE OR REPLACE TABLE nt_no_graph (subject VARCHAR, subject_type VARCHAR,"
+                        + " predicate VARCHAR, object VARCHAR, object_type VARCHAR, object_lang VARCHAR,"
+                        + " object_datatype VARCHAR)");
+                stmt.execute("INSERT INTO nt_no_graph VALUES ('http://example.org/s', 'IRI',"
+                        + " 'http://example.org/p', 'v', 'LITERAL', NULL, NULL)");
+            }
+            var outputPath = tempDir.resolve("nt_no_graph.nt");
+
+            var count = DuckDbDirectSerializer.serialize(connection, "SELECT * FROM nt_no_graph", "nt", outputPath);
+
+            assertThat(count).isEqualTo(1L);
+            assertThat(Files.readString(outputPath))
+                    .isEqualTo("<http://example.org/s> <http://example.org/p> \"v\" .\n");
+        }
+
+        private static String firstLine(Exception exception) {
+            return exception.getMessage().lines().findFirst().orElseThrow();
+        }
     }
 
     @Nested
@@ -465,12 +529,14 @@ class DuckDbDirectSerializerTest {
         @Test
         void columnConstants_haveExpectedValues() {
             assertThat(DuckDbDirectSerializer.SUBJECT_COL).isEqualTo("subject");
+            assertThat(DuckDbDirectSerializer.SUBJECT_TYPE_COL).isEqualTo("subject_type");
             assertThat(DuckDbDirectSerializer.PREDICATE_COL).isEqualTo("predicate");
             assertThat(DuckDbDirectSerializer.OBJECT_COL).isEqualTo("object");
             assertThat(DuckDbDirectSerializer.OBJECT_TYPE_COL).isEqualTo("object_type");
             assertThat(DuckDbDirectSerializer.OBJECT_LANG_COL).isEqualTo("object_lang");
             assertThat(DuckDbDirectSerializer.OBJECT_DATATYPE_COL).isEqualTo("object_datatype");
             assertThat(DuckDbDirectSerializer.GRAPH_COL).isEqualTo("graph");
+            assertThat(DuckDbDirectSerializer.GRAPH_TYPE_COL).isEqualTo("graph_type");
         }
     }
 
@@ -481,8 +547,8 @@ class DuckDbDirectSerializerTest {
         void serialize_withSubquery_producesCorrectOutput() throws IOException, SQLException {
             createAndPopulateTestTable(
                     "subquery_source",
-                    "INSERT INTO subquery_source VALUES ('http://example.org/s1', 'http://example.org/p1', 'http://example.org/o1', 'IRI', NULL, NULL, NULL)",
-                    "INSERT INTO subquery_source VALUES ('http://example.org/s2', 'http://example.org/p2', 'value', 'LITERAL', NULL, NULL, NULL)");
+                    "INSERT INTO subquery_source VALUES ('http://example.org/s1', 'IRI', 'http://example.org/p1', 'http://example.org/o1', 'IRI', NULL, NULL, NULL, 'IRI')",
+                    "INSERT INTO subquery_source VALUES ('http://example.org/s2', 'IRI', 'http://example.org/p2', 'value', 'LITERAL', NULL, NULL, NULL, 'IRI')");
 
             var outputPath = tempDir.resolve("subquery_test.nt");
             var subquery = "SELECT * FROM subquery_source WHERE object_type = 'IRI'";
@@ -501,55 +567,40 @@ class DuckDbDirectSerializerTest {
 
         @Test
         void buildSerializationSql_ntFormat_containsExpectedExpressions() {
-            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nt", NO_TYPE_COLUMNS);
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nt");
 
             assertThat(sql).contains("REPLACE").contains("CASE WHEN").contains("test_table");
         }
 
         @Test
         void buildSerializationSql_nqFormat_containsGraphExpression() {
-            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq", NO_TYPE_COLUMNS);
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq");
 
             assertThat(sql).contains("REPLACE").contains("CASE WHEN").contains("\"graph\"");
         }
 
         @Test
-        void buildSerializationSql_withoutTypeColumns_fallsBackToThePrefixHeuristic() {
-            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq", NO_TYPE_COLUMNS);
+        void buildSerializationSql_discriminatesOnTheTermTypeColumns() {
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq");
 
-            assertThat(sql)
-                    .contains("starts_with(\"subject\", '_:')")
-                    .contains("starts_with(\"graph\", '_:')")
-                    .doesNotContain("\"subject_type\"")
-                    .doesNotContain("\"graph_type\"");
+            assertThat(sql).contains("\"subject_type\" = 'BNODE'").contains("\"graph_type\" = 'BNODE'");
         }
 
         @Test
-        void buildSerializationSql_prefixTest_neverUsesLikeWhereUnderscoreIsAWildcard() {
-            // In LIKE, _ matches any single character, so '_:%' also matches every IRI with a
-            // one-letter scheme (x:foo) — which RFC 3986 permits. Those were written as bare blank
-            // nodes, i.e. output no parser accepts.
-            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq", NO_TYPE_COLUMNS);
+        void buildSerializationSql_neverInfersATermTypeFromTheValue() {
+            // The prefix heuristic this replaced could not tell a blank node from an IRI that happens to
+            // start with _:, and written as LIKE '_:%' it also mangled every one-letter-scheme IRI —
+            // because in LIKE, _ is the single-character wildcard.
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nq");
 
-            assertThat(sql).doesNotContain("LIKE '_:%'");
-        }
-
-        @Test
-        void buildSerializationSql_withTypeColumns_discriminatesOnThoseColumns() {
-            var sql = DuckDbDirectSerializer.buildSerializationSql(
-                    TEST_TABLE_QUERY, "nq", new DuckDbDirectSerializer.TermTypeColumns(true, true));
-
-            assertThat(sql)
-                    .contains("\"subject_type\" = 'BNODE'")
-                    .contains("\"graph_type\" = 'BNODE'")
-                    .doesNotContain("starts_with");
+            assertThat(sql).doesNotContain("starts_with").doesNotContain("LIKE");
         }
 
         @Test
         void buildSerializationSql_escapeChain_appliesTheBackslashRuleFirst() {
             // The chain nests innermost-first, so the backslash REPLACE has to be the one wrapping the
             // bare column: run it later and it would double every backslash the other rules introduce.
-            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nt", NO_TYPE_COLUMNS);
+            var sql = DuckDbDirectSerializer.buildSerializationSql(TEST_TABLE_QUERY, "nt");
 
             assertThat(sql).contains("REPLACE(\"object\", CHR(92), '\\\\')");
         }
@@ -563,7 +614,7 @@ class DuckDbDirectSerializerTest {
             // Per RDF spec, when both lang and datatype are present, lang takes precedence
             createAndPopulateTestTable(
                     "lang_dt_test",
-                    "INSERT INTO lang_dt_test VALUES ('http://example.org/s1', 'http://example.org/label', 'Hello', 'LITERAL', 'en', 'http://www.w3.org/2001/XMLSchema#string', NULL)");
+                    "INSERT INTO lang_dt_test VALUES ('http://example.org/s1', 'IRI', 'http://example.org/label', 'Hello', 'LITERAL', 'en', 'http://www.w3.org/2001/XMLSchema#string', NULL, 'IRI')");
 
             var outputPath = tempDir.resolve("lang_dt_test.nt");
             DuckDbDirectSerializer.serialize(connection, "SELECT * FROM lang_dt_test", "nt", outputPath);
