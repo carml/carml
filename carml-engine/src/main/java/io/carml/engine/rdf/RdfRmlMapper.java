@@ -4,12 +4,14 @@ import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static org.eclipse.rdf4j.model.util.Values.iri;
 
+import io.carml.engine.CompletionReason;
 import io.carml.engine.CompositeObserver;
 import io.carml.engine.DecompositionAwareObserver;
 import io.carml.engine.DedupMode;
 import io.carml.engine.MappedValue;
 import io.carml.engine.MappingExecution;
 import io.carml.engine.MappingExecutionObserver;
+import io.carml.engine.MappingExecutionResult;
 import io.carml.engine.MappingPipeline;
 import io.carml.engine.MappingResolver;
 import io.carml.engine.MappingResult;
@@ -39,6 +41,10 @@ import io.carml.logicalview.JoinExecutorFactory;
 import io.carml.logicalview.LogicalViewEvaluator;
 import io.carml.logicalview.LogicalViewEvaluatorFactory;
 import io.carml.logicalview.MappingConfigurable;
+import io.carml.logicalview.directserialization.DirectSerializationCapability;
+import io.carml.logicalview.directserialization.DirectSerializationOutcome;
+import io.carml.logicalview.directserialization.DirectSerializationRequest;
+import io.carml.logicalview.directserialization.OutputFormat;
 import io.carml.model.Field;
 import io.carml.model.IriSafeAnnotation;
 import io.carml.model.LogicalSource;
@@ -55,6 +61,7 @@ import java.text.Normalizer;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -102,6 +109,10 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
     /** Effective byte-pipeline chunk size ({@code 0} = line mode); FULL dedup forces {@code 0}. */
     private final int byteChunkSize;
 
+    /** The evaluator engine that can write this run's output itself, when one of them can. */
+    private final DirectSerializationCapability directSerializationCapability;
+
+    @SuppressWarnings("java:S107") // the mapper is assembled by its builder, not called directly
     private RdfRmlMapper(
             Set<TriplesMap> triplesMaps,
             MappingPipeline<Statement> mappingPipeline,
@@ -110,6 +121,7 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
             MappingExecutionObserver observer,
             Map<ResolvedMapping, TriplesMapper<Statement>> lvTriplesMappers,
             LogicalViewEvaluator logicalViewEvaluator,
+            DirectSerializationCapability directSerializationCapability,
             DedupMode dedupMode,
             int byteChunkSize) {
         super(
@@ -121,8 +133,110 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
                 logicalViewEvaluator,
                 observer);
         this.observer = observer;
+        this.directSerializationCapability = directSerializationCapability;
         this.dedupMode = dedupMode;
         this.byteChunkSize = byteChunkSize;
+    }
+
+    /**
+     * Asks the configured evaluator engine to write this mapping's whole output to {@code outputPath}
+     * itself, bypassing the Java mapping pipeline.
+     *
+     * <p>An optimization, not an alternative API: any outcome other than
+     * {@link DirectSerializationOutcome.Written} means nothing was written and the caller must produce
+     * the output through {@link #mapToNTriplesBytes()} or {@link #mapToNQuadsBytes()} as usual. It is
+     * never partial — one mapping the engine cannot produce refuses the whole run, because the
+     * remainder is not expressible as a TriplesMap filter once a view has been decomposed.
+     *
+     * <p>Blocking, unlike every other mapping method here: it returns once the file is written.
+     *
+     * @param outputPath the file to write, left untouched unless the outcome is
+     *     {@link DirectSerializationOutcome.Written}
+     * @param format the serialization to write
+     * @return what came of it — see {@link DirectSerializationOutcome}
+     */
+    public DirectSerializationOutcome tryMapDirectToFile(@NonNull Path outputPath, @NonNull OutputFormat format) {
+        if (directSerializationCapability == null) {
+            return new DirectSerializationOutcome.Unavailable(
+                    "no configured logical view evaluator can serialize directly");
+        }
+
+        var requests = getResolvedMappings().stream()
+                .map(RdfRmlMapper::directSerializationRequest)
+                .toList();
+
+        var startNanos = System.nanoTime();
+        var outcome = trySerialize(requests, format, outputPath);
+
+        if (outcome instanceof DirectSerializationOutcome.Written) {
+            fireMappingLifecycle(Duration.ofNanos(System.nanoTime() - startNanos));
+        }
+        return outcome;
+    }
+
+    /**
+     * Direct serialization must never fail a run the Java pipeline would have completed, so any
+     * capability's failure degrades to a fallback. The net sits here rather than in one implementation
+     * because it has to cover every one of them.
+     *
+     * <p>{@link IllegalArgumentException} and {@link IllegalStateException} are deliberately outside
+     * it: they mark states no input can produce, and degrading a defect to a fallback would hide it.
+     */
+    private DirectSerializationOutcome trySerialize(
+            List<DirectSerializationRequest> requests, OutputFormat format, Path outputPath) {
+        try {
+            return directSerializationCapability.trySerializeToFile(
+                    requests, format, dedupMode == DedupMode.FULL, outputPath);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            LOG.warn("Direct serialization failed; the mapping will be run through the Java pipeline instead", e);
+            return new DirectSerializationOutcome.Refused("direct serialization failed: %s".formatted(e.getMessage()));
+        }
+    }
+
+    /**
+     * Reports the run to the observers after the fact, which is the only order available: whether the
+     * direct path ran at all is not known until it has. One combined query yields one count for the
+     * whole run, so per-mapping totals are {@link MappingExecutionResult#UNKNOWN_COUNT} and the
+     * duration is the run's, repeated.
+     *
+     * <p>Fired through {@link DecompositionAwareObserver} because this iterates decomposition groups,
+     * which an observer must not be able to see in its event sequence.
+     */
+    private void fireMappingLifecycle(Duration duration) {
+        if (observer == NoOpObserver.getInstance()) {
+            return;
+        }
+        var result = new MappingExecutionResult(
+                MappingExecutionResult.UNKNOWN_COUNT,
+                MappingExecutionResult.UNKNOWN_COUNT,
+                0,
+                0,
+                duration,
+                CompletionReason.END_OF_SOURCE);
+        var decompositionAware = DecompositionAwareObserver.wrap(observer, getResolvedMappings());
+        for (var resolvedMapping : getResolvedMappings()) {
+            decompositionAware.onMappingStart(resolvedMapping);
+            decompositionAware.onMappingComplete(resolvedMapping, result);
+        }
+    }
+
+    /**
+     * The active predicate-object maps are empty for a mapping the view decomposer left whole, where
+     * they mean "all of the TriplesMap's own" rather than "none".
+     */
+    private static DirectSerializationRequest directSerializationRequest(ResolvedMapping resolvedMapping) {
+        var activePoms = resolvedMapping.getActivePredicateObjectMaps();
+        var predicateObjectMaps =
+                activePoms.isEmpty() ? resolvedMapping.getOriginalTriplesMap().getPredicateObjectMaps() : activePoms;
+
+        return new DirectSerializationRequest(
+                resolvedMapping.getOriginalTriplesMap(),
+                resolvedMapping.getEffectiveView(),
+                resolvedMapping.getEvaluationContext(),
+                predicateObjectMaps,
+                resolvedMapping.emitsClassTriples());
     }
 
     /**
@@ -638,12 +752,15 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
                     observer,
                     lvResult.mappers(),
                     lvResult.evaluator(),
+                    lvResult.directSerializationCapability(),
                     dedupMode,
                     effectiveByteChunkSize);
         }
 
         private record LvPipelineResult(
-                Map<ResolvedMapping, TriplesMapper<Statement>> mappers, LogicalViewEvaluator evaluator) {}
+                Map<ResolvedMapping, TriplesMapper<Statement>> mappers,
+                LogicalViewEvaluator evaluator,
+                DirectSerializationCapability directSerializationCapability) {}
 
         private static boolean hasMatchingResolver(
                 LogicalSource logicalSource, Set<MatchingLogicalSourceResolverFactory> resolverFactories) {
@@ -740,7 +857,24 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
 
             var effectiveObserver = DecompositionAwareObserver.wrap(observer, resolvedMappings);
             wireLvMappers(lvMappers, effectiveObserver, dedupMode == DedupMode.FULL);
-            return new LvPipelineResult(Map.copyOf(lvMappers), evaluator);
+            // Kept an IdentityHashMap rather than copied into an immutable one: every decomposition
+            // group of a TriplesMap is equal to its siblings (ResolvedMapping's equality is the
+            // original TriplesMap alone), so Map.copyOf rejects the set as duplicate keys and the
+            // mapper cannot be built at all for a decomposed mapping.
+            return new LvPipelineResult(
+                    Collections.unmodifiableMap(new IdentityHashMap<>(lvMappers)),
+                    evaluator,
+                    findDirectSerializationCapability(effectiveFactories));
+        }
+
+        /** Read off this mapper's own factories, so it is the engine that would have evaluated the views. */
+        private static DirectSerializationCapability findDirectSerializationCapability(
+                List<LogicalViewEvaluatorFactory> factories) {
+            return factories.stream()
+                    .filter(DirectSerializationCapability.class::isInstance)
+                    .map(DirectSerializationCapability.class::cast)
+                    .findFirst()
+                    .orElse(null);
         }
 
         private void wireMappers(

@@ -42,6 +42,8 @@ class DuckDbDirectPlanCompilerTest {
 
     private static final String VIEW_SQL = "SELECT * FROM v";
 
+    private static final String SECOND_VIEW_SQL = "SELECT * FROM w";
+
     private static final String GOLDEN_DIR = "/direct-serialization/golden/";
 
     // --- Fixtures ---
@@ -240,10 +242,12 @@ class DuckDbDirectPlanCompilerTest {
         void guardCheckSql_matchesGoldenSnapshot(String name, DirectPlan plan) throws IOException {
             if (plan.guards().isEmpty()) {
                 assertThrows(
-                        IllegalArgumentException.class, () -> DuckDbDirectPlanCompiler.guardCheckSql(plan, VIEW_SQL));
+                        IllegalArgumentException.class,
+                        () -> DuckDbDirectPlanCompiler.guardCheckSql(plan, VIEW_SQL, 0));
                 return;
             }
-            assertThat(DuckDbDirectPlanCompiler.guardCheckSql(plan, VIEW_SQL)).isEqualTo(golden(name + "-guard.sql"));
+            assertThat(DuckDbDirectPlanCompiler.guardCheckSql(plan, VIEW_SQL, 0))
+                    .isEqualTo(golden(name + "-guard.sql"));
         }
 
         private static String golden(String resourceName) throws IOException {
@@ -519,7 +523,7 @@ class DuckDbDirectPlanCompilerTest {
         @Test
         @DisplayName("each guard becomes its own count, in plan order")
         void guardCheckSql_countsEachGuardSeparately() {
-            var sql = DuckDbDirectPlanCompiler.guardCheckSql(krownFlatPlan(), VIEW_SQL);
+            var sql = DuckDbDirectPlanCompiler.guardCheckSql(krownFlatPlan(), VIEW_SQL, 0);
 
             assertThat(sql).contains("\"guard_0\"").contains("\"guard_1\"").doesNotContain("\"guard_2\"");
             assertThat(sql).containsSubsequence("\"id\"", "\"age\"");
@@ -528,7 +532,7 @@ class DuckDbDirectPlanCompilerTest {
         @Test
         @DisplayName("a guard's NULL case is spelled out rather than left to three-valued logic")
         void guardCheckSql_statesTheNullCaseExplicitly() {
-            var sql = DuckDbDirectPlanCompiler.guardCheckSql(krownFlatPlan(), VIEW_SQL);
+            var sql = DuckDbDirectPlanCompiler.guardCheckSql(krownFlatPlan(), VIEW_SQL, 0);
 
             assertThat(sql).contains("\"id\" IS NOT NULL AND NOT regexp_matches(");
         }
@@ -536,11 +540,105 @@ class DuckDbDirectPlanCompilerTest {
         @Test
         @DisplayName("the rendered pattern is the guard kind's own regex, unaltered")
         void guardCheckSql_rendersTheGuardKindsRegex() {
-            var sql = DuckDbDirectPlanCompiler.guardCheckSql(krownFlatPlan(), VIEW_SQL);
+            var sql = DuckDbDirectPlanCompiler.guardCheckSql(krownFlatPlan(), VIEW_SQL, 0);
 
             assertThat(sql)
                     .contains(GuardKind.IRI_SAFE_ASCII.getRegex())
                     .contains(GuardKind.CANONICAL_XSD_INTEGER.getRegex());
+        }
+    }
+
+    @Nested
+    class MultiPlanRendering {
+
+        /** A second mapping over a second source, so the two plans cannot share a CTE. */
+        private static DirectPlan secondPlan() {
+            return new DirectPlan(
+                    new TermRecipe.TemplateIri(List.of(
+                            new TemplatePart.Literal("http://example.org/order/"), new TemplatePart.FieldRef("oid"))),
+                    List.of(new PomBranch(
+                            new TermRecipe.ConstantIri("http://example.org/total"),
+                            new TermRecipe.ReferenceLiteral("total", Optional.empty(), Optional.empty()),
+                            Optional.empty(),
+                            orderedSet("oid", "total"),
+                            Set.of())),
+                    DedupPlan.NONE,
+                    List.of(new Guard(GuardKind.IRI_SAFE_ASCII, "oid")),
+                    OutputFormat.NTRIPLES);
+        }
+
+        @Test
+        @DisplayName("two mappings render into one query matching its golden snapshot")
+        void termSql_matchesGoldenSnapshot_forTwoPlans() throws IOException {
+            var sql = DuckDbDirectPlanCompiler.termSql(
+                    List.of(krownFlatPlan(), secondPlan()), List.of(VIEW_SQL, SECOND_VIEW_SQL));
+
+            assertThat(sql).isEqualTo(golden("combined-two-mappings-term.sql"));
+        }
+
+        @Test
+        @DisplayName("each plan reads only its own view, so one WITH clause can hold both")
+        void termSql_bindsOneCtePerView() {
+            var sql = DuckDbDirectPlanCompiler.termSql(
+                    List.of(krownFlatPlan(), secondPlan()), List.of(VIEW_SQL, SECOND_VIEW_SQL));
+
+            assertThat(sql).containsOnlyOnce("carml_view_0 AS (%s)".formatted(VIEW_SQL));
+            assertThat(sql).containsOnlyOnce("carml_view_1 AS (%s)".formatted(SECOND_VIEW_SQL));
+
+            var firstPlanBranches = sql.lines()
+                    .filter(line -> line.contains("http://example.org/person/"))
+                    .toList();
+            assertThat(firstPlanBranches)
+                    .isNotEmpty()
+                    .allSatisfy(line ->
+                            assertThat(line).contains("from carml_view_0").doesNotContain("from carml_view_1"));
+
+            var secondPlanBranches = sql.lines()
+                    .filter(line -> line.contains("http://example.org/order/"))
+                    .toList();
+            assertThat(secondPlanBranches)
+                    .isNotEmpty()
+                    .allSatisfy(line ->
+                            assertThat(line).contains("from carml_view_1").doesNotContain("from carml_view_0"));
+        }
+
+        @Test
+        @DisplayName("a guard check names the CTE of the plan it belongs to")
+        void guardCheckSql_namesThePlansOwnCte() {
+            var sql = DuckDbDirectPlanCompiler.guardCheckSql(secondPlan(), SECOND_VIEW_SQL, 1);
+
+            assertThat(sql).startsWith("WITH carml_view_1 AS").contains("from carml_view_1");
+        }
+
+        @Test
+        @DisplayName("a plan without a view query, or a view query without a plan, is refused")
+        void termSql_refusesMismatchedInput() {
+            var plans = List.of(krownFlatPlan(), secondPlan());
+            var oneView = List.of(VIEW_SQL);
+
+            assertThat(assertThrows(
+                                    IllegalArgumentException.class,
+                                    () -> DuckDbDirectPlanCompiler.termSql(plans, oneView))
+                            .getMessage())
+                    .contains("2 plan(s) and 1 view(s)");
+        }
+
+        @Test
+        @DisplayName("rendering nothing at all is refused rather than producing an empty union")
+        void termSql_refusesAnEmptySet() {
+            List<DirectPlan> noPlans = List.of();
+            List<String> noViews = List.of();
+
+            assertThrows(IllegalArgumentException.class, () -> DuckDbDirectPlanCompiler.termSql(noPlans, noViews));
+        }
+
+        private static String golden(String resourceName) throws IOException {
+            try (InputStream in = DuckDbDirectPlanCompilerTest.class.getResourceAsStream(GOLDEN_DIR + resourceName)) {
+                assertThat(in)
+                        .as("golden resource %s%s is missing", GOLDEN_DIR, resourceName)
+                        .isNotNull();
+                return new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
+            }
         }
     }
 }

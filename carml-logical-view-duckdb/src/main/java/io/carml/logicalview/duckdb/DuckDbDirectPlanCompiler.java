@@ -59,31 +59,58 @@ final class DuckDbDirectPlanCompiler {
     private static final String GUARD_COLUMN_PREFIX = "guard_";
 
     /**
-     * The compiled view is bound once as a CTE and referenced by name from every branch. Inlining it per
-     * branch instead would name the source once per branch, which reads as N passes over the data.
+     * Each compiled view is bound once as a CTE and referenced by name from every branch that reads it.
+     * Inlining it per branch instead would name the source once per branch, which reads as N passes over
+     * the data. The index keeps the names apart when several mappings share one query.
      *
      * <p>The view query reaches jOOQ through {@code DSL.sql}, which reads {@code {...}} as its own
      * placeholder syntax — a view carrying an unquoted brace would lose it. No source handler emits one,
      * and the failure is a SQL syntax error rather than silent corruption, but that is why nothing here
      * may pre-process the query further.
      */
-    private static final String VIEW_CTE_NAME = "carml_view";
+    private static final String VIEW_CTE_NAME_PREFIX = "carml_view_";
 
     private static final DSLContext CTX = DSL.using(SQLDialect.DUCKDB);
 
     private static final String NULL_VARCHAR = CTX.render(castNull(SQLDataType.VARCHAR));
 
     /**
-     * Builds the term query: one {@code SELECT} per branch over the compiled view, combined with
-     * {@code UNION ALL}.
+     * Builds the term query for a single plan, which is the whole output only when the run has one
+     * mapping.
      *
-     * @param plan the plan to render
-     * @param viewSql the compiled view query the plan's fields are read from
-     * @return the term query, producing all nine contract columns
-     * @throws IllegalArgumentException if the plan asks for deduplication, or places a recipe in a
-     *     position that cannot produce it
+     * @see #termSql(List, List)
      */
     static String termSql(DirectPlan plan, String viewSql) {
+        return termSql(List.of(plan), List.of(viewSql));
+    }
+
+    /**
+     * Builds the term query for a whole mapping set: one {@code SELECT} per branch of every plan over
+     * that plan's own view, all combined with {@code UNION ALL} under one {@code WITH} clause.
+     *
+     * <p>One query rather than one per mapping, because the output is one file: separate queries would
+     * each need their own {@code COPY}, and a {@code COPY} appends nothing — it writes a file.
+     *
+     * @param plans the plans to render, in the order their statements should be produced
+     * @param viewSqls the compiled view query per plan, positionally
+     * @return the term query, producing all nine contract columns
+     * @throws IllegalArgumentException if the lists disagree in size or are empty, if a plan asks for
+     *     deduplication, or if a plan places a recipe in a position that cannot produce it
+     */
+    static String termSql(List<DirectPlan> plans, List<String> viewSqls) {
+        requirePlansAndViews(plans, viewSqls);
+
+        var ctes = IntStream.range(0, plans.size())
+                .mapToObj(index -> "%s AS (%s)".formatted(viewCteName(index), viewSqls.get(index)))
+                .collect(joining(",\n"));
+        var union = IntStream.range(0, plans.size())
+                .mapToObj(index -> planSql(plans.get(index), index))
+                .collect(joining("\nUNION ALL\n"));
+
+        return "WITH %s\n%s".formatted(ctes, union);
+    }
+
+    private static String planSql(DirectPlan plan, int index) {
         if (plan.dedup() != DedupPlan.NONE) {
             throw new IllegalArgumentException(
                     "Direct serialization can only run a plan that needs no deduplication, but this one asks for %s"
@@ -91,10 +118,19 @@ final class DuckDbDirectPlanCompiler {
         }
 
         var subject = resourceExpression(plan.subject(), SUBJECT_COL);
-        var union = plan.branches().stream()
-                .map(branch -> branchSql(subject, branch))
+        return plan.branches().stream()
+                .map(branch -> branchSql(subject, branch, index))
                 .collect(joining("\nUNION ALL\n"));
-        return "WITH %s AS (%s)\n%s".formatted(VIEW_CTE_NAME, viewSql, union);
+    }
+
+    private static void requirePlansAndViews(List<DirectPlan> plans, List<String> viewSqls) {
+        if (plans.isEmpty()) {
+            throw new IllegalArgumentException("Direct serialization needs at least one plan to render");
+        }
+        if (plans.size() != viewSqls.size()) {
+            throw new IllegalArgumentException("Every plan needs its own view query, but got %d plan(s) and %d view(s)"
+                    .formatted(plans.size(), viewSqls.size()));
+        }
     }
 
     /**
@@ -106,25 +142,30 @@ final class DuckDbDirectPlanCompiler {
      *
      * @param plan the plan whose guards to check
      * @param viewSql the compiled view query to check them against
+     * @param index the plan's position in the run, which names its CTE
      * @return the aggregate query, one column per guard in {@link DirectPlan#guards()} order
      * @throws IllegalArgumentException if the plan carries no guards
      */
-    static String guardCheckSql(DirectPlan plan, String viewSql) {
+    static String guardCheckSql(DirectPlan plan, String viewSql, int index) {
         var guards = plan.guards();
         if (guards.isEmpty()) {
             throw new IllegalArgumentException("A plan without guards has nothing to check");
         }
 
         var counts = IntStream.range(0, guards.size())
-                .mapToObj(index ->
-                        field(sql(guardViolationCount(guards.get(index)))).as(name(GUARD_COLUMN_PREFIX + index)))
+                .mapToObj(guardIndex -> field(sql(guardViolationCount(guards.get(guardIndex))))
+                        .as(name(GUARD_COLUMN_PREFIX + guardIndex)))
                 .toList();
 
         return "WITH %s AS (%s)\n%s"
                 .formatted(
-                        VIEW_CTE_NAME,
+                        viewCteName(index),
                         viewSql,
-                        CTX.select(counts).from(sql(VIEW_CTE_NAME)).getSQL());
+                        CTX.select(counts).from(sql(viewCteName(index))).getSQL());
+    }
+
+    private static String viewCteName(int index) {
+        return VIEW_CTE_NAME_PREFIX + index;
     }
 
     /**
@@ -140,7 +181,7 @@ final class DuckDbDirectPlanCompiler {
                         sqlString(guard.kind().getRegex()));
     }
 
-    private static String branchSql(String subject, PomBranch branch) {
+    private static String branchSql(String subject, PomBranch branch, int viewIndex) {
         var object = objectColumns(branch.object());
         var graph = branch.graph()
                 .map(recipe -> resourceExpression(recipe, GRAPH_COL))
@@ -157,7 +198,7 @@ final class DuckDbDirectPlanCompiler {
                 aliased(graph, GRAPH_COL),
                 aliased(sqlString(TERM_TYPE_IRI), GRAPH_TYPE_COL));
 
-        var select = CTX.select(columns).from(sql(VIEW_CTE_NAME));
+        var select = CTX.select(columns).from(sql(viewCteName(viewIndex)));
         return branchCondition(branch)
                 .map(condition -> select.where(sql(condition)).getSQL())
                 .orElseGet(select::getSQL);

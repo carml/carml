@@ -10,6 +10,10 @@ import io.carml.logicalview.FileBasePathConfigurable;
 import io.carml.logicalview.LogicalViewEvaluatorFactory;
 import io.carml.logicalview.MappingConfigurable;
 import io.carml.logicalview.MatchedLogicalViewEvaluator;
+import io.carml.logicalview.directserialization.DirectSerializationCapability;
+import io.carml.logicalview.directserialization.DirectSerializationOutcome;
+import io.carml.logicalview.directserialization.DirectSerializationRequest;
+import io.carml.logicalview.directserialization.OutputFormat;
 import io.carml.model.AbstractLogicalSource;
 import io.carml.model.LogicalSource;
 import io.carml.model.LogicalView;
@@ -24,6 +28,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
@@ -75,7 +80,11 @@ import reactor.core.scheduler.Schedulers;
 @Slf4j
 @AutoService(LogicalViewEvaluatorFactory.class)
 public class DuckDbLogicalViewEvaluatorFactory
-        implements LogicalViewEvaluatorFactory, FileBasePathConfigurable, MappingConfigurable, AutoCloseable {
+        implements LogicalViewEvaluatorFactory,
+                FileBasePathConfigurable,
+                MappingConfigurable,
+                DirectSerializationCapability,
+                AutoCloseable {
 
     private static final MatchScore STRONG_MATCH =
             MatchScore.builder().strongMatch().build();
@@ -632,6 +641,41 @@ public class DuckDbLogicalViewEvaluatorFactory
                 scheduler,
                 mapping);
         return Optional.of(MatchedLogicalViewEvaluator.of(STRONG_MATCH, evaluator));
+    }
+
+    /**
+     * Runs the whole mapping set inside this factory's database, on the base connection.
+     *
+     * <p>Safe to take that connection without coordination only because direct serialization runs
+     * before any view is matched: the duplicated per-evaluator connections do not exist yet, and if
+     * this returns anything but {@code Written} the run proceeds through them as usual.
+     */
+    @Override
+    public DirectSerializationOutcome trySerializeToFile(
+            List<DirectSerializationRequest> requests,
+            OutputFormat format,
+            boolean globalDedupRequired,
+            Path outputPath) {
+        var incompatible = requests.stream()
+                .map(DirectSerializationRequest::effectiveView)
+                .filter(view -> !allSourcesCompatible(view, new HashSet<>()))
+                .findFirst();
+        if (incompatible.isPresent()) {
+            // The same question match() asks, asked first for the same reason: a source this database
+            // cannot read makes the compile below throw rather than decline.
+            return new DirectSerializationOutcome.Refused(
+                    "view %s has a source the in-process database cannot read".formatted(log(incompatible.get())));
+        }
+
+        var compileContext = new DuckDbCompileContext(
+                this::resolveSourceTable, databaseAttacher, ndjsonTranscodeCache, httpSourceCache, mapping);
+        return DuckDbDirectSerialization.trySerializeToFile(
+                connection, compileContext, requests, format, globalDedupRequired, outputPath);
+    }
+
+    private String resolveSourceTable(String sourceSql) {
+        var tableName = sourceTableCache.getOrCreateTable(sourceSql, connection);
+        return tableName == null ? null : sourceTableCache.qualify(tableName);
     }
 
     /**

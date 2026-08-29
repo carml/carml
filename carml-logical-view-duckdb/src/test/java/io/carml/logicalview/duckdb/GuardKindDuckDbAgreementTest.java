@@ -137,7 +137,7 @@ class GuardKindDuckDbAgreementTest {
 
     /** Runs the generated guard query and reports whether it counted the single row as a violation. */
     private static boolean duckDbRejects(GuardKind kind) throws SQLException {
-        var guardCheckSql = DuckDbDirectPlanCompiler.guardCheckSql(planGuarding(kind), VIEW_SQL);
+        var guardCheckSql = DuckDbDirectPlanCompiler.guardCheckSql(planGuarding(kind), VIEW_SQL, 0);
 
         try (var statement = connection.createStatement();
                 var resultSet = statement.executeQuery(guardCheckSql)) {

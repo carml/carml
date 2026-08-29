@@ -131,8 +131,8 @@ public final class DecompositionAwareObserver implements MappingExecutionObserve
         }
 
         var tm = mapping.getOriginalTriplesMap();
-        aggregatedStatements.merge(tm, result.statementsGenerated(), Long::sum);
-        aggregatedIterations.merge(tm, result.iterationsProcessed(), Long::sum);
+        aggregatedStatements.merge(tm, result.statementsGenerated(), DecompositionAwareObserver::sumOrUnknown);
+        aggregatedIterations.merge(tm, result.iterationsProcessed(), DecompositionAwareObserver::sumOrUnknown);
         aggregatedDeduplicated.merge(tm, result.iterationsDeduplicated(), Long::sum);
         aggregatedErrors.merge(tm, result.errorsEncountered(), Long::sum);
         aggregatedMaxDuration.merge(tm, result.duration(), (a, b) -> a.compareTo(b) >= 0 ? a : b);
@@ -150,6 +150,19 @@ public final class DecompositionAwareObserver implements MappingExecutionObserve
                     aggregatedWorstReason.get(tm));
             delegate.onMappingComplete(primaryOf(mapping), aggregatedResult);
         }
+    }
+
+    /**
+     * A total is only a total if every part of it is known: one sub-group reporting
+     * {@link MappingExecutionResult#UNKNOWN_COUNT} makes the whole TriplesMap's count unknown. Summing
+     * the sentinel instead would produce a plain negative number, which reads downstream as a measured
+     * value rather than an absent one.
+     */
+    private static long sumOrUnknown(long left, long right) {
+        if (left == MappingExecutionResult.UNKNOWN_COUNT || right == MappingExecutionResult.UNKNOWN_COUNT) {
+            return MappingExecutionResult.UNKNOWN_COUNT;
+        }
+        return left + right;
     }
 
     @Override

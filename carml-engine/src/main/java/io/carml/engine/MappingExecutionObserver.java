@@ -25,6 +25,13 @@ import org.eclipse.rdf4j.model.Statement;
  *
  * <p>All methods have default no-op implementations, allowing observers to override only the
  * callbacks they are interested in.
+ *
+ * <p><b>Direct serialization</b> ({@code RdfRmlMapper.tryMapDirectToFile}) produces its output with
+ * a single query rather than by iterating views in Java, so no statement or iteration ever passes
+ * through this interface: only {@link #onMappingStart} and {@link #onMappingComplete} fire, once per
+ * mapping and after the fact, and the result's counts are
+ * {@link MappingExecutionResult#UNKNOWN_COUNT}. Nothing fires at all when the direct path is not
+ * taken, so an observer sees either these two callbacks or the full pipeline's, never both.
  */
 public interface MappingExecutionObserver {
 

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.carml.logicalview.directserialization.DedupPlan;
 import io.carml.logicalview.directserialization.DirectPlan;
+import io.carml.logicalview.directserialization.DirectSerializationOutcome;
 import io.carml.logicalview.directserialization.Guard;
 import io.carml.logicalview.directserialization.GuardKind;
 import io.carml.logicalview.directserialization.OutputFormat;
@@ -471,12 +472,12 @@ class DuckDbDirectSerializationExecutorTest {
                 assertThat(recorder.executed()).hasSize(3);
                 assertThat(recorder.executed().get(0)).startsWith("DESCRIBE");
                 assertThat(recorder.executed().get(1))
-                        .startsWith("WITH carml_view AS")
+                        .startsWith("WITH carml_view_0 AS")
                         .contains("count(*) FILTER");
                 // The serializer nests the term query as a derived table, so its CTE sits inside the COPY.
                 assertThat(recorder.executed().get(2))
                         .startsWith("COPY (select")
-                        .contains("WITH carml_view AS");
+                        .contains("WITH carml_view_0 AS");
                 assertThat(dataReadingStatements(recorder)).hasSize(2);
             }
         }
@@ -831,6 +832,126 @@ class DuckDbDirectSerializationExecutorTest {
                 return method.invoke(delegate, args);
             } catch (InvocationTargetException e) {
                 throw e.getCause();
+            }
+        }
+    }
+
+    @Nested
+    class PlanSets {
+
+        /** A second plan over a second table, so the two cannot be served by one CTE. */
+        private static DirectPlan ordersPlan() {
+            return new DirectPlan(
+                    new TermRecipe.TemplateIri(List.of(
+                            new TemplatePart.Literal("http://example.org/order/"), new TemplatePart.FieldRef("oid"))),
+                    List.of(new PomBranch(
+                            new TermRecipe.ConstantIri("http://example.org/label"),
+                            new TermRecipe.ReferenceLiteral("label", Optional.empty(), Optional.empty()),
+                            Optional.empty(),
+                            Set.of("oid", "label"),
+                            Set.of())),
+                    DedupPlan.NONE,
+                    List.of(),
+                    OutputFormat.NTRIPLES);
+        }
+
+        private static void createOrders(Connection connection, String... valueTuples) throws SQLException {
+            try (var statement = connection.createStatement()) {
+                statement.execute("CREATE OR REPLACE TABLE orders (oid VARCHAR, label VARCHAR)");
+                for (var tuple : valueTuples) {
+                    statement.execute("INSERT INTO orders VALUES %s".formatted(tuple));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("two plans write into one file, and the count covers both")
+        void execute_writesEveryPlansStatements() throws Exception {
+            try (var connection = DriverManager.getConnection("jdbc:duckdb:")) {
+                createPeople(connection, "('1', 'Alice')", "('2', 'Bob')");
+                createOrders(connection, "('a', 'first')");
+                var output = outputPath("nt");
+
+                var outcome = DuckDbDirectSerializationExecutor.execute(
+                        connection,
+                        List.of(planWithGuards(), ordersPlan()),
+                        List.of(VIEW_SQL, "SELECT * FROM orders"),
+                        output);
+
+                assertThat(outcome).isEqualTo(new DirectSerializationOutcome.Written(3));
+                assertThat(Files.readString(output, StandardCharsets.UTF_8).lines())
+                        .containsExactlyInAnyOrder(
+                                "<http://example.org/person/1> <http://example.org/name> \"Alice\" .",
+                                "<http://example.org/person/2> <http://example.org/name> \"Bob\" .",
+                                "<http://example.org/order/a> <http://example.org/label> \"first\" .");
+            }
+        }
+
+        @Test
+        @DisplayName("a guard the second plan fails stops the first from being written")
+        void execute_writesNothing_whenALaterPlansGuardFails() throws Exception {
+            try (var connection = DriverManager.getConnection("jdbc:duckdb:")) {
+                createPeople(connection, "('1', 'Alice')");
+                createOrders(connection, "('a b', 'first')");
+                var output = outputPath("nt");
+
+                var guardedOrders = new DirectPlan(
+                        ordersPlan().subject(),
+                        ordersPlan().branches(),
+                        DedupPlan.NONE,
+                        List.of(new Guard(GuardKind.IRI_SAFE_ASCII, "oid")),
+                        OutputFormat.NTRIPLES);
+
+                var outcome = DuckDbDirectSerializationExecutor.execute(
+                        connection,
+                        List.of(planWithGuards(), guardedOrders),
+                        List.of(VIEW_SQL, "SELECT * FROM orders"),
+                        output);
+
+                assertThat(outcome).isInstanceOf(DirectSerializationOutcome.GuardViolated.class);
+                assertThat(output).doesNotExist();
+            }
+        }
+
+        @Test
+        @DisplayName("a precondition a later plan fails stops the first from being written")
+        void execute_writesNothing_whenALaterPlansPreconditionFails() throws Exception {
+            try (var connection = DriverManager.getConnection("jdbc:duckdb:")) {
+                createPeople(connection, "('1', 'Alice')");
+                try (var statement = connection.createStatement()) {
+                    // A real INTEGER column, which the plan's fields must not be: the SQL path would
+                    // render its own string form rather than the XSD canonical one.
+                    statement.execute("CREATE OR REPLACE TABLE orders (oid VARCHAR, label INTEGER)");
+                    statement.execute("INSERT INTO orders VALUES ('a', 7)");
+                }
+                var output = outputPath("nt");
+
+                var outcome = DuckDbDirectSerializationExecutor.execute(
+                        connection,
+                        List.of(planWithGuards(), ordersPlan()),
+                        List.of(VIEW_SQL, "SELECT * FROM orders"),
+                        output);
+
+                assertThat(outcome).isInstanceOf(DirectSerializationOutcome.Refused.class);
+                assertThat(((DirectSerializationOutcome.Refused) outcome).reason())
+                        .contains("label");
+                assertThat(output).doesNotExist();
+            }
+        }
+
+        @Test
+        @DisplayName("plans made for different serializations cannot share one file")
+        void execute_refusesAMixedFormatSet() throws Exception {
+            try (var connection = DriverManager.getConnection("jdbc:duckdb:")) {
+                var plans = List.of(planFor(OutputFormat.NTRIPLES), planFor(OutputFormat.NQUADS));
+                var views = List.of(VIEW_SQL, VIEW_SQL);
+                var output = outputPath("nt");
+
+                var exception = assertThrows(
+                        IllegalArgumentException.class,
+                        () -> DuckDbDirectSerializationExecutor.execute(connection, plans, views, output));
+
+                assertThat(exception.getMessage()).contains("same output format");
             }
         }
     }

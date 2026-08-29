@@ -119,19 +119,26 @@ public final class MetricsObserver implements MappingExecutionObserver {
                 .record(result.duration());
 
         // Statement and dedup counts from the authoritative result totals — not per-callback —
-        // to avoid double-counting and reduce hot-path overhead.
-        counter("carml.statements.generated", "Total RDF statements generated per TriplesMap", triplesMapName)
-                .increment(result.statementsGenerated());
+        // to avoid double-counting and reduce hot-path overhead. A count the execution could not
+        // attribute to this mapping is left out of the counters entirely: recording it as zero
+        // would make an absent number look like a measured one.
+        var statementsKnown = result.statementsGenerated() != MappingExecutionResult.UNKNOWN_COUNT;
+        if (statementsKnown) {
+            counter("carml.statements.generated", "Total RDF statements generated per TriplesMap", triplesMapName)
+                    .increment(result.statementsGenerated());
+        }
         counter(
                         "carml.iterations.deduplicated",
                         "ViewIterations eliminated by deduplication per TriplesMap",
                         triplesMapName)
                 .increment(result.iterationsDeduplicated());
 
-        Counter.builder("carml.statements.total")
-                .description("Total RDF statements generated across all mappings")
-                .register(registry)
-                .increment(result.statementsGenerated());
+        if (statementsKnown) {
+            Counter.builder("carml.statements.total")
+                    .description("Total RDF statements generated across all mappings")
+                    .register(registry)
+                    .increment(result.statementsGenerated());
+        }
 
         Counter.builder("carml.mapping.completed")
                 .description("Completed mapping executions by TriplesMap and completion reason")
@@ -140,11 +147,13 @@ public final class MetricsObserver implements MappingExecutionObserver {
                 .register(registry)
                 .increment();
 
-        DistributionSummary.builder("carml.mapping.statements")
-                .description("Statements produced per mapping execution")
-                .tag(TAG_TRIPLES_MAP, triplesMapName)
-                .register(registry)
-                .record(result.statementsGenerated());
+        if (statementsKnown) {
+            DistributionSummary.builder("carml.mapping.statements")
+                    .description("Statements produced per mapping execution")
+                    .tag(TAG_TRIPLES_MAP, triplesMapName)
+                    .register(registry)
+                    .record(result.statementsGenerated());
+        }
 
         evaluatorPerMapping.remove(mapping);
     }

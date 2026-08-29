@@ -1,0 +1,86 @@
+package io.carml.logicalview.directserialization;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * What came of an attempt to serialize a mapping set entirely inside the in-process database.
+ *
+ * <p>Only {@link Written} leaves an output file. Every other variant means the caller must produce
+ * the statements through the Java pipeline instead — a normal result, not an error. They are kept
+ * apart because they say different things about why: the mapping's shape ({@link Ineligible}), the
+ * data ({@link GuardViolated}), the view's schema ({@link Refused}), or the absence of an engine
+ * that could have done it ({@link Unavailable}).
+ */
+public sealed interface DirectSerializationOutcome {
+
+    /**
+     * The statements were written; {@code statementCount} is what the copy operation reported.
+     *
+     * <p>The serializer clamps a driver's {@code SUCCESS_NO_INFO} to zero before this is built, so a
+     * negative value is not reachable — the check stands against a future producer computing it some
+     * other way.
+     */
+    record Written(long statementCount) implements DirectSerializationOutcome {
+
+        public Written {
+            if (statementCount < 0) {
+                throw new IllegalArgumentException(
+                        "statementCount must not be negative, but was %d".formatted(statementCount));
+            }
+        }
+    }
+
+    /**
+     * No plan could be made for at least one mapping of the set, so nothing was written.
+     *
+     * <p>Carries every reason the planner recorded, across the whole set: eligibility is
+     * all-or-nothing, so one refused mapping refuses the run.
+     */
+    record Ineligible(List<Ineligibility> ineligibilities) implements DirectSerializationOutcome {
+
+        public Ineligible {
+            ineligibilities = List.copyOf(ineligibilities);
+            if (ineligibilities.isEmpty()) {
+                throw new IllegalArgumentException("An Ineligible outcome must carry at least one reason");
+            }
+        }
+    }
+
+    /**
+     * A guard failed, so nothing was written.
+     *
+     * @param guard the first guard found to be violated; a plan can have more
+     * @param offendingRowCount how many rows violate it, for diagnostics only
+     */
+    record GuardViolated(Guard guard, long offendingRowCount) implements DirectSerializationOutcome {
+
+        public GuardViolated {
+            Objects.requireNonNull(guard, "guard must not be null");
+        }
+    }
+
+    /**
+     * The view cannot satisfy a precondition the plan depends on, so nothing was written.
+     *
+     * <p>Reached when a field the plan reads is not the plain string column the plan assumed — which no
+     * guard can detect, because the divergence is in the field's type rather than in its values.
+     */
+    record Refused(String reason) implements DirectSerializationOutcome {
+
+        public Refused {
+            Objects.requireNonNull(reason, "reason must not be null");
+        }
+    }
+
+    /**
+     * Nothing in this run can serialize directly — no evaluator offers the capability at all — so no
+     * mapping was even planned.
+     */
+    record Unavailable(String reason) implements DirectSerializationOutcome {
+
+        public Unavailable {
+            Objects.requireNonNull(reason, "reason must not be null");
+        }
+    }
+}

@@ -68,8 +68,8 @@ public final class LoggingObserver implements MappingExecutionObserver {
      */
     static String formatSummary(MappingExecutionResult result) {
         var summary = new StringBuilder();
-        summary.append(formatNumber(result.statementsGenerated())).append(" statements, ");
-        summary.append(formatNumber(result.iterationsProcessed())).append(" iterations");
+        summary.append(formatCount(result.statementsGenerated())).append(" statements, ");
+        summary.append(formatCount(result.iterationsProcessed())).append(" iterations");
         if (result.iterationsDeduplicated() > 0) {
             summary.append(", ")
                     .append(formatNumber(result.iterationsDeduplicated()))
@@ -86,6 +86,11 @@ public final class LoggingObserver implements MappingExecutionObserver {
         }
         summary.append(")");
         return summary.toString();
+    }
+
+    /** A count an execution could not attribute to this mapping is said to be unknown, not zero. */
+    private static String formatCount(long count) {
+        return count == MappingExecutionResult.UNKNOWN_COUNT ? "an unreported number of" : formatNumber(count);
     }
 
     @Override
