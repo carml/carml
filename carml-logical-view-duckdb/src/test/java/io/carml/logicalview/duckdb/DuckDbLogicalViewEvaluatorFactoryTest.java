@@ -490,6 +490,21 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
                 assertThat(result.get().getMatchScore().getScore()).isEqualTo(strongScore());
             }
         }
+
+        @Test
+        void zeroArgConstructor_disablesPreserveInsertionOrder() throws Exception {
+            try (var factory = new DuckDbLogicalViewEvaluatorFactory()) {
+                // An in-memory database exists only behind the connection that created it, so unlike
+                // the on-disk case there is nothing to reconnect to.
+                var field = DuckDbLogicalViewEvaluatorFactory.class.getDeclaredField("connection");
+                field.setAccessible(true);
+                var factoryConnection = (Connection) field.get(factory);
+
+                assertThat(preserveInsertionOrder(factoryConnection))
+                        .as("in-memory connection should not preserve insertion order")
+                        .isEqualTo("false");
+            }
+        }
     }
 
     // --- On-disk mode ---
@@ -561,6 +576,16 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
                     // The exact value depends on system memory, but it should not be "0 bytes".
                     assertThat(memLimit).as("memory_limit should not be zero").isNotEqualTo("0 bytes");
                 }
+            }
+        }
+
+        @Test
+        void createOnDisk_disablesPreserveInsertionOrder() throws SQLException {
+            try (var factory = DuckDbLogicalViewEvaluatorFactory.createOnDisk();
+                    var conn = DriverManager.getConnection("jdbc:duckdb:" + factory.getDatabasePath())) {
+                assertThat(preserveInsertionOrder(conn))
+                        .as("on-disk connection should not preserve insertion order")
+                        .isEqualTo("false");
             }
         }
 
@@ -1069,5 +1094,13 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
         lenient().when(logicalSource.getQuery()).thenReturn(query);
 
         return createViewWithLogicalSource(logicalSource);
+    }
+
+    private static String preserveInsertionOrder(Connection conn) throws SQLException {
+        try (var statement = conn.createStatement();
+                var resultSet = statement.executeQuery("SELECT current_setting('preserve_insertion_order')")) {
+            resultSet.next();
+            return resultSet.getString(1);
+        }
     }
 }

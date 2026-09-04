@@ -362,6 +362,13 @@ public class DuckDbLogicalViewEvaluatorFactory
         }
     }
 
+    /**
+     * DuckDB preserves insertion order by default, at a cost in memory and time its performance guide
+     * recommends giving up when result order does not matter. Nothing here observes row order: RDF is
+     * a set, and the engine reads whole result sets.
+     */
+    private static final String DISABLE_PRESERVE_INSERTION_ORDER = "SET preserve_insertion_order = false";
+
     /** Validates DuckDB memory limit format (e.g. "4GB", "512MB", "2.5GiB"). */
     private static final Pattern MEMORY_LIMIT_PATTERN =
             Pattern.compile("^\\d+(\\.\\d+)?\\s*(B|KB|KiB|MB|MiB|GB|GiB|TB|TiB)$", Pattern.CASE_INSENSITIVE);
@@ -449,7 +456,7 @@ public class DuckDbLogicalViewEvaluatorFactory
             }
 
             // 3. Disable insertion order preservation to reduce peak memory during table creation
-            stmt.execute("SET preserve_insertion_order = false");
+            stmt.execute(DISABLE_PRESERVE_INSERTION_ORDER);
 
             // 4. Set temp_directory for spilling intermediate query results
             tempDir = Path.of("/carml-spill");
@@ -857,9 +864,14 @@ public class DuckDbLogicalViewEvaluatorFactory
         return joins.stream().allMatch(join -> allSourcesCompatible(join.getParentLogicalView(), visited));
     }
 
+    /** Applies the one {@link #applyOnDiskSettings} setting that is not specific to an on-disk database. */
     private static Connection createInMemoryConnection() {
         try {
-            return DriverManager.getConnection("jdbc:duckdb:");
+            var connection = DriverManager.getConnection("jdbc:duckdb:");
+            try (var statement = connection.createStatement()) {
+                statement.execute(DISABLE_PRESERVE_INSERTION_ORDER);
+            }
+            return connection;
         } catch (SQLException e) {
             throw new IllegalStateException(
                     "Failed to create in-memory DuckDB connection. Ensure DuckDB JDBC is on the classpath.", e);
