@@ -112,17 +112,22 @@ public final class MetricsObserver implements MappingExecutionObserver {
 
         var triplesMapName = mappingName(mapping);
 
-        Timer.builder("carml.mapping.duration")
-                .description("Execution time per TriplesMap")
-                .tag(TAG_TRIPLES_MAP, triplesMapName)
-                .register(registry)
-                .record(result.duration());
-
         // Statement and dedup counts from the authoritative result totals — not per-callback —
         // to avoid double-counting and reduce hot-path overhead. A count the execution could not
         // attribute to this mapping is left out of the counters entirely: recording it as zero
         // would make an absent number look like a measured one.
         var statementsKnown = result.statementsGenerated() != MappingExecutionResult.UNKNOWN_COUNT;
+
+        // The duration is left out on the same terms: an execution that cannot attribute statements
+        // to one mapping cannot attribute time to it either, and reports the whole run's for each —
+        // so recording it would make a run of N mappings look like N times the work it did.
+        if (statementsKnown) {
+            Timer.builder("carml.mapping.duration")
+                    .description("Execution time per TriplesMap")
+                    .tag(TAG_TRIPLES_MAP, triplesMapName)
+                    .register(registry)
+                    .record(result.duration());
+        }
         if (statementsKnown) {
             counter("carml.statements.generated", "Total RDF statements generated per TriplesMap", triplesMapName)
                     .increment(result.statementsGenerated());

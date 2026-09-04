@@ -54,7 +54,9 @@ public abstract class RmlMapper<T, K> {
     /**
      * LV-based triples mappers, keyed by ResolvedMapping. Empty when no TriplesMap uses an explicit
      * LogicalView. When decomposition is active, a single TriplesMap may have multiple entries (one
-     * per decomposition group).
+     * per decomposition group). Must be identity-keyed: decomposition groups of one TriplesMap are
+     * {@code equals} to each other, so an equality-keyed map collapses them into one entry and hands
+     * the same mapper to every group.
      */
     private final Map<ResolvedMapping, TriplesMapper<T>> lvTriplesMappers;
 

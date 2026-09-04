@@ -10,6 +10,7 @@ import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.logicalview.JoinExecutorFactory;
 import io.carml.logicalview.ViewIteration;
 import io.carml.logicalview.directserialization.DirectSerializationOutcome;
+import io.carml.logicalview.directserialization.GuardKind;
 import io.carml.logicalview.directserialization.Ineligibility;
 import io.carml.logicalview.directserialization.IneligibilityReason;
 import io.carml.logicalview.directserialization.OutputFormat;
@@ -203,6 +204,46 @@ class DirectSerializationCombinedRunTest {
                   rml:predicateObjectMap [ rml:predicate grel:valueParameter ; rml:objectMap [ rml:reference "name" ] ] ] ] ] .
             """;
 
+    /**
+     * A field whose column carries its own type, which no mapping shape reveals: the refusal can only
+     * be reached once the compiled view has been described against the database.
+     */
+    private static final String TYPED_JSON_MAPPING = """
+            @prefix rml: <http://w3id.org/rml/> .
+            @prefix ql: <http://semweb.mmlab.be/ns/ql#> .
+            @prefix ex: <http://example.org/> .
+
+            ex:PersonSource a rml:LogicalSource ;
+              rml:source [ a rml:RelativePathSource ; rml:root rml:MappingDirectory ; rml:path "people.json" ] ;
+              rml:referenceFormulation ql:JSONPath ;
+              rml:iterator "$.people[*]" .
+
+            ex:PersonView a rml:LogicalView ;
+              rml:viewOn ex:PersonSource ;
+              rml:field [ rml:fieldName "id" ; rml:reference "$.id" ] .
+
+            ex:PersonMapping a rml:TriplesMap ;
+              rml:logicalSource ex:PersonView ;
+              rml:subjectMap [ rml:template "http://example.org/person/{id}" ] ;
+              rml:predicateObjectMap [
+                rml:predicate ex:kind ;
+                rml:objectMap [ rml:constant "a person" ] ] .
+            """;
+
+    /**
+     * The same shape {@link #TWO_MAPPINGS} maps cleanly, with one id the IRI-safe encoder would have to
+     * rewrite. The mapping is unchanged, so only the data can be what refuses the run.
+     */
+    private void writeGuardViolatingSources() throws IOException {
+        writeSources();
+        Files.writeString(tempDir.resolve("people.csv"), """
+                id,name,age,tenant
+                1,Alice,42,acme
+                has space,Bob,7,globex
+                3,Carol,13,globex
+                """, StandardCharsets.UTF_8);
+    }
+
     private void writeSources() throws IOException {
         Files.writeString(tempDir.resolve("people.csv"), """
                 id,name,age,tenant
@@ -319,6 +360,49 @@ class DirectSerializationCombinedRunTest {
         }
 
         @Test
+        @DisplayName("data that fails a guard refuses after the guard query has run, writing nothing")
+        void tryMapDirectToFile_isGuardViolated_andLeavesAPreExistingFileUntouched() throws Exception {
+            writeGuardViolatingSources();
+            var triplesMaps = load(TWO_MAPPINGS);
+
+            var outcome = assertFallsBackWithoutDisturbingTheRun(triplesMaps, tempDir.resolve("guarded.nt"));
+
+            assertThat(outcome).isInstanceOf(DirectSerializationOutcome.GuardViolated.class);
+            var guardViolated = (DirectSerializationOutcome.GuardViolated) outcome;
+            assertThat(guardViolated.guard().kind()).isEqualTo(GuardKind.IRI_SAFE_ASCII);
+            assertThat(guardViolated.guard().fieldName()).isEqualTo("id");
+            assertThat(guardViolated.offendingRowCount()).isEqualTo(1L);
+
+            // The same mapping over clean data is written, so it is the data that refused the run and
+            // not a shape the planner would have rejected either way.
+            writeSources();
+            var written = withMapper(
+                    triplesMaps,
+                    DedupMode.AUTO,
+                    null,
+                    mapper -> mapper.tryMapDirectToFile(tempDir.resolve("clean.nt"), OutputFormat.NTRIPLES));
+            assertThat(written).isInstanceOf(DirectSerializationOutcome.Written.class);
+        }
+
+        @Test
+        @DisplayName("a field whose column carries its own type refuses only once the view is described")
+        void tryMapDirectToFile_isIneligible_forATypedColumn_andLeavesAPreExistingFileUntouched() throws Exception {
+            writeSources();
+            Files.writeString(
+                    tempDir.resolve("people.json"), "{\"people\":[{\"id\":1.5},{\"id\":2.5}]}", StandardCharsets.UTF_8);
+            var triplesMaps = load(TYPED_JSON_MAPPING);
+
+            var outcome = assertFallsBackWithoutDisturbingTheRun(triplesMaps, tempDir.resolve("typed.nt"));
+
+            // The oracle reads the compiled view's schema, so this reason exists only after a DESCRIBE
+            // has run — unlike the shape reasons, which are decided before the database is touched.
+            assertThat(outcome).isInstanceOf(DirectSerializationOutcome.Ineligible.class);
+            assertThat(((DirectSerializationOutcome.Ineligible) outcome).ineligibilities())
+                    .extracting(Ineligibility::reason)
+                    .contains(IneligibilityReason.UNKNOWN_FIELD_TYPE);
+        }
+
+        @Test
         @DisplayName("without an in-process database there is nothing to ask, so the run is unavailable")
         void tryMapDirectToFile_isUnavailable_whenNoEvaluatorOffersTheCapability() throws Exception {
             writeSources();
@@ -422,6 +506,48 @@ class DirectSerializationCombinedRunTest {
     }
 
     // --- Arms ---
+
+    private static final String SENTINEL = "<http://example.org/s> <http://example.org/p> \"from an earlier run\" .\n";
+
+    /**
+     * Puts a file at the output path first, then asserts the attempt refused, left that file
+     * byte-identical, and did not change what the run produces: the byte-pipeline run following the
+     * failed attempt on the same mapper must yield what a run that never attempted the direct path
+     * yields. A re-run is the case that matters — for an outcome decided after SQL has run, the
+     * untouched file is also the assertion that the run stopped before the {@code COPY}.
+     */
+    private DirectSerializationOutcome assertFallsBackWithoutDisturbingTheRun(
+            Set<TriplesMap> triplesMaps, Path outputPath) throws Exception {
+        var neverAttempted = runBytePipeline(triplesMaps, OutputFormat.NTRIPLES, DedupMode.AUTO);
+
+        Files.writeString(outputPath, SENTINEL, StandardCharsets.UTF_8);
+        var afterFallback = withMapper(triplesMaps, DedupMode.AUTO, null, mapper -> {
+            var attempted = mapper.tryMapDirectToFile(outputPath, OutputFormat.NTRIPLES);
+            var bytes = new ByteArrayOutputStream();
+            mapper.mapToNTriplesBytes().toStream().forEach(bytes::writeBytes);
+            return new FallbackRun(attempted, bytes.toString(StandardCharsets.UTF_8));
+        });
+
+        assertThat(afterFallback.outcome()).isNotInstanceOf(DirectSerializationOutcome.Written.class);
+        assertThat(Files.readString(outputPath, StandardCharsets.UTF_8))
+                .as("a refusal must leave a file that was already there exactly as it was")
+                .isEqualTo(SENTINEL);
+
+        var expected = parse(neverAttempted, RDFFormat.NTRIPLES);
+        var produced = parse(afterFallback.output(), RDFFormat.NTRIPLES);
+        assertThat(Models.isomorphic(expected, produced))
+                .withFailMessage(
+                        "The failed attempt changed what the run produced.%nWithout: %s%nAfter: %s",
+                        sorted(neverAttempted), sorted(afterFallback.output()))
+                .isTrue();
+        assertThat(produced).isNotEmpty().hasSameSizeAs(expected);
+        assertThat(afterFallback.output().lines().count())
+                .as("isomorphism is blind to a duplicated line, so the counts have to agree too")
+                .isEqualTo(neverAttempted.lines().count());
+        return afterFallback.outcome();
+    }
+
+    private record FallbackRun(DirectSerializationOutcome outcome, String output) {}
 
     /** Runs both paths and asserts they denote the same RDF, line for line. */
     private String assertEquivalent(String mappingTurtle, OutputFormat format) throws Exception {
