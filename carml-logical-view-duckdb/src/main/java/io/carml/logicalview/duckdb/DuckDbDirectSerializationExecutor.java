@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -23,14 +24,14 @@ import lombok.extern.slf4j.Slf4j;
  * Runs a set of {@link DirectPlan}s against DuckDB: checks every plan's preconditions and guards
  * against the data, and only then writes the whole set's statements with a single {@code COPY TO}.
  *
- * <p>Everything that can refuse comes first, because a {@code COPY TO} that has already written a
- * file cannot be taken back and the set is all-or-nothing — one plan refused late would leave the
- * output holding the others' statements and nothing else. The precondition check is a
- * {@code DESCRIBE}, which binds without reading rows; the guard check is one aggregate pass per
- * guarded plan. A set carrying no guards therefore reads each view exactly once.
+ * <p>Everything that can refuse comes first. A {@code COPY TO} that has already written a file
+ * cannot be taken back, and the set is all-or-nothing, so a plan refused late would leave the output
+ * holding only the other plans' statements. The precondition check is a {@code DESCRIBE}, which binds
+ * without reading rows. The guard check is one aggregate pass per guarded plan. A set carrying no
+ * guards therefore reads each view exactly once.
  *
  * <p><strong>Thread safety:</strong> stateless, but the {@link Connection} must not be shared with
- * concurrent callers — DuckDB JDBC connections are single-threaded, the same discipline
+ * concurrent callers. DuckDB JDBC connections are single-threaded, the same discipline
  * {@link DuckDbLogicalViewEvaluator} follows.
  */
 @Slf4j
@@ -57,7 +58,7 @@ public final class DuckDbDirectSerializationExecutor {
      * @param viewSqls the compiled view query per plan, positionally
      * @param outputPath the file to write, left untouched unless the outcome is
      *     {@link DirectSerializationOutcome.Written}
-     * @return what came of it — see {@link DirectSerializationOutcome}
+     * @return what came of it, as a {@link DirectSerializationOutcome}
      * @throws IllegalArgumentException if the plans disagree on the output format, if the lists
      *     disagree in size or are empty, if a plan's format cannot be produced, or if a plan asks for
      *     deduplication
@@ -66,9 +67,29 @@ public final class DuckDbDirectSerializationExecutor {
     public static DirectSerializationOutcome execute(
             Connection duckdbConn, List<DirectPlan> plans, List<String> viewSqls, Path outputPath) {
         Objects.requireNonNull(duckdbConn, "duckdbConn must not be null");
+        Objects.requireNonNull(viewSqls, "viewSqls must not be null");
+        return execute(duckdbConn, plans, viewSqls, null, outputPath);
+    }
+
+    /**
+     * As {@link #execute(Connection, List, List, Path)}, reusing a schema the caller has already read.
+     * The check still runs: what it guards against is a plan built on an oracle from somewhere else.
+     *
+     * @param columnTypes the schema per plan, positionally, or {@code null} to read it here
+     */
+    static DirectSerializationOutcome execute(
+            Connection duckdbConn,
+            List<DirectPlan> plans,
+            List<String> viewSqls,
+            List<Map<String, String>> columnTypes,
+            Path outputPath) {
+        Objects.requireNonNull(duckdbConn, "duckdbConn must not be null");
         Objects.requireNonNull(plans, "plans must not be null");
         Objects.requireNonNull(viewSqls, "viewSqls must not be null");
         Objects.requireNonNull(outputPath, "outputPath must not be null");
+        if (columnTypes != null && columnTypes.size() != plans.size()) {
+            throw new IllegalArgumentException("columnTypes must carry one schema per plan, or be absent");
+        }
 
         var format = requireHomogeneousFormat(plans);
         var rdfFormat = rdfFormatOf(format);
@@ -77,7 +98,11 @@ public final class DuckDbDirectSerializationExecutor {
         var termSql = DuckDbDirectPlanCompiler.termSql(plans, viewSqls);
 
         var unmetPrecondition = IntStream.range(0, plans.size())
-                .mapToObj(index -> findUnmetPrecondition(duckdbConn, plans.get(index), viewSqls.get(index)))
+                .mapToObj(index -> findUnmetPrecondition(
+                        duckdbConn,
+                        plans.get(index),
+                        viewSqls.get(index),
+                        columnTypes == null ? null : columnTypes.get(index)))
                 .flatMap(Optional::stream)
                 .findFirst();
         if (unmetPrecondition.isPresent()) {
@@ -140,17 +165,18 @@ public final class DuckDbDirectSerializationExecutor {
     /**
      * Refuses a plan whose fields are not the plain string columns it assumed.
      *
-     * <p>What it inspects is the <em>source view's</em> schema, which the plan can only have taken on
-     * trust — not the contract columns the generated SQL produces itself.
+     * <p>It inspects the <em>source view's</em> schema, which the plan can only have taken on trust.
+     * It does not inspect the contract columns the generated SQL produces itself.
      */
     private static Optional<DirectSerializationOutcome> findUnmetPrecondition(
-            Connection duckdbConn, DirectPlan plan, String viewSql) {
+            Connection duckdbConn, DirectPlan plan, String viewSql, Map<String, String> knownColumnTypes) {
         var referencedFields = referencedFields(plan);
         if (referencedFields.isEmpty()) {
             return Optional.empty();
         }
 
-        var columnTypes = DuckDbViewColumnTypes.describe(duckdbConn, viewSql);
+        var columnTypes =
+                knownColumnTypes != null ? knownColumnTypes : DuckDbViewColumnTypes.describe(duckdbConn, viewSql);
         for (var fieldName : referencedFields) {
             var reason = DuckDbViewColumnTypes.unmetReason(fieldName, columnTypes);
             if (reason.isPresent()) {

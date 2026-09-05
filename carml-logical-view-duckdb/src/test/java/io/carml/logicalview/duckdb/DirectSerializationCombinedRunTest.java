@@ -321,6 +321,42 @@ class DirectSerializationCombinedRunTest {
         }
 
         @Test
+        @DisplayName("a mapping refused on shape never asks the database about the view")
+        void tryMapDirectToFile_refusedOnShape_describesNothing() throws Exception {
+            writeSources();
+            var recorder = new SqlRecorder();
+
+            var outcome = withRecordingMapper(
+                    recorder,
+                    load(FUNCTION_MAPPING),
+                    mapper -> mapper.tryMapDirectToFile(tempDir.resolve("shape.nt"), OutputFormat.NTRIPLES));
+
+            assertThat(outcome).isInstanceOf(DirectSerializationOutcome.Ineligible.class);
+            assertThat(recorder.executed())
+                    .as("the verdict needs no schema, so DESCRIBE — which binds the source — must not run")
+                    .noneMatch(sql -> sql.startsWith("DESCRIBE"));
+        }
+
+        @Test
+        @DisplayName("an eligible mapping's schema is read once, not once per reader")
+        void tryMapDirectToFile_describesEachViewOnce() throws Exception {
+            writeSources();
+            var recorder = new SqlRecorder();
+
+            var outcome = withRecordingMapper(
+                    recorder,
+                    load(TWO_MAPPINGS),
+                    mapper -> mapper.tryMapDirectToFile(tempDir.resolve("once.nt"), OutputFormat.NTRIPLES));
+
+            assertThat(outcome).isInstanceOf(DirectSerializationOutcome.Written.class);
+            assertThat(recorder.executed().stream()
+                            .filter(sql -> sql.startsWith("DESCRIBE"))
+                            .toList())
+                    .as("one per view — the planner and the executor's re-check share it, rather than two each")
+                    .hasSize(2);
+        }
+
+        @Test
         @DisplayName("global deduplication refuses the set, since no single query can carry it")
         void tryMapDirectToFile_isIneligible_underFullDedup() throws Exception {
             writeSources();
@@ -599,6 +635,21 @@ class DirectSerializationCombinedRunTest {
             var out = new ByteArrayOutputStream();
             bytes.toStream().forEach(out::writeBytes);
             return out.toString(StandardCharsets.UTF_8);
+        }
+    }
+
+    /** As {@link #withMapper}, over a connection that records the SQL it is asked to run. */
+    private <T> T withRecordingMapper(
+            SqlRecorder recorder, Set<TriplesMap> triplesMaps, java.util.function.Function<RdfRmlMapper, T> action)
+            throws SQLException {
+        try (var factory = new DuckDbLogicalViewEvaluatorFactory(
+                recorder.wrap(DriverManager.getConnection("jdbc:duckdb:")), tempDir)) {
+            return action.apply(RdfRmlMapper.builder()
+                    .triplesMaps(triplesMaps)
+                    .fileResolver(tempDir)
+                    .dedupMode(DedupMode.AUTO)
+                    .logicalViewEvaluatorFactory(factory)
+                    .build());
         }
     }
 

@@ -17,10 +17,6 @@ import io.carml.logicalview.directserialization.TermRecipe;
 import io.carml.output.NTriplesTermEncoder;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,7 +24,6 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -469,15 +464,19 @@ class DuckDbDirectSerializationExecutorTest {
                         VIEW_SQL,
                         outputPath("nt"));
 
-                assertThat(recorder.executed()).hasSize(3);
+                assertThat(recorder.executed()).hasSize(6);
                 assertThat(recorder.executed().get(0)).startsWith("DESCRIBE");
                 assertThat(recorder.executed().get(1))
                         .startsWith("WITH carml_view_0 AS")
                         .contains("count(*) FILTER");
-                // The serializer nests the term query as a derived table, so its CTE sits inside the COPY.
-                assertThat(recorder.executed().get(2))
+                // The serializer nests the term query as a derived table, so its CTE sits inside the
+                // COPY. Around it sit the insertion-order setting it borrows and the one it gives back.
+                assertThat(recorder.executed().get(2)).isEqualTo("SELECT current_setting('preserve_insertion_order')");
+                assertThat(recorder.executed().get(3)).isEqualTo("SET preserve_insertion_order = false");
+                assertThat(recorder.executed().get(4))
                         .startsWith("COPY (select")
                         .contains("WITH carml_view_0 AS");
+                assertThat(recorder.executed().get(5)).isEqualTo("SET preserve_insertion_order = true");
                 assertThat(dataReadingStatements(recorder)).hasSize(2);
             }
         }
@@ -492,7 +491,8 @@ class DuckDbDirectSerializationExecutorTest {
                 DuckDbDirectSerializationExecutor.execute(
                         recorder.wrap(connection), planWithGuards(), VIEW_SQL, outputPath("nt"));
 
-                assertThat(recorder.executed()).hasSize(2);
+                // DESCRIBE, the setting read, the setting borrowed, the COPY, the setting given back.
+                assertThat(recorder.executed()).hasSize(5);
                 assertThat(recorder.executed().get(0)).startsWith("DESCRIBE");
                 assertThat(dataReadingStatements(recorder))
                         .singleElement(as(STRING))
@@ -522,11 +522,11 @@ class DuckDbDirectSerializationExecutorTest {
         }
 
         @Test
-        @DisplayName("a driver that reports no count yields zero, not a negative outcome")
-        void execute_clampsADriverThatReportsNoCount() throws Exception {
-            // JDBC lets a driver answer SUCCESS_NO_INFO (-2). The file is written either way, and the
-            // outcome is built after the write, so a negative reaching it would throw with output already
-            // on disk and no way to tell that from a refusal.
+        @DisplayName("a driver that reports no count yields an unknown count, not zero")
+        void execute_reportsUnknownWhenTheDriverReportsNoCount() throws Exception {
+            // JDBC lets a driver answer SUCCESS_NO_INFO (-2). The file is written either way, so the
+            // count is reported absent rather than as a wrong zero. UNKNOWN_COUNT is the one negative
+            // the outcome accepts, so building it after the write cannot throw.
             try (var connection = DriverManager.getConnection("jdbc:duckdb:")) {
                 createPeople(connection, "('1', 'Alice')");
                 var recorder = new SqlRecorder().answeringCopyWith(Statement.SUCCESS_NO_INFO);
@@ -535,7 +535,9 @@ class DuckDbDirectSerializationExecutorTest {
                 var outcome = DuckDbDirectSerializationExecutor.execute(
                         recorder.wrap(connection), planWithGuards(), VIEW_SQL, output);
 
-                assertThat(outcome).isEqualTo(new DirectSerializationOutcome.Written(0L));
+                assertThat(outcome)
+                        .isEqualTo(new DirectSerializationOutcome.Written(
+                                DirectSerializationOutcome.Written.UNKNOWN_COUNT));
                 assertThat(Files.readAllLines(output)).hasSize(1);
             }
         }
@@ -772,70 +774,6 @@ class DuckDbDirectSerializationExecutorTest {
      * Records the SQL every {@link Statement} created on a wrapped connection is asked to run, so a
      * test can assert how often the data is touched.
      */
-    private static final class SqlRecorder {
-
-        private final List<String> executed = new ArrayList<>();
-
-        private final List<String> accessors = new ArrayList<>();
-
-        private Long copyAnswer;
-
-        List<String> executed() {
-            return List.copyOf(executed);
-        }
-
-        /** The {@code Statement} method each recorded statement was run through. */
-        List<String> accessors() {
-            return List.copyOf(accessors);
-        }
-
-        Connection wrap(Connection delegate) {
-            return (Connection) Proxy.newProxyInstance(
-                    Connection.class.getClassLoader(), new Class<?>[] {Connection.class}, connectionHandler(delegate));
-        }
-
-        private InvocationHandler connectionHandler(Connection delegate) {
-            return (proxy, method, args) -> {
-                var result = invoke(delegate, method, args);
-                if (result instanceof Statement statement) {
-                    return Proxy.newProxyInstance(
-                            Statement.class.getClassLoader(),
-                            new Class<?>[] {Statement.class},
-                            statementHandler(statement));
-                }
-                return result;
-            };
-        }
-
-        private InvocationHandler statementHandler(Statement delegate) {
-            return (proxy, method, args) -> {
-                if (method.getName().startsWith("execute") && args != null && args[0] instanceof String sql) {
-                    executed.add(sql);
-                    accessors.add(method.getName());
-                    if (copyAnswer != null && sql.startsWith("COPY (")) {
-                        invoke(delegate, method, args);
-                        return copyAnswer;
-                    }
-                }
-                return invoke(delegate, method, args);
-            };
-        }
-
-        /** Makes the COPY report this instead of its real count, to stand in for a driver that cannot. */
-        SqlRecorder answeringCopyWith(long answer) {
-            this.copyAnswer = answer;
-            return this;
-        }
-
-        private static Object invoke(Object delegate, Method method, Object[] args) throws Throwable {
-            try {
-                return method.invoke(delegate, args);
-            } catch (InvocationTargetException e) {
-                throw e.getCause();
-            }
-        }
-    }
-
     @Nested
     class PlanSets {
 

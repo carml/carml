@@ -363,11 +363,19 @@ public class DuckDbLogicalViewEvaluatorFactory
     }
 
     /**
-     * DuckDB preserves insertion order by default, at a cost in memory and time its performance guide
-     * recommends giving up when result order does not matter. Nothing here observes row order: RDF is
-     * a set, and the engine reads whole result sets.
+     * DuckDB preserves insertion order by default. Its performance guide recommends giving that up
+     * when result order does not matter, since it costs both memory and time.
+     *
+     * <p>It does matter on a connection the ordinary evaluator uses. {@code __idx} is
+     * {@code ROW_NUMBER() OVER ()} with no {@code ORDER BY} and carries RML-LV {@code #} semantics,
+     * {@code --limit} is pushed down as SQL {@code LIMIT}, and gathering joins order by {@code __idx}.
+     * Direct serialization therefore issues this around its own {@code COPY} and puts it back.
+     *
+     * <p>{@link #applyOnDiskSettings} still issues it connection-wide, so on-disk runs carry that
+     * exposure. That is deliberate: the setting is load-bearing for peak memory during table creation
+     * there, and removing it is a measured trade tracked as its own item.
      */
-    private static final String DISABLE_PRESERVE_INSERTION_ORDER = "SET preserve_insertion_order = false";
+    static final String DISABLE_PRESERVE_INSERTION_ORDER = "SET preserve_insertion_order = false";
 
     /** Validates DuckDB memory limit format (e.g. "4GB", "512MB", "2.5GiB"). */
     private static final Pattern MEMORY_LIMIT_PATTERN =
@@ -864,14 +872,9 @@ public class DuckDbLogicalViewEvaluatorFactory
         return joins.stream().allMatch(join -> allSourcesCompatible(join.getParentLogicalView(), visited));
     }
 
-    /** Applies the one {@link #applyOnDiskSettings} setting that is not specific to an on-disk database. */
     private static Connection createInMemoryConnection() {
         try {
-            var connection = DriverManager.getConnection("jdbc:duckdb:");
-            try (var statement = connection.createStatement()) {
-                statement.execute(DISABLE_PRESERVE_INSERTION_ORDER);
-            }
-            return connection;
+            return DriverManager.getConnection("jdbc:duckdb:");
         } catch (SQLException e) {
             throw new IllegalStateException(
                     "Failed to create in-memory DuckDB connection. Ensure DuckDB JDBC is on the classpath.", e);

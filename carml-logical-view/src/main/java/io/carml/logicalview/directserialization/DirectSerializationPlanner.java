@@ -268,6 +268,18 @@ public class DirectSerializationPlanner {
             if (!request.emitsClassTriples() || subjectMap.getClasses().isEmpty()) {
                 return List.of();
             }
+            // The same veto pomBranches applies, for the same reason. The engine collects graph terms
+            // into a Set, so two graph maps rendering one IRI yield one statement there and one per
+            // branch here. Class triples never pass through pomBranches, so without this a TriplesMap
+            // with classes and two graph maps but no predicate-object maps would be planned as
+            // eligible and emit the duplicate.
+            if (subjectGraphs.size() > 1) {
+                reject(
+                        IneligibilityReason.MULTIPLE_GRAPH_MAPS,
+                        "%d graph maps apply to the class triples of %s"
+                                .formatted(subjectGraphs.size(), subjectMap.getResourceName()));
+                return List.of();
+            }
             var branches = new ArrayList<PomBranch>();
             for (var classIri : subjectMap.getClasses()) {
                 for (var graph : subjectGraphs) {

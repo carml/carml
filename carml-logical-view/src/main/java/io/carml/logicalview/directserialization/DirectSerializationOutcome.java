@@ -6,25 +6,28 @@ import java.util.Objects;
 /**
  * What came of an attempt to serialize a mapping set entirely inside the in-process database.
  *
- * <p>Only {@link Written} leaves an output file. Every other variant means the caller must produce
- * the statements through the Java pipeline instead — a normal result, not an error. They are kept
- * apart because they say different things about why: the mapping's shape ({@link Ineligible}), the
- * data ({@link GuardViolated}), the view's schema ({@link Refused}), or the absence of an engine
- * that could have done it ({@link Unavailable}).
+ * <p>Only {@link Written} leaves an output file. Every other variant means the caller produces the
+ * statements through the Java pipeline instead, which is a normal result and not an error. They are
+ * kept apart because they answer "why not" differently: the mapping's shape ({@link Ineligible}), the
+ * data ({@link GuardViolated}), the view's schema ({@link Refused}), or no engine to do it
+ * ({@link Unavailable}).
  */
 public sealed interface DirectSerializationOutcome {
 
     /**
-     * The statements were written; {@code statementCount} is what the copy operation reported.
-     *
-     * <p>The serializer clamps a driver's {@code SUCCESS_NO_INFO} to zero before this is built, so a
-     * negative value is not reachable — the check stands against a future producer computing it some
-     * other way.
+     * The statements were written. {@code statementCount} is what the copy operation reported, or
+     * {@link #UNKNOWN_COUNT} if it reported nothing. Any other negative value is rejected.
      */
     record Written(long statementCount) implements DirectSerializationOutcome {
 
+        /**
+         * The database wrote the file but did not report a row count, as a JDBC driver does when it
+         * answers {@code SUCCESS_NO_INFO}. Distinct from zero, which is a real count.
+         */
+        public static final long UNKNOWN_COUNT = -1L;
+
         public Written {
-            if (statementCount < 0) {
+            if (statementCount < 0 && statementCount != UNKNOWN_COUNT) {
                 throw new IllegalArgumentException(
                         "statementCount must not be negative, but was %d".formatted(statementCount));
             }

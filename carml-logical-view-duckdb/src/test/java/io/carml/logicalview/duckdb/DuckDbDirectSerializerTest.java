@@ -96,6 +96,48 @@ class DuckDbDirectSerializerTest {
         }
 
         @Test
+        void serialize_leavesInsertionOrderPreservationAsItFoundIt() throws SQLException {
+            var outputPath = tempDir.resolve("setting_restored.nt");
+
+            DuckDbDirectSerializer.serialize(connection, "SELECT * FROM nt_test", "nt", outputPath);
+
+            try (var statement = connection.createStatement();
+                    var resultSet = statement.executeQuery("SELECT current_setting('preserve_insertion_order')")) {
+                resultSet.next();
+                assertThat(resultSet.getString(1))
+                        .as("the COPY borrows the setting for its own statement and must give it back")
+                        .isEqualTo("true");
+            }
+        }
+
+        @Test
+        void serialize_leavesInsertionOrderPreservationOffWhereItWasAlreadyOff() throws IOException, SQLException {
+            // The on-disk factory turns it off for the whole connection, to hold peak memory down
+            // during table creation. Restoring the default rather than what was there would undo that
+            // for the rest of the run, including the Java pipeline a failed COPY falls back to.
+            try (var ownConnection = DriverManager.getConnection("jdbc:duckdb:");
+                    var statement = ownConnection.createStatement()) {
+                statement.execute("CREATE TABLE t (subject VARCHAR, subject_type VARCHAR, predicate VARCHAR, "
+                        + "object VARCHAR, object_type VARCHAR, object_lang VARCHAR, object_datatype VARCHAR, "
+                        + "graph VARCHAR, graph_type VARCHAR)");
+                statement.execute("INSERT INTO t VALUES ('http://example.org/s', 'IRI', 'http://example.org/p', "
+                        + "'o', 'LITERAL', NULL, NULL, NULL, 'IRI')");
+                statement.execute("SET preserve_insertion_order = false");
+
+                DuckDbDirectSerializer.serialize(
+                        ownConnection, "SELECT * FROM t", "nt", tempDir.resolve("already_off.nt"));
+
+                try (var check = ownConnection.createStatement();
+                        var resultSet = check.executeQuery("SELECT current_setting('preserve_insertion_order')")) {
+                    resultSet.next();
+                    assertThat(resultSet.getString(1))
+                            .as("a setting that was already off must not come back on")
+                            .isEqualTo("false");
+                }
+            }
+        }
+
+        @Test
         void serialize_iriObject_wrapsInAngleBrackets() throws IOException {
             var outputPath = tempDir.resolve("iri_test.nt");
 

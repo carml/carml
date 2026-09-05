@@ -5,6 +5,7 @@ import static org.jooq.impl.DSL.inline;
 import static org.jooq.impl.DSL.name;
 import static org.jooq.impl.DSL.sql;
 
+import io.carml.logicalview.directserialization.DirectSerializationOutcome;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -46,43 +47,45 @@ import org.jooq.impl.DSL;
  * </ul>
  *
  * <p><strong>How subject and graph term types are decided.</strong> Both positions accept an IRI or
- * a blank node, and their term-type column says which: {@code 'BNODE'} writes the value verbatim,
- * anything else — including {@code NULL} — wraps it in angle brackets. A blank node's {@code _:}
- * prefix belongs to the value itself. Blank node objects are identified by {@code object_type} and
- * carry their prefix the same way. Omitting a term-type column is not a supported mode: the query
- * fails at bind time with a column-not-found error naming the column. A term-type column holding the
- * <em>wrong</em> value is not detectable at all — {@code subject_type = 'IRI'} on a value of
- * {@code _:b0} writes {@code <_:b0>}, which no parser accepts — so a caller producing these columns
- * owes the term type, not a guess at it.
+ * a blank node, and their term-type column says which. {@code 'BNODE'} writes the value verbatim.
+ * Any other value, {@code NULL} included, wraps it in angle brackets. A blank node's {@code _:}
+ * prefix belongs to the value itself. Blank node objects work the same way, identified by
+ * {@code object_type}.
+ *
+ * <p>Omitting a term-type column is not a supported mode: the query fails at bind time with a
+ * column-not-found error naming the column. A term-type column holding the <em>wrong</em> value is
+ * not detectable at all. {@code subject_type = 'IRI'} on a value of {@code _:b0} writes
+ * {@code <_:b0>}, which no parser accepts. A caller producing these columns owes the term type
+ * rather than a guess at it.
  *
  * <p><strong>Escaping.</strong> Literal values are escaped for the full N-Triples grammar: {@code
- * &#92;}, {@code "}, and the control characters the grammar forbids raw — U+0000–U+001F and U+007F.
- * Those with a dedicated {@code ECHAR} ({@code &#92;b &#92;t &#92;n &#92;f &#92;r}) use it; the rest
- * become {@code &#92;u00XX}. Rows containing none of the rarer control characters pay only a five-way
- * replacement, so the common case stays cheap.
+ * &#92;}, {@code "}, and the control characters the grammar forbids raw, U+0000–U+001F and U+007F.
+ * Those with a dedicated {@code ECHAR} ({@code &#92;b &#92;t &#92;n &#92;f &#92;r}) use it. The rest
+ * become {@code &#92;u00XX}. A row containing none of the rarer control characters pays only a
+ * five-way replacement, so the common case stays cheap.
  *
  * <p><strong>Only the literal value is escaped.</strong> {@code object_lang},
- * {@code object_datatype} and every IRI are spliced in verbatim, exactly as the Java encoder does,
- * so a language tag ending the statement early would inject a second one. Term construction is what
- * prevents that ({@code io.carml.util.RdfValues#isValidLanguageTag} and
- * {@code #isIriSerializationSafe}); a caller filling these columns from anything but validated terms
+ * {@code object_datatype} and every IRI are spliced in verbatim, exactly as the Java encoder does. A
+ * language tag that ended the statement early would therefore inject a second one. Term construction
+ * is what prevents that, in {@code io.carml.util.RdfValues#isValidLanguageTag} and
+ * {@code #isIriSerializationSafe}. A caller filling these columns from anything but validated terms
  * owes the same check.
  *
- * <p>The output is UTF-8 (DuckDB's default for COPY TO), as N-Triples requires. Note that this
+ * <p>The output is UTF-8, DuckDB's default for {@code COPY TO} and what N-Triples requires. This
  * differs from the Java encoder ({@code io.carml.output.NTriplesTermEncoder}) in one respect: it
- * writes non-ASCII characters as raw UTF-8 where the Java encoder escapes them to {@code
- * &#92;uXXXX}. Both forms are legal N-Triples and denote the same term, so the two paths are
- * equivalent as RDF and byte-identical only for all-ASCII literals.
+ * writes non-ASCII characters as raw UTF-8 where the Java encoder escapes them to
+ * {@code &#92;uXXXX}. Both forms are legal N-Triples and denote the same term. The two paths are
+ * therefore equivalent as RDF, and byte-identical only for all-ASCII literals.
  *
- * <p><strong>Row count:</strong> The returned count is what {@code COPY TO} itself reports, taken as a
- * {@code long}, so the result query is executed exactly once and the number cannot disagree with the
- * file. It counts <em>rows copied</em>, which is the number of statements only while no row leaves a
- * term {@code NULL}: SQL {@code ||} propagates NULL, so such a row collapses to a counted blank line.
- * Excluding those rows is the producer's job.
+ * <p><strong>Row count.</strong> The returned count is what {@code COPY TO} itself reports, as a
+ * {@code long}. The result query therefore runs exactly once and the number cannot disagree with the
+ * file. It counts <em>rows copied</em>, which equals the number of statements only while no row
+ * leaves a term {@code NULL}. SQL {@code ||} propagates NULL, so such a row collapses to a counted
+ * blank line. Excluding those rows is the producer's job.
  *
- * <p><strong>Thread safety:</strong> This class is stateless and all methods are static. However,
- * the provided {@link Connection} must not be shared with concurrent callers, as DuckDB JDBC
- * connections are single-threaded.
+ * <p><strong>Thread safety.</strong> This class is stateless and all methods are static. The
+ * {@link Connection} must not be shared with concurrent callers, because DuckDB JDBC connections are
+ * single-threaded.
  *
  * @see <a href="https://www.w3.org/TR/n-triples/">W3C N-Triples specification</a>
  * @see <a href="https://www.w3.org/TR/n-quads/">W3C N-Quads specification</a>
@@ -421,21 +424,62 @@ public final class DuckDbDirectSerializer {
 
     // --- Execution ---
 
+    /** Whether this connection is currently preserving insertion order. */
+    private static boolean preservesInsertionOrder(Connection duckdbConn) throws SQLException {
+        try (var statement = duckdbConn.createStatement();
+                var resultSet = statement.executeQuery("SELECT current_setting('preserve_insertion_order')")) {
+            resultSet.next();
+            return resultSet.getBoolean(1);
+        }
+    }
+
+    /**
+     * Puts insertion-order preservation back, on its own statement. The driver closes the statement a
+     * failed {@code COPY} ran on, and a restore attempted there throws an exception that replaces the
+     * real one. A connection too broken to restore the setting is already reporting that through the
+     * original failure, so this logs and returns rather than competing with it.
+     */
+    private static void restorePreserveInsertionOrder(Connection duckdbConn) {
+        try (var statement = duckdbConn.createStatement()) {
+            statement.execute("SET preserve_insertion_order = true");
+        } catch (SQLException e) {
+            LOG.warn("Failed to restore preserve_insertion_order after COPY TO: {}", e.getMessage());
+        }
+    }
+
     /**
      * Runs the {@code COPY TO} and returns the row count it reports.
      *
-     * <p>{@code executeLargeUpdate} rather than {@code executeUpdate}, whose {@code int} would cap the
-     * count at 2^31 — reachable for the workloads this class exists to serve. Verified supported on the
+     * <p>Uses {@code executeLargeUpdate} rather than {@code executeUpdate}, whose {@code int} caps the
+     * count at 2^31. That is reachable for the workloads this class exists to serve. Verified on the
      * pinned driver (duckdb_jdbc 1.5.1.0), exact at 0, 1 and 12,345 rows.
      */
     @SuppressWarnings("java:S2077") // SQL is constructed programmatically, not from user input
     private static long executeCopyTo(Connection duckdbConn, String copyToSql) {
         try (var statement = duckdbConn.createStatement()) {
-            var reported = statement.executeLargeUpdate(copyToSql);
+            // Order preservation costs this COPY more than half its wall time, and nothing on this path
+            // reads row order: the direct path forbids --limit and refuses gather term maps. The setting
+            // is connection-wide, so it is scoped to this statement and reset afterwards — the same
+            // connection's ordinary evaluator does read row order, as RML-LV's "#".
+            // Borrow the setting only if it is on; the on-disk factory turns it off for the whole
+            // connection, and handing that connection back with it re-enabled would undo a deliberate
+            // memory decision for the rest of the run.
+            var borrowed = preservesInsertionOrder(duckdbConn);
+            if (borrowed) {
+                statement.execute(DuckDbLogicalViewEvaluatorFactory.DISABLE_PRESERVE_INSERTION_ORDER);
+            }
+            long reported;
+            try {
+                reported = statement.executeLargeUpdate(copyToSql);
+            } finally {
+                if (borrowed) {
+                    restorePreserveInsertionOrder(duckdbConn);
+                }
+            }
             // A driver may answer SUCCESS_NO_INFO (-2) rather than a count. The file is written either
-            // way, so the count is clamped here rather than allowed to reach a caller that would read a
-            // negative number as a failure.
-            return Math.max(reported, 0L);
+            // way, so that is reported as unknown rather than as zero: "Generated 0 statements." for a
+            // populated file is a wrong number, where an absent one is merely absent.
+            return reported < 0 ? DirectSerializationOutcome.Written.UNKNOWN_COUNT : reported;
         } catch (SQLException e) {
             throw new DuckDbDirectSerializationException(
                     "Failed to execute DuckDB COPY TO: %s".formatted(mostSpecificLine(e)), e);

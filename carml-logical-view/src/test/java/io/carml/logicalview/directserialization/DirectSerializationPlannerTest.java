@@ -456,9 +456,28 @@ class DirectSerializationPlannerTest {
     }
 
     /**
-     * Graph terms are collected into a {@code Set} for the same reason predicates are, so a union of two
-     * graph maps rendering the same IRI would diverge per row. Refused rather than expanded.
+     * The class-triple path reaches the planner without passing through the predicate-object-map loop,
+     * where the veto used to live alone. A TriplesMap with classes and two graph maps but no
+     * predicate-object maps must be refused for the same reason as the case below. The engine collects
+     * graph terms into a Set, so two graph maps rendering one IRI produce one statement there and one
+     * per branch here.
      */
+    @Test
+    void plan_classTriplesWithTwoSubjectGraphMapsAndNoPoms_areIneligible() {
+        var otherGraph = VF.createIRI("http://example.org/otherGraph");
+        var triplesMap = CarmlTriplesMap.builder()
+                .subjectMap(CarmlSubjectMap.builder()
+                        .template(template("http://example.org/item/{id}"))
+                        .clazz(EX_NAME)
+                        .graphMap(CarmlGraphMap.builder().constant(EX_GRAPH).build())
+                        .graphMap(CarmlGraphMap.builder().constant(otherGraph).build())
+                        .build())
+                .build();
+
+        assertThat(reasonsOf(planner.plan(request(triplesMap, OutputFormat.NQUADS))))
+                .contains(IneligibilityReason.MULTIPLE_GRAPH_MAPS);
+    }
+
     @Test
     void plan_subjectAndPomGraphMaps_areIneligible() {
         var pomGraph = VF.createIRI("http://example.org/pomGraph");

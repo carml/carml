@@ -492,7 +492,7 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
         }
 
         @Test
-        void zeroArgConstructor_disablesPreserveInsertionOrder() throws Exception {
+        void zeroArgConstructor_preservesInsertionOrder() throws Exception {
             try (var factory = new DuckDbLogicalViewEvaluatorFactory()) {
                 // An in-memory database exists only behind the connection that created it, so unlike
                 // the on-disk case there is nothing to reconnect to.
@@ -500,9 +500,13 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
                 field.setAccessible(true);
                 var factoryConnection = (Connection) field.get(factory);
 
+                // The evaluator reads __idx off this connection as RML-LV's "#", pushes --limit down
+                // as SQL LIMIT, and orders gathered lists by __idx. None of those survive DuckDB being
+                // told it may reorder. The shared connection therefore keeps the guarantee, whatever
+                // the direct path does with it for the length of one COPY.
                 assertThat(preserveInsertionOrder(factoryConnection))
-                        .as("in-memory connection should not preserve insertion order")
-                        .isEqualTo("false");
+                        .as("shared in-memory connection must preserve insertion order")
+                        .isEqualTo("true");
             }
         }
     }
