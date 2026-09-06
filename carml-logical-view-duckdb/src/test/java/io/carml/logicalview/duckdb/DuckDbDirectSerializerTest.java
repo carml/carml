@@ -112,9 +112,9 @@ class DuckDbDirectSerializerTest {
 
         @Test
         void serialize_leavesInsertionOrderPreservationOffWhereItWasAlreadyOff() throws IOException, SQLException {
-            // The on-disk factory turns it off for the whole connection, to hold peak memory down
-            // during table creation. Restoring the default rather than what was there would undo that
-            // for the rest of the run, including the Java pipeline a failed COPY falls back to.
+            // This class is handed connections it does not own. Restoring the default rather than
+            // what was there would overwrite a caller's setting for the rest of the run, including
+            // the Java pipeline a failed COPY falls back to.
             try (var ownConnection = DriverManager.getConnection("jdbc:duckdb:");
                     var statement = ownConnection.createStatement()) {
                 statement.execute("CREATE TABLE t (subject VARCHAR, subject_type VARCHAR, predicate VARCHAR, "

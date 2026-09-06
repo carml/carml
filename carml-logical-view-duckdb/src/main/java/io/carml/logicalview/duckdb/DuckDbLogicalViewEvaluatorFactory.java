@@ -366,14 +366,16 @@ public class DuckDbLogicalViewEvaluatorFactory
      * DuckDB preserves insertion order by default. Its performance guide recommends giving that up
      * when result order does not matter, since it costs both memory and time.
      *
-     * <p>It does matter on a connection the ordinary evaluator uses. {@code __idx} is
-     * {@code ROW_NUMBER() OVER ()} with no {@code ORDER BY} and carries RML-LV {@code #} semantics,
-     * {@code --limit} is pushed down as SQL {@code LIMIT}, and gathering joins order by {@code __idx}.
-     * Direct serialization therefore issues this around its own {@code COPY} and puts it back.
+     * <p>The ordinary evaluator needs it. {@code __idx} is {@code ROW_NUMBER() OVER ()} with no
+     * {@code ORDER BY} and carries RML-LV {@code #} semantics, {@code --limit} is pushed down as SQL
+     * {@code LIMIT}, and gathering joins order by {@code __idx}. Sources are materialized with
+     * {@code CREATE TABLE ... AS SELECT}, which is where turning this off loses the order. On a 29 MB
+     * CSV every row's {@code __idx} disagreed with the file.
      *
-     * <p>{@link #applyOnDiskSettings} still issues it connection-wide, so on-disk runs carry that
-     * exposure. That is deliberate: the setting is load-bearing for peak memory during table creation
-     * there, and removing it is a measured trade tracked as its own item.
+     * <p>Direct serialization is the only caller that may issue it, since its eligibility rules
+     * exclude every consumer of row order. The scope is {@code GLOBAL}, so the {@code SET} reaches
+     * every connection to the database. That is safe only because direct serialization is whole-run
+     * and blocking. It never runs beside evaluation.
      */
     static final String DISABLE_PRESERVE_INSERTION_ORDER = "SET preserve_insertion_order = false";
 
@@ -463,10 +465,7 @@ public class DuckDbLogicalViewEvaluatorFactory
                         threads);
             }
 
-            // 3. Disable insertion order preservation to reduce peak memory during table creation
-            stmt.execute(DISABLE_PRESERVE_INSERTION_ORDER);
-
-            // 4. Set temp_directory for spilling intermediate query results
+            // 3. Set temp_directory for spilling intermediate query results
             tempDir = Path.of("/carml-spill");
             if (!Files.isDirectory(tempDir)) {
                 tempDir = databasePath.resolveSibling("carml-spill");

@@ -584,12 +584,14 @@ class DuckDbLogicalViewEvaluatorFactoryTest {
         }
 
         @Test
-        void createOnDisk_disablesPreserveInsertionOrder() throws SQLException {
+        void createOnDisk_preservesInsertionOrder() throws SQLException {
             try (var factory = DuckDbLogicalViewEvaluatorFactory.createOnDisk();
                     var conn = DriverManager.getConnection("jdbc:duckdb:" + factory.getDatabasePath())) {
+                // Sources are materialized with CREATE TABLE ... AS SELECT, which is where turning
+                // this off loses source order, and __idx then stops meaning RML-LV's "#".
                 assertThat(preserveInsertionOrder(conn))
-                        .as("on-disk connection should not preserve insertion order")
-                        .isEqualTo("false");
+                        .as("on-disk connection must preserve insertion order")
+                        .isEqualTo("true");
             }
         }
 

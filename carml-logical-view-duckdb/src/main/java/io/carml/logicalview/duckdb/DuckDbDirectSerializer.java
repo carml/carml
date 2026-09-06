@@ -457,13 +457,11 @@ public final class DuckDbDirectSerializer {
     @SuppressWarnings("java:S2077") // SQL is constructed programmatically, not from user input
     private static long executeCopyTo(Connection duckdbConn, String copyToSql) {
         try (var statement = duckdbConn.createStatement()) {
-            // Order preservation costs this COPY more than half its wall time, and nothing on this path
-            // reads row order: the direct path forbids --limit and refuses gather term maps. The setting
-            // is connection-wide, so it is scoped to this statement and reset afterwards — the same
-            // connection's ordinary evaluator does read row order, as RML-LV's "#".
-            // Borrow the setting only if it is on; the on-disk factory turns it off for the whole
-            // connection, and handing that connection back with it re-enabled would undo a deliberate
-            // memory decision for the rest of the run.
+            // Order preservation costs this COPY more than half its wall time, and nothing on this
+            // path reads row order: the direct path forbids --limit and refuses gather term maps.
+            // The setting is GLOBAL, so it is put back as soon as the COPY is done. Borrow it only
+            // if it was on. This class does not own the connection it is handed, and restoring a
+            // value that was never taken would overwrite the caller's own setting.
             var borrowed = preservesInsertionOrder(duckdbConn);
             if (borrowed) {
                 statement.execute(DuckDbLogicalViewEvaluatorFactory.DISABLE_PRESERVE_INSERTION_ORDER);

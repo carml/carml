@@ -205,6 +205,32 @@ class DirectSerializationCombinedRunTest {
             """;
 
     /**
+     * A term map reading RML-LV's {@code #}, the row's position in the source. No planner rule names
+     * it. It is refused only because the compiled view projects that value as {@code __idx}, and no
+     * column answers to {@code #}. Rename the column and the refusal goes with it, which is why this
+     * is asserted rather than assumed.
+     */
+    private static final String ROW_INDEX_MAPPING = """
+            @prefix rml: <http://w3id.org/rml/> .
+            @prefix ex: <http://example.org/> .
+
+            ex:PersonSource a rml:LogicalSource ;
+              rml:source [ a rml:RelativePathSource ; rml:root rml:MappingDirectory ; rml:path "people.csv" ] ;
+              rml:referenceFormulation rml:CSV .
+
+            ex:PersonView a rml:LogicalView ;
+              rml:viewOn ex:PersonSource ;
+              rml:field [ a rml:ExpressionField ; rml:fieldName "id" ; rml:reference "id" ] .
+
+            ex:PersonMapping a rml:TriplesMap ;
+              rml:logicalSource ex:PersonView ;
+              rml:subjectMap [ rml:template "http://example.org/person/{id}" ] ;
+              rml:predicateObjectMap [
+                rml:predicate ex:rowIndex ;
+                rml:objectMap [ rml:reference "#" ] ] .
+            """;
+
+    /**
      * A field whose column carries its own type, which no mapping shape reveals: the refusal can only
      * be reached once the compiled view has been described against the database.
      */
@@ -432,6 +458,20 @@ class DirectSerializationCombinedRunTest {
 
             // The oracle reads the compiled view's schema, so this reason exists only after a DESCRIBE
             // has run — unlike the shape reasons, which are decided before the database is touched.
+            assertThat(outcome).isInstanceOf(DirectSerializationOutcome.Ineligible.class);
+            assertThat(((DirectSerializationOutcome.Ineligible) outcome).ineligibilities())
+                    .extracting(Ineligibility::reason)
+                    .contains(IneligibilityReason.UNKNOWN_FIELD_TYPE);
+        }
+
+        @Test
+        @DisplayName("a term map reading the row index is refused, so no COPY can emit a reordered one")
+        void tryMapDirectToFile_isIneligible_forARowIndexReference() throws Exception {
+            writeSources();
+            var triplesMaps = load(ROW_INDEX_MAPPING);
+
+            var outcome = assertFallsBackWithoutDisturbingTheRun(triplesMaps, tempDir.resolve("rowindex.nt"));
+
             assertThat(outcome).isInstanceOf(DirectSerializationOutcome.Ineligible.class);
             assertThat(((DirectSerializationOutcome.Ineligible) outcome).ineligibilities())
                     .extracting(Ineligibility::reason)
