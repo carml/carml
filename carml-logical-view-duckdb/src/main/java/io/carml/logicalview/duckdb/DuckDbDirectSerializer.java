@@ -1,18 +1,6 @@
 package io.carml.logicalview.duckdb;
 
-import static org.jooq.impl.DSL.field;
-import static org.jooq.impl.DSL.inline;
-import static org.jooq.impl.DSL.name;
-import static org.jooq.impl.DSL.sql;
-
 import io.carml.logicalview.directserialization.DirectSerializationOutcome;
-import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.util.List;
-import java.util.Objects;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +8,19 @@ import org.eclipse.rdf4j.model.vocabulary.XSD;
 import org.jooq.DSLContext;
 import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
+
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.name;
+import static org.jooq.impl.DSL.sql;
 
 /**
  * Serializes RDF statements directly from DuckDB result tables to N-Triples or N-Quads files using
@@ -451,8 +452,8 @@ public final class DuckDbDirectSerializer {
      * Runs the {@code COPY TO} and returns the row count it reports.
      *
      * <p>Uses {@code executeLargeUpdate} rather than {@code executeUpdate}, whose {@code int} caps the
-     * count at 2^31. That is reachable for the workloads this class exists to serve. Verified on the
-     * pinned driver (duckdb_jdbc 1.5.1.0), exact at 0, 1 and 12,345 rows.
+     * count at 2^31. That is reachable for the workloads this class exists to serve. Verified exact at
+     * 0, 1 and 12,345 rows.
      */
     @SuppressWarnings("java:S2077") // SQL is constructed programmatically, not from user input
     private static long executeCopyTo(Connection duckdbConn, String copyToSql) {

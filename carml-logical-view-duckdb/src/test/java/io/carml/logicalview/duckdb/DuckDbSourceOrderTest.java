@@ -25,8 +25,8 @@ import org.junit.jupiter.api.io.TempDir;
  * {@code ROW_NUMBER() OVER ()} with no {@code ORDER BY}, so it then numbers rows in storage order.
  *
  * <p>Do not shrink the fixture. What decides whether DuckDB reorders is the file's bytes, not its
- * rows: on duckdb_jdbc 1.5.1.0, 6.2 MB stays in source order with preservation off and 12.5 MB does
- * not. The padding buys ~29 MB from only 200,000 rows.
+ * rows: 6 MB stays in source order with preservation off and 12 MB does not. The padding buys ~29 MB
+ * from only 200,000 rows.
  */
 class DuckDbSourceOrderTest {
 
