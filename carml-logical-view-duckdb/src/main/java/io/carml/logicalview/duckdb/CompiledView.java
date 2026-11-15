@@ -26,10 +26,14 @@ import java.util.Set;
  *     {@code CAST(NULL AS VARCHAR)}). Used by recursive parent-view compilation in
  *     {@code DuckDbViewCompiler.compileJoinDescriptor} to synthesise an equivalent {@code NULL}
  *     projection on the join path instead of selecting a non-existent column.
+ * @param fieldColumnNames the field columns the SQL projects, companions included. A join selects a
+ *     parent companion column only when it is listed here: nested fields, template fields and
+ *     constant fields have no {@code .#} column of their own.
  */
 record CompiledView(
         String sql,
         Set<String> multiValuedFieldNames,
         Set<String> nonScalarTypeValues,
         Set<String> syntheticScalarOrdinalFields,
-        Set<String> syntheticScalarTypeFields) {}
+        Set<String> syntheticScalarTypeFields,
+        Set<String> fieldColumnNames) {}

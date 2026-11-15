@@ -447,6 +447,8 @@ public final class DuckDbViewCompiler {
         String sql;
         var collected = collectAllFieldSelects(expressionFields, unnestDescriptors, joinDescriptors, strategy);
         var allFieldSelects = collected.selects();
+        var fieldColumnNames =
+                allFieldSelects.stream().map(SelectField::getName).collect(Collectors.toUnmodifiableSet());
 
         if (useDistinct) {
             var dedupFrom = buildFromClause(
@@ -507,7 +509,8 @@ public final class DuckDbViewCompiler {
                 multiValuedFieldNames,
                 strategy.nonScalarTypeValues(),
                 collected.syntheticScalarOrdinalFields(),
-                collected.syntheticScalarTypeFields());
+                collected.syntheticScalarTypeFields(),
+                fieldColumnNames);
     }
 
     // --- Structural annotation optimization helpers ---
@@ -1294,30 +1297,27 @@ public final class DuckDbViewCompiler {
         var onCondition = buildJoinCondition(joinConditions, parentAlias, strategy);
 
         // Build SELECT fields from the join's projected fields (including ordinal and type
-        // companions). When the parent compilation suppressed a companion column (because it would
-        // be a constant zero or constant null), we synthesize the equivalent value here instead of
-        // selecting a non-existent column from the parent subquery.
-        var parentSuppressedOrdinals = parentCompiledView.syntheticScalarOrdinalFields();
-        var parentSuppressedTypes = parentCompiledView.syntheticScalarTypeFields();
+        // companions). A parent field without a companion column of its own — one the parent
+        // suppressed as constant, or a nested, template or constant field, which never has one — gets
+        // the equivalent value synthesized here instead of a select of a column that does not exist.
+        var parentColumns = parentCompiledView.fieldColumnNames();
         var joinFields = new ArrayList<SelectField<?>>();
         for (var f : viewJoin.getFields()) {
             joinFields.add(compileJoinFieldExpression(parentAlias, f));
-            // Project ordinal from parent view: "parent_N"."reference.#" AS "fieldName.#"
             if (f.getReference() != null) {
-                if (parentSuppressedOrdinals.contains(f.getReference())) {
-                    joinFields.add(inline(0).cast(Long.class).as(quotedName(f.getFieldName() + ".#")));
-                } else {
-                    joinFields.add(field(quotedName(parentAlias, f.getReference() + ".#"))
-                            .as(quotedName(f.getFieldName() + ".#")));
-                }
-                // Project type from parent view: "parent_N"."reference.__type" AS "fieldName.__type"
-                if (parentSuppressedTypes.contains(f.getReference())) {
-                    joinFields.add(
-                            castNull(String.class).as(quotedName(f.getFieldName() + DuckDbSourceStrategy.TYPE_SUFFIX)));
-                } else {
-                    joinFields.add(field(quotedName(parentAlias, f.getReference() + DuckDbSourceStrategy.TYPE_SUFFIX))
-                            .as(quotedName(f.getFieldName() + DuckDbSourceStrategy.TYPE_SUFFIX)));
-                }
+                var ordinalColumn = f.getReference() + ".#";
+                var ordinalAlias = quotedName(f.getFieldName() + ".#");
+                joinFields.add(
+                        parentColumns.contains(ordinalColumn)
+                                ? field(quotedName(parentAlias, ordinalColumn)).as(ordinalAlias)
+                                : inline(0).cast(Long.class).as(ordinalAlias));
+
+                var typeColumn = f.getReference() + DuckDbSourceStrategy.TYPE_SUFFIX;
+                var typeAlias = quotedName(f.getFieldName() + DuckDbSourceStrategy.TYPE_SUFFIX);
+                joinFields.add(
+                        parentColumns.contains(typeColumn)
+                                ? field(quotedName(parentAlias, typeColumn)).as(typeAlias)
+                                : castNull(String.class).as(typeAlias));
             }
         }
 
