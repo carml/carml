@@ -96,8 +96,6 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
 
     private static final IRI RML_BASE_IRI = iri("http://example.org/");
 
-    private static final long SECONDS_TO_TIMEOUT = 30;
-
     /** Default N-Triples/N-Quads byte-pipeline chunk size (see {@link Builder#byteChunkSize(int)}). */
     private static final int DEFAULT_BYTE_CHUNK_SIZE = 65536;
 
@@ -1181,6 +1179,16 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
         return MappingExecution.of(map(), observer, getResolvedMappings());
     }
 
+    /**
+     * Runs the mapping and collects every statement into a {@link Model}, blocking until the mapping
+     * completes. The whole result is held in memory; for large results use {@link #map()}. There is
+     * no timeout: a caller that wants one applies it to {@link #map()}, e.g. {@code
+     * map().collect(ModelCollector.toModel()).block(Duration.ofMinutes(10))} for a deadline, or
+     * {@code map().timeout(Duration.ofSeconds(30))} to fail only when no statement arrives for that
+     * long. The other {@code mapToModel} and {@code mapRecordToModel} methods behave the same.
+     *
+     * @return the mapped statements
+     */
     public Model mapToModel() {
         return toModel(map());
     }
@@ -1329,6 +1337,6 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
     }
 
     private Model toModel(Flux<Statement> statementFlux) {
-        return statementFlux.collect(ModelCollector.toModel()).block(Duration.ofSeconds(SECONDS_TO_TIMEOUT));
+        return statementFlux.collect(ModelCollector.toModel()).block();
     }
 }
