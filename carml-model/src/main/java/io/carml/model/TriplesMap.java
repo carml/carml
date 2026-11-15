@@ -2,6 +2,7 @@ package io.carml.model;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.eclipse.rdf4j.model.IRI;
@@ -23,15 +24,28 @@ public interface TriplesMap extends Resource {
     }
 
     default Set<String> getReferenceExpressionSet(Set<PredicateObjectMap> predicateObjectMapFilter) {
+        return referenceExpressionSet(predicateObjectMapFilter, PredicateObjectMap::getReferenceExpressionSet);
+    }
+
+    /**
+     * As {@link #getReferenceExpressionSet(Set)}, without join-condition child expressions: the
+     * expressions a mapper over a logical view evaluates itself.
+     */
+    default Set<String> getTermMapReferenceExpressionSet(Set<PredicateObjectMap> predicateObjectMapFilter) {
+        return referenceExpressionSet(predicateObjectMapFilter, PredicateObjectMap::getTermMapReferenceExpressionSet);
+    }
+
+    private Set<String> referenceExpressionSet(
+            Set<PredicateObjectMap> predicateObjectMapFilter,
+            Function<PredicateObjectMap, Set<String>> pomExpressions) {
         var subjectMapExpressions = getSubjectMaps().stream()
                 .map(SubjectMap::getReferenceExpressionSet)
                 .flatMap(Set::stream);
 
-        var pomExpressions = predicateObjectMapFilter.stream()
-                .map(PredicateObjectMap::getReferenceExpressionSet)
-                .flatMap(Set::stream);
+        var filteredPomExpressions =
+                predicateObjectMapFilter.stream().map(pomExpressions).flatMap(Set::stream);
 
-        return Stream.concat(subjectMapExpressions, pomExpressions).collect(Collectors.toUnmodifiableSet());
+        return Stream.concat(subjectMapExpressions, filteredPomExpressions).collect(Collectors.toUnmodifiableSet());
     }
 
     /**

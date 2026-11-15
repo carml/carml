@@ -77,8 +77,8 @@ public sealed interface DirectSerializationOutcome {
     }
 
     /**
-     * Nothing in this run can serialize directly — no evaluator offers the capability at all — so no
-     * mapping was even planned.
+     * Nothing in this run can serialize directly — no evaluator offers the capability at all, or a
+     * run option such as strict mode needs the mapping engine — so no mapping was even planned.
      */
     record Unavailable(String reason) implements DirectSerializationOutcome {
 

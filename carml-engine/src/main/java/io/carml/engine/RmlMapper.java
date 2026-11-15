@@ -273,17 +273,18 @@ public abstract class RmlMapper<T, K> {
             return Flux.empty();
         }
 
-        return Flux.fromIterable(prepared.mappings()).flatMap(rm -> {
+        Flux<MappingResult<T>> mapped = Flux.fromIterable(prepared.mappings()).flatMap(rm -> {
             var mapper = lvTriplesMappers.get(rm);
             var counters = PipelineCounters.create();
 
-            var mapped = evaluateWithObservation(rm, prepared, counters)
+            var mappedView = evaluateWithObservation(rm, prepared, counters)
                     .limitRate(256)
                     .flatMap(mapper::map)
                     .doOnNext(result -> counters.statementCount.incrementAndGet());
 
-            return withCompletionCallbacks(mapped, rm, counters);
+            return withCompletionCallbacks(mappedView, rm, counters);
         });
+        return withViewStrictModeCheck(mapped, prepared.mappings());
     }
 
     /**
@@ -350,7 +351,9 @@ public abstract class RmlMapper<T, K> {
             return withCompletionCallbacks(mapped, rm, counters);
         });
 
-        var bytes = concatSequential(mappedBytes, encodeMergeables(encoderFactory, includeGraph));
+        var bytes = concatSequential(
+                withViewStrictModeCheck(mappedBytes, prepared.mappings()),
+                encodeMergeables(encoderFactory, includeGraph));
         return assembleBytes(bytes);
     }
 
@@ -475,17 +478,27 @@ public abstract class RmlMapper<T, K> {
                 || (view.getInnerJoins() != null && !view.getInnerJoins().isEmpty());
     }
 
-    /**
-     * Runs strict-mode expression checks on all LS-pipeline TriplesMappers. Only relevant for the
-     * {@code mapRecord()} path; the view pipeline validates field existence eagerly during
-     * evaluation.
-     */
+    /** Runs strict-mode expression checks on the TriplesMappers of the {@code mapRecord()} path. */
     private Flux<MappingResult<T>> checkStrictModeExpressions(MappingContext<T> mappingContext) {
         Flux<TriplesMapper<T>> mappers = Flux.fromIterable(
                         mappingContext.getTriplesMapperPerLogicalSource().values())
                 .flatMapIterable(triplesMappers -> triplesMappers);
         return mappers.concatMap(
                 triplesMapper -> triplesMapper.checkStrictModeExpressions().then(Mono.empty()));
+    }
+
+    /**
+     * Runs the strict-mode check on this run's LV mappers once {@code mapped} completes. Their state is
+     * reset when the run is subscribed, so an earlier run on the same mapper does not count.
+     */
+    private <R> Flux<R> withViewStrictModeCheck(Flux<R> mapped, List<ResolvedMapping> mappings) {
+        var mappers = mappings.stream().map(lvTriplesMappers::get).toList();
+        var check = Flux.defer(() -> Flux.fromIterable(mappers)
+                .concatMap(mapper -> mapper.checkStrictModeExpressions().then(Mono.<R>empty())));
+        return Flux.defer(() -> {
+            mappers.forEach(TriplesMapper::resetStrictModeState);
+            return concatSequential(mapped, check);
+        });
     }
 
     private Flux<MappingResult<T>> mergeMergeables() {

@@ -451,13 +451,17 @@ class RdfTriplesMapperTest {
     }
 
     @Test
-    void givenStrictModeAndViewIteration_whenCheckStrictModeExpressions_thenCompleteWithoutError() {
-        // Given — strict mode is active, so referenceExpressions is populated
+    void givenStrictModeAndViewIteration_whenReferenceEvaluated_thenCheckCompletesWithoutError() {
+        // Given — strict mode is active, and the subject generator evaluates "name" as a real one would
         when(triplesMap.getReferenceExpressionSet()).thenReturn(Set.of("name"));
-        when(subjectGenerator.apply(any(), any()))
-                .thenReturn(List.of(RdfMappedValue.of(iri("http://foo.bar/subject"))));
+        when(subjectGenerator.apply(any(), any())).thenAnswer(invocation -> {
+            ExpressionEvaluation evaluation = invocation.getArgument(0);
+            evaluation.apply("name");
+            return List.of(RdfMappedValue.of(iri("http://foo.bar/subject")));
+        });
 
         when(viewIteration.getKeys()).thenReturn(Set.of("name"));
+        when(viewIteration.getValue("name")).thenReturn(Optional.of("alice"));
         when(viewIteration.getIndex()).thenReturn(0);
 
         var rdfMapperConfig = RdfMapperConfig.builder()

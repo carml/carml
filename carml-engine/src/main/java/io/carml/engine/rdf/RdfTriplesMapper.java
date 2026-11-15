@@ -21,6 +21,7 @@ import io.carml.vocab.Rdf.Rml;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
@@ -75,8 +76,6 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
     private final Set<String> matchedExpressions;
 
     private volatile boolean recordsProcessed;
-
-    private volatile boolean viewIterationUsed;
 
     private final AtomicBoolean mappingStartFired = new AtomicBoolean(false);
 
@@ -179,19 +178,12 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
                         pom, triplesMap, rdfMapperConfig, rdfTermGeneratorFactory, refObjectMapPrefixes))
                 .collect(toUnmodifiableSet());
 
-        // No-op factory — never invoked; only map(ViewIteration) is called on LV mappers.
-        LogicalSourceResolver.ExpressionEvaluationFactory<Object> noOpFactory =
-                sourceRecord -> expression -> Optional.empty();
-
-        return new RdfTriplesMapper<>(
+        return forView(
                 triplesMap,
                 subjectMappers,
                 predicateObjectMappers,
-                noOpFactory,
-                null, // no datatype mapper factory
-                false,
-                Set.of(),
-                Set.of());
+                rdfMapperConfig.isStrictMode(),
+                () -> triplesMap.getTermMapReferenceExpressionSet(triplesMap.getPredicateObjectMaps()));
     }
 
     /**
@@ -237,11 +229,39 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
                         pom, triplesMap, rdfMapperConfig, rdfTermGeneratorFactory, refObjectMapPrefixes))
                 .collect(toUnmodifiableSet());
 
+        return forView(
+                triplesMap,
+                subjectMappers,
+                predicateObjectMappers,
+                rdfMapperConfig.isStrictMode(),
+                () -> triplesMap.getTermMapReferenceExpressionSet(activePredicateObjectMaps));
+    }
+
+    /**
+     * LV mappers only use {@link #map(ViewIteration)} and {@link #mapToBytes}, so the expression
+     * evaluation factory is a stub that is never invoked. In strict mode, {@code referenceExpressions}
+     * are the expressions this mapper itself evaluates: a decomposition group checks only its own
+     * predicate-object maps, since the others never reach it, and join conditions are left out because
+     * the view evaluator evaluates them.
+     */
+    private static RdfTriplesMapper<Object> forView(
+            TriplesMap triplesMap,
+            Set<RdfSubjectMapper> subjectMappers,
+            Set<RdfPredicateObjectMapper> predicateObjectMappers,
+            boolean strictMode,
+            Supplier<Set<String>> referenceExpressions) {
         LogicalSourceResolver.ExpressionEvaluationFactory<Object> noOpFactory =
                 sourceRecord -> expression -> Optional.empty();
 
         return new RdfTriplesMapper<>(
-                triplesMap, subjectMappers, predicateObjectMappers, noOpFactory, null, false, Set.of(), Set.of());
+                triplesMap,
+                subjectMappers,
+                predicateObjectMappers,
+                noOpFactory,
+                null,
+                strictMode,
+                strictMode ? referenceExpressions.get() : Set.of(),
+                strictMode ? TrackingExpressionEvaluation.createMatchedExpressionsSet() : Set.of());
     }
 
     static Set<TermGenerator<Resource>> createGraphGenerators(
@@ -396,7 +416,6 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
     private ExpressionEvaluation prepareViewIterationEvaluation(ViewIteration viewIteration) {
         fireMappingStartOnce();
         recordsProcessed = true;
-        viewIterationUsed = true;
         // Use schema-level referenceable keys for validation when available; otherwise fall back
         // to the row's actual keys. Schema-level keys enable strict validation of field references,
         // catching typos and invalid references (e.g., "Name" when the view field is "name").
@@ -408,7 +427,8 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
                 .getSourceEvaluation()
                 .map(sourceEval -> withSourceFallback(viewEvaluation, sourceEval))
                 .orElse(viewEvaluation);
-        return resolvedMapping != null ? enrichingEvaluation(baseEvaluation) : baseEvaluation;
+        var evaluation = resolvedMapping != null ? enrichingEvaluation(baseEvaluation) : baseEvaluation;
+        return strictMode ? TrackingExpressionEvaluation.of(evaluation, matchedExpressions) : evaluation;
     }
 
     private static ExpressionEvaluation withSourceFallback(
@@ -661,8 +681,17 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
     }
 
     @Override
+    public void resetStrictModeState() {
+        if (!strictMode) {
+            return;
+        }
+        matchedExpressions.clear();
+        recordsProcessed = false;
+    }
+
+    @Override
     public Mono<Void> checkStrictModeExpressions() {
-        if (!strictMode || !recordsProcessed || viewIterationUsed) {
+        if (!strictMode || !recordsProcessed) {
             return Mono.empty();
         }
 

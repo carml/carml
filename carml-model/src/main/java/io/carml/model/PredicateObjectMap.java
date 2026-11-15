@@ -15,6 +15,25 @@ public interface PredicateObjectMap extends Resource {
     Set<GraphMap> getGraphMaps();
 
     default Set<String> getReferenceExpressionSet() {
+        var joinConditionExpressions = getObjectMaps().stream()
+                .filter(RefObjectMap.class::isInstance)
+                .map(RefObjectMap.class::cast)
+                .map(RefObjectMap::getJoinConditions)
+                .flatMap(Set::stream)
+                .map(Join::getChildMap)
+                .map(ChildMap::getExpressionMapExpressionSet)
+                .flatMap(Set::stream);
+
+        return Stream.concat(getTermMapReferenceExpressionSet().stream(), joinConditionExpressions)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * The reference expressions this map's term maps evaluate per record. Unlike
+     * {@link #getReferenceExpressionSet()}, it leaves out join-condition child expressions, which a
+     * logical view evaluator evaluates as part of the join.
+     */
+    default Set<String> getTermMapReferenceExpressionSet() {
         var predicateMapExpressions = getPredicateMaps().stream()
                 .map(PredicateMap::getExpressionMapExpressionSet)
                 .flatMap(Set::stream);
@@ -48,15 +67,6 @@ public interface PredicateObjectMap extends Resource {
                 .map(DatatypeMap::getExpressionMapExpressionSet)
                 .flatMap(Set::stream);
 
-        var refObjectMapExpressions = getObjectMaps().stream()
-                .filter(RefObjectMap.class::isInstance)
-                .map(RefObjectMap.class::cast)
-                .map(RefObjectMap::getJoinConditions)
-                .flatMap(Set::stream)
-                .map(Join::getChildMap)
-                .map(ChildMap::getExpressionMapExpressionSet)
-                .flatMap(Set::stream);
-
         var graphMapExpressions = getGraphMaps().stream()
                 .map(GraphMap::getExpressionMapExpressionSet)
                 .flatMap(Set::stream);
@@ -67,7 +77,6 @@ public interface PredicateObjectMap extends Resource {
                         gatherExpressions,
                         languageMapExpressions,
                         datatypeMapExpressions,
-                        refObjectMapExpressions,
                         graphMapExpressions)
                 .flatMap(s -> s)
                 .collect(Collectors.toUnmodifiableSet());

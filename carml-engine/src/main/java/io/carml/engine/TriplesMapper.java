@@ -54,15 +54,16 @@ public interface TriplesMapper<V> {
      * at least one non-null result across all processed records. Returns an error signal with a
      * {@link NonExistentReferenceException} if any expression never matched.
      *
-     * <p>This check is only meaningful for the LogicalSource record-based pipeline. The LogicalView
-     * pipeline does not need it because {@code ViewIterationExpressionEvaluation} validates field
-     * existence eagerly during evaluation — a missing field fails immediately rather than silently
-     * returning empty.
-     *
      * @return a {@link Mono} that completes empty if all expressions matched (or strict mode is
      *     off), or errors if unmatched expressions are found
      */
     default Mono<Void> checkStrictModeExpressions() {
         return Mono.empty();
     }
+
+    /**
+     * Forgets which expressions matched in earlier runs, so the next strict-mode check judges only the
+     * run that starts now. Runs of one mapper that overlap in time still share this state.
+     */
+    default void resetStrictModeState() {}
 }

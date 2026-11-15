@@ -1,0 +1,31 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix ex: <http://example.com/> .
+@prefix carml: <http://carml.taxonic.com/carml/> .
+
+ex:LogicalSource a rml:LogicalSource ;
+  rml:source [
+    a carml:Stream ;
+  ] ;
+  rml:iterator "$.students[*]" ;
+  rml:referenceFormulation rml:JSONPath ;
+.
+
+ex:StudentView a rml:LogicalView ;
+  rml:viewOn ex:LogicalSource ;
+  rml:field [ a rml:ExpressionField ; rml:fieldName "name" ; rml:reference "$.Name" ] ;
+  rml:field [ a rml:ExpressionField ; rml:fieldName "nickname" ; rml:reference "$.THIS_VALUE_DOES_NOT_EXIST" ] ;
+.
+
+ex:TriplesMap a rml:TriplesMap ;
+  rml:logicalSource ex:StudentView ;
+  rml:subjectMap [
+    rml:template "http://example.com/{name}" ;
+  ] ;
+  rml:predicateObjectMap [
+    rml:predicate foaf:nick ;
+    rml:objectMap [
+      rml:reference "nickname" ;
+    ] ;
+  ] ;
+.

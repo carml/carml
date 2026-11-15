@@ -110,6 +110,9 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
     /** The evaluator engine that can write this run's output itself, when one of them can. */
     private final DirectSerializationCapability directSerializationCapability;
 
+    /** Strict mode is checked by the mapping engine, so it rules the direct path out. */
+    private final boolean strictMode;
+
     @SuppressWarnings("java:S107") // the mapper is assembled by its builder, not called directly
     private RdfRmlMapper(
             Set<TriplesMap> triplesMaps,
@@ -120,6 +123,7 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
             Map<ResolvedMapping, TriplesMapper<Statement>> lvTriplesMappers,
             LogicalViewEvaluator logicalViewEvaluator,
             DirectSerializationCapability directSerializationCapability,
+            boolean strictMode,
             DedupMode dedupMode,
             int byteChunkSize) {
         super(
@@ -132,6 +136,7 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
                 observer);
         this.observer = observer;
         this.directSerializationCapability = directSerializationCapability;
+        this.strictMode = strictMode;
         this.dedupMode = dedupMode;
         this.byteChunkSize = byteChunkSize;
     }
@@ -157,6 +162,10 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
         if (directSerializationCapability == null) {
             return new DirectSerializationOutcome.Unavailable(
                     "no configured logical view evaluator can serialize directly");
+        }
+        if (strictMode) {
+            return new DirectSerializationOutcome.Unavailable(
+                    "strict mode is on, and only the mapping engine checks references");
         }
 
         var requests = getResolvedMappings().stream()
@@ -751,6 +760,7 @@ public class RdfRmlMapper extends RmlMapper<Statement, MappedValue<Value>> {
                     lvResult.mappers(),
                     lvResult.evaluator(),
                     lvResult.directSerializationCapability(),
+                    strictMode,
                     dedupMode,
                     effectiveByteChunkSize);
         }
