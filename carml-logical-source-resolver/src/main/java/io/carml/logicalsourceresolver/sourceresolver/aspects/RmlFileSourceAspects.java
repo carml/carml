@@ -3,6 +3,7 @@ package io.carml.logicalsourceresolver.sourceresolver.aspects;
 import com.google.auto.service.AutoService;
 import io.carml.model.DcatDistribution;
 import io.carml.model.FilePath;
+import io.carml.model.FileSource;
 import io.carml.model.Source;
 import io.carml.model.source.csvw.CsvwTable;
 import java.util.Optional;
@@ -24,6 +25,9 @@ public class RmlFileSourceAspects extends AbstractFileSourceAspects {
 
     @Override
     public boolean supportsSource(Source source) {
-        return source instanceof DcatDistribution || source instanceof FilePath || source instanceof CsvwTable;
+        return source instanceof DcatDistribution
+                || source instanceof FilePath
+                || source instanceof FileSource
+                || source instanceof CsvwTable;
     }
 }
