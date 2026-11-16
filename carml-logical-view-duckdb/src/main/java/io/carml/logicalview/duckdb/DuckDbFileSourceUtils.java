@@ -7,6 +7,7 @@ import io.carml.model.FilePath;
 import io.carml.model.FileSource;
 import io.carml.model.Mapping;
 import io.carml.model.Source;
+import io.carml.vocab.Rdf;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -139,6 +140,24 @@ final class DuckDbFileSourceUtils {
                         && aspects.getUrl()
                                 .flatMap(urlFn -> urlFn.apply(source))
                                 .isPresent());
+    }
+
+    /**
+     * Whether DuckDB reads the source's bytes as the source declares them: UTF-8, and uncompressed or,
+     * where the reader takes it, gzip. Anything else is left to an evaluator that decompresses and
+     * decodes it.
+     *
+     * @param gzipReadable whether the reader for this source's formulation decompresses gzip
+     */
+    static boolean isReadableAsDeclared(Source source, boolean gzipReadable) {
+        var encoding = source.getEncoding();
+        if (encoding != null && !encoding.equals(Rdf.Rml.UTF_8)) {
+            return false;
+        }
+        var compression = source.getCompression();
+        return compression == null
+                || compression.equals(Rdf.Rml.none)
+                || (gzipReadable && compression.equals(Rdf.Rml.gzip));
     }
 
     /**

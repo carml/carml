@@ -53,6 +53,11 @@ sealed interface DuckDbSourceHandler permits JsonPathSourceHandler, CsvSourceHan
      */
     boolean isCompatible(LogicalSource logicalSource);
 
+    /** Whether this handler's reader decompresses a source declared {@code rml:compression rml:gzip}. */
+    default boolean readsGzip() {
+        return false;
+    }
+
     /**
      * Compiles the logical source into a DuckDB SQL source expression and selects the appropriate
      * field access strategy. Implementations that need handler-specific compilation context (e.g.

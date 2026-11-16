@@ -62,9 +62,19 @@ final class CsvSourceHandler implements DuckDbSourceHandler {
     }
 
     @Override
+    public boolean readsGzip() {
+        return true;
+    }
+
+    @Override
     public boolean isCompatible(LogicalSource logicalSource) {
-        if (isUnsupportedSource(logicalSource.getSource())) {
+        var source = logicalSource.getSource();
+        if (isUnsupportedSource(source)) {
             LOG.debug("LogicalSource has CSV reference formulation but source shape is not supported");
+            return false;
+        }
+        if (!DuckDbFileSourceUtils.isReadableAsDeclared(source, readsGzip())) {
+            LOG.debug("LogicalSource has a compression or encoding the in-process database does not read");
             return false;
         }
         return true;
@@ -121,7 +131,7 @@ final class CsvSourceHandler implements DuckDbSourceHandler {
             return;
         }
 
-        var actualColumnNames = queryCsvColumnNames(filePath, connection);
+        var actualColumnNames = queryCsvColumnNames(filePath, source, connection);
         if (actualColumnNames.isEmpty()) {
             return;
         }
@@ -153,7 +163,7 @@ final class CsvSourceHandler implements DuckDbSourceHandler {
             if (dialect != null) {
                 var dialectConfig = CsvwDialectProcessor.process(dialect);
                 var nullValues = CsvNullValueHandler.resolveNullValues(csvwTable);
-                return compileCsvwSource(filePath, dialectConfig, nullValues, cteAlias, viewFields);
+                return compileCsvwSource(filePath, source, dialectConfig, nullValues, cteAlias, viewFields);
             }
         }
 
@@ -163,20 +173,31 @@ final class CsvSourceHandler implements DuckDbSourceHandler {
         // column). The nullstr handling mirrors the CSVW path: honor rml:null when declared, fall
         // back to a sentinel that prevents DuckDB from treating empty cells as SQL NULL.
         var nullValues = CsvNullValueHandler.resolveNullValues(source);
-        return columnSource(compilePlainCsvSourceSql(filePath, nullValues), cteAlias, viewFields);
+        return columnSource(compilePlainCsvSourceSql(filePath, source, nullValues), cteAlias, viewFields);
     }
 
     /**
      * Compiles a {@code read_csv()} call for plain (non-CSVW) CSV sources, forcing all columns to
      * VARCHAR and routing {@code rml:null} declarations through DuckDB's {@code nullstr} parameter.
      */
-    private static String compilePlainCsvSourceSql(String filePath, Set<Object> nullValues) {
+    private static String compilePlainCsvSourceSql(String filePath, Source source, Set<Object> nullValues) {
         var params = new ArrayList<String>();
         params.add(CTX.render(inline(filePath)));
+        appendCompressionParam(params, source);
         params.add("all_varchar = true");
         appendNullstrParam(params, nullValues);
 
         return "read_csv(%s)".formatted(String.join(", ", params));
+    }
+
+    /**
+     * Passes a declared gzip compression on to DuckDB, which otherwise infers compression from the file
+     * name. {@link DuckDbFileSourceUtils#isReadableAsDeclared} has already declined every other one.
+     */
+    private static void appendCompressionParam(List<String> params, Source source) {
+        if (Rdf.Rml.gzip.equals(source.getCompression())) {
+            params.add("compression = 'gzip'");
+        }
     }
 
     /**
@@ -221,9 +242,15 @@ final class CsvSourceHandler implements DuckDbSourceHandler {
      * </ul>
      */
     private static CompiledSource compileCsvwSource(
-            String filePath, CsvDialectConfig config, Set<Object> nullValues, String cteAlias, Set<Field> viewFields) {
+            String filePath,
+            Source source,
+            CsvDialectConfig config,
+            Set<Object> nullValues,
+            String cteAlias,
+            Set<Field> viewFields) {
         var params = new ArrayList<String>();
         params.add(CTX.render(inline(filePath)));
+        appendCompressionParam(params, source);
 
         config.delimiter().ifPresent(d -> params.add("delim = %s".formatted(CTX.render(inline(String.valueOf(d))))));
 
@@ -280,8 +307,11 @@ final class CsvSourceHandler implements DuckDbSourceHandler {
      * {@code LIMIT 0} to read only the header.
      */
     @SuppressWarnings("java:S2077") // file path is from model, not user input
-    private static List<String> queryCsvColumnNames(String filePath, Connection connection) {
-        var sql = "SELECT * FROM read_csv_auto('%s') LIMIT 0".formatted(filePath.replace("'", "''"));
+    private static List<String> queryCsvColumnNames(String filePath, Source source, Connection connection) {
+        var params = new ArrayList<String>();
+        params.add(CTX.render(inline(filePath)));
+        appendCompressionParam(params, source);
+        var sql = "SELECT * FROM read_csv_auto(%s) LIMIT 0".formatted(String.join(", ", params));
         try (var statement = connection.createStatement();
                 var resultSet = statement.executeQuery(sql)) {
             var metadata = resultSet.getMetaData();

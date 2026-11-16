@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import io.carml.model.DcatDistribution;
 import io.carml.model.FilePath;
 import io.carml.model.Source;
+import io.carml.model.source.csvw.CsvwTable;
 import java.util.Optional;
 import java.util.function.Function;
 import org.eclipse.rdf4j.model.IRI;
@@ -23,6 +24,6 @@ public class RmlFileSourceAspects extends AbstractFileSourceAspects {
 
     @Override
     public boolean supportsSource(Source source) {
-        return source instanceof DcatDistribution || source instanceof FilePath;
+        return source instanceof DcatDistribution || source instanceof FilePath || source instanceof CsvwTable;
     }
 }

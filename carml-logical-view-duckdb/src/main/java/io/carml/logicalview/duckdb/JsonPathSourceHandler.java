@@ -51,11 +51,15 @@ final class JsonPathSourceHandler implements DuckDbSourceHandler {
 
     @Override
     public boolean isCompatible(LogicalSource logicalSource) {
-        if (isUnsupportedSource(logicalSource.getSource())) {
+        var source = logicalSource.getSource();
+        if (isUnsupportedSource(source)) {
             LOG.debug("LogicalSource has JSON reference formulation but source shape is not supported");
             return false;
         }
-
+        if (!DuckDbFileSourceUtils.isReadableAsDeclared(source, readsGzip())) {
+            LOG.debug("LogicalSource has a compression or encoding the in-process database does not read");
+            return false;
+        }
         return true;
     }
 

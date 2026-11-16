@@ -286,6 +286,19 @@ public class DuckDbLogicalViewEvaluatorFactory
     }
 
     /**
+     * Whether the in-process database reads the logical source's file with the compression and
+     * encoding it declares. A source it cannot read is declined, so another evaluator takes the view.
+     */
+    public static boolean readsAsDeclared(LogicalSource logicalSource) {
+        var formulation = logicalSource.getReferenceFormulation();
+        var gzipReadable = formulation != null
+                && DuckDbSourceHandler.forFormulation(formulation.getAsResource())
+                        .map(DuckDbSourceHandler::readsGzip)
+                        .orElse(false);
+        return DuckDbFileSourceUtils.isReadableAsDeclared(logicalSource.getSource(), gzipReadable);
+    }
+
+    /**
      * Creates a factory backed by an on-disk DuckDB database in a temporary directory. This enables
      * processing of larger-than-memory datasets by allowing DuckDB to spill to disk.
      *

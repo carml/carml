@@ -18,14 +18,18 @@ import io.carml.model.source.csvw.CsvwDialect;
 import io.carml.model.source.csvw.CsvwTable;
 import io.carml.vocab.Rdf;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
+import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -204,6 +208,84 @@ class DuckDbSourceHandlerTest {
             when(logicalSource.getSource()).thenReturn(source);
 
             assertThat(handler.isCompatible(logicalSource)).isFalse();
+        }
+    }
+
+    @Nested
+    class CompressionAndEncodingIsCompatible {
+
+        static Stream<DuckDbSourceHandler> fileHandlers() {
+            return Stream.of(new CsvSourceHandler(), new JsonPathSourceHandler());
+        }
+
+        @Test
+        void csvGzipWithGzFileName_returnsTrue() {
+            var logicalSource = mockLogicalSourceWithFileSource("data.csv.gz", Rdf.Rml.gzip, null);
+
+            assertThat(new CsvSourceHandler().isCompatible(logicalSource)).isTrue();
+        }
+
+        @Test
+        void jsonGzipWithGzFileName_returnsFalse() {
+            var logicalSource = mockLogicalSourceWithFileSource("data.json.gz", Rdf.Rml.gzip, null);
+
+            assertThat(new JsonPathSourceHandler().isCompatible(logicalSource)).isFalse();
+        }
+
+        @Test
+        void csvwTableGzipWithGzUrl_returnsTrue() {
+            var csvwTable = mock(CsvwTable.class);
+            lenient().when(csvwTable.getUrl()).thenReturn("data.csv.gz");
+            lenient().when(csvwTable.getCompression()).thenReturn(Rdf.Rml.gzip);
+            var logicalSource = newLogicalSourceMock();
+            when(logicalSource.getSource()).thenReturn(csvwTable);
+
+            assertThat(new CsvSourceHandler().isCompatible(logicalSource)).isTrue();
+        }
+
+        @Test
+        void csvGzipWithoutGzFileName_returnsTrue() {
+            var logicalSource = mockLogicalSourceWithFileSource("export", Rdf.Rml.gzip, null);
+
+            assertThat(new CsvSourceHandler().isCompatible(logicalSource)).isTrue();
+        }
+
+        @ParameterizedTest
+        @MethodSource("fileHandlers")
+        void archiveCompressions_returnFalse(DuckDbSourceHandler handler) {
+            for (var compression : List.of(Rdf.Rml.zip, Rdf.Rml.targz, Rdf.Rml.tarxz)) {
+                var logicalSource = mockLogicalSourceWithFileSource("data.gz", compression, null);
+
+                assertThat(handler.isCompatible(logicalSource))
+                        .as("compression %s", compression)
+                        .isFalse();
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("fileHandlers")
+        void noCompressionAndUtf8_returnsTrue(DuckDbSourceHandler handler) {
+            var logicalSource = mockLogicalSourceWithFileSource("data", Rdf.Rml.none, Rdf.Rml.UTF_8);
+
+            assertThat(handler.isCompatible(logicalSource)).isTrue();
+        }
+
+        @ParameterizedTest
+        @MethodSource("fileHandlers")
+        void utf16_returnsFalse(DuckDbSourceHandler handler) {
+            var logicalSource = mockLogicalSourceWithFileSource("data", null, Rdf.Rml.UTF_16);
+
+            assertThat(handler.isCompatible(logicalSource)).isFalse();
+        }
+
+        private static LogicalSource mockLogicalSourceWithFileSource(String url, IRI compression, IRI encoding) {
+            var fileSource = mock(FileSource.class);
+            lenient().when(fileSource.getUrl()).thenReturn(url);
+            lenient().when(fileSource.getCompression()).thenReturn(compression);
+            lenient().when(fileSource.getEncoding()).thenReturn(encoding);
+            var logicalSource = newLogicalSourceMock();
+            when(logicalSource.getSource()).thenReturn(fileSource);
+            return logicalSource;
         }
     }
 
