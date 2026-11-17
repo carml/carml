@@ -205,14 +205,26 @@ class SourcePathResolverTest {
                     .path("data.csv")
                     .root(Rml.MappingDirectory)
                     .build();
-            // A bare "mapping.ttl" Path has a null parent — used to simulate a mapping file at
-            // the filesystem root without actually touching the host filesystem.
+            var mapping =
+                    Mapping.builder().mappingFilePath(Path.of("/mapping.ttl")).build();
+
+            var resolved = SourcePathResolver.resolveMappingDirectory(source, mapping);
+
+            assertThat(resolved).isEqualTo(Path.of("/"));
+        }
+
+        @Test
+        void mappingFilePathWithoutDirectory_resolvesAgainstWorkingDirectory() {
+            var source = CarmlFilePath.builder()
+                    .path("data.csv")
+                    .root(Rml.MappingDirectory)
+                    .build();
             var mapping =
                     Mapping.builder().mappingFilePath(Path.of("mapping.ttl")).build();
 
             var resolved = SourcePathResolver.resolveMappingDirectory(source, mapping);
 
-            assertThat(resolved).isEqualTo(Path.of("/"));
+            assertThat(resolved).isEqualTo(Path.of("").toAbsolutePath());
         }
 
         @Test

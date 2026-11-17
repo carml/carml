@@ -86,8 +86,10 @@ public final class SourcePathResolver {
                     "No mapping file paths provided for source %s.".formatted(diagnosticName(source)));
         }
 
-        var mappingDirs =
-                mapping.getMappingFilePaths().stream().map(Path::getParent).toList();
+        // A relative mapping path such as "mapping.ttl" has no parent until it is made absolute.
+        var mappingDirs = mapping.getMappingFilePaths().stream()
+                .map(path -> path.toAbsolutePath().getParent())
+                .toList();
 
         if (mappingDirs.size() > 1) {
             throw new SourceResolverException(
