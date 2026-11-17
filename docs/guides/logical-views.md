@@ -101,6 +101,6 @@ Added to the two views above:
 with them. [Deduplication](deduplication.md) depends on them most.
 
 !!! warning "CARML trusts annotations"
-    CARML does not check an annotation against the data. A not-null annotation on the child fields of a left join
+    CARML does not check an annotation against the data, and acts on it. A not-null annotation on the child fields of a left join
     makes CARML run it as an inner join, so a row without a match is dropped. A primary key that is not unique
     lets duplicates through.

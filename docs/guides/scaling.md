@@ -6,14 +6,29 @@ the way you take the output.
 ## Pick the evaluator
 
 The [DuckDB evaluator](../concepts/evaluators.md) runs a view, joins included, as one query in an in-process
-database. The reactive evaluator streams records, but keeps the parent side of a join in memory, and keeps a source
-in memory when more than one view reads it.
+database. The reactive evaluator streams the source of a run with one triples map and no join. With more than one
+triples map, or any join, it keeps the records of every source in memory.
 
-For large CSV, JSON or SQL inputs, and for any large join, use DuckDB. In the CLI that is the default wherever DuckDB
+For large CSV or SQL inputs, and for any large join, use DuckDB. JSON has its own section below. In the CLI that is the default wherever DuckDB
 can run the view. In the library, add `carml-logical-view-duckdb` to the classpath.
 
 The `plan` command reads a mapping and recommends an evaluator per triples map. See
 [the CLI page](../getting-started/cli.md#plan-before-you-run).
+
+### Large JSON files
+
+DuckDB reads a JSON file of up to 50 MB as one value, in memory. A larger file is first copied to newline-delimited
+JSON, one record per line, and DuckDB streams that copy. With `--spill-to-disk` the copy goes where DuckDB's
+temporary files go, and to the JVM's temporary directory otherwise. Leave room there for a second copy of the file.
+
+The copy is only made when the iterator walks to an array by property names, such as `$[*]` or `$.orders[*]`, and the
+records are JSON objects. With a recursive descent (`..`), a slice or a union in the iterator, DuckDB reads the whole
+file in memory whatever its size.
+
+JSON needs more memory than its size suggests, and more than DuckDB's memory limit. A 1 GB file with nested arrays
+failed with a 256 MB limit, and completed with a 1 GB limit while the process used 5.6 GB. The reactive evaluator
+streams a JSON file only in a run of one triples map without joins. For a JSON file
+much larger than memory, split the file, or export CSV, which DuckDB spills.
 
 ## Spill to disk
 

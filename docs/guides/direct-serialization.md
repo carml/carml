@@ -52,8 +52,9 @@ These do not:
 
 Two checks need the data, so they run after the sources are opened:
 
-- Every column a term map reads must be a plain string. CSV columns are. Typed SQL columns are not, and neither are
-  JSON values that have a datatype of their own.
+- Every column a term map reads must be a plain string. CSV columns are. Typed SQL columns are not. A JSON value can
+  have a datatype of its own, which shows only per value, so a term map that reads a JSON field rules the direct
+  path out.
 - Values that go into an IRI template may only contain `A-Z`, `a-z`, `0-9`, `.`, `_`, `~` and `-`. A value typed as
   `xsd:integer` must already be in canonical form, such as `42` or `-7`.
 

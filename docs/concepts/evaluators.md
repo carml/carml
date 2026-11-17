@@ -27,15 +27,16 @@ The choice is per view. One mapping can run a CSV join in DuckDB and an XML sour
 ### In the library
 
 `logicalViewEvaluatorFactory(...)` on the builder registers an evaluator factory. Calling it switches classpath
-discovery off, so only the factories you register are used. Register every one you need, including
-`DefaultLogicalViewEvaluatorFactory` if you want the reactive evaluator as a fallback.
+discovery off, so only the factories you register are used. To keep the reactive evaluator as a fallback, also call
+`joinExecutorFactory(...)`. It adds the reactive evaluator with the mapper's functions. A
+`DefaultLogicalViewEvaluatorFactory` you construct yourself has no functions unless you pass it a registry.
 
 ```java
 try (var duckDb = new DuckDbLogicalViewEvaluatorFactory()) {
     RdfRmlMapper mapper = RdfRmlMapper.builder()
         .mapping(mapping)
         .logicalViewEvaluatorFactory(duckDb)
-        .logicalViewEvaluatorFactory(new DefaultLogicalViewEvaluatorFactory())
+        .joinExecutorFactory(JoinExecutorFactory.inMemory())
         .build();
     // run the mapping
 }

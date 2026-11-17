@@ -83,6 +83,13 @@ rml:logicalSource [ a rml:LogicalSource ;
 
 Each row is a record and references are column names. There is no iterator.
 
+An empty cell is an empty string, not a missing value. `rml:null` on the source names the strings to treat as
+missing, so that they produce no triple:
+
+```turtle
+rml:source [ a rml:RelativePathSource ; rml:path "cars.csv" ; rml:null "" ] ;
+```
+
 ## SQL databases
 
 Describe the connection as a `d2rq:Database`. Put the query in `rml:iterator`:

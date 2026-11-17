@@ -34,7 +34,8 @@ Only file targets are supported.
 ### From the CLI
 
 Nothing to configure. When a mapping declares targets, the CLI writes them. Triples without a target go to `-o`, or
-to standard output. A relative target path is resolved against the directory of the first `-m` path.
+to standard output. A relative target path is resolved against the working directory, or against the mapping's
+directory when the target has `rml:root rml:MappingDirectory`.
 
 ### From the library
 

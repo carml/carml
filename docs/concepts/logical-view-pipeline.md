@@ -34,7 +34,7 @@ For every mapping:
 - an [evaluator](evaluators.md) is chosen per view,
 - joins are run by that evaluator,
 - the [deduplication mode](../guides/deduplication.md) you set is applied,
-- the reactive evaluator reads a source once when several views or joins use it. To do that it keeps the source's
+- the reactive evaluator reads each source once. In a run with more than one triples map, or any join, it keeps the source's
   records in memory.
 
 Only for declared views that carry [structural annotations](../guides/logical-views.md#structural-annotations):
