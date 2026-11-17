@@ -1,13 +1,12 @@
-# Logical Targets
+# Logical targets
 
-With RML-IO **Logical Targets** you route generated triples to one or more outputs directly from the mapping — each
-with its own serialization, encoding, and compression. This is useful for splitting a single mapping run into multiple
-files (for example, one per dataset or graph).
+A logical target (RML-IO) sends part of the output to a file of its own, with its own format and compression. Use it
+to split one mapping run over several files.
 
 ## Declaring a target
 
-A `rml:logicalTarget` attaches to a term map (subject, predicate, object, or graph map). Triples involving that term are
-routed to the target:
+`rml:logicalTarget` goes on a subject, predicate, object or graph map. Every triple that the term map takes part in
+is written to that target.
 
 ```turtle
 @prefix rml:     <http://w3id.org/rml/> .
@@ -21,37 +20,57 @@ rml:subjectMap [
     rml:compression rml:gzip ] ] .
 ```
 
-| Property | Values |
-|----------|--------|
-| `rml:target` | a `rml:FilePath` (file target) |
-| `rml:serialization` | `formats:N-Triples` (default `formats:N-Quads`), `formats:Turtle`, `formats:TriG`, `formats:N3`, `formats:JSON-LD`, `formats:RDF_XML` |
-| `rml:compression` | `rml:gzip`, `rml:zip`, `rml:none` |
-| `rml:encoding` | `rml:UTF-8`, `rml:UTF-16` |
+| Property | Values | When omitted |
+|----------|--------|--------------|
+| `rml:target` | An `rml:FilePath` | required |
+| `rml:serialization` | `formats:N-Triples`, `formats:N-Quads`, `formats:Turtle`, `formats:TriG`, `formats:N3`, `formats:JSON-LD`, `formats:RDF_XML` | `formats:N-Quads` |
+| `rml:compression` | `rml:gzip`, `rml:zip`, `rml:none` | no compression |
+| `rml:encoding` | `rml:UTF-8`, `rml:UTF-16` | UTF-8 |
 
-!!! warning "File targets only"
-    Logical targets currently support **file** targets (`rml:FilePath`). Other target types are not yet supported.
+Only file targets are supported.
 
-## Executing targets
+## Running a mapping with targets
+
+### From the CLI
+
+Nothing to configure. When a mapping declares targets, the CLI writes them. Triples without a target go to `-o`, or
+to standard output. A relative target path is resolved against the directory of the first `-m` path.
 
 ### From the library
 
-Provide a `TargetRouter` on the builder; it receives routed statements and writes them to the declared targets. The
-router is an `AutoCloseable`, so own its lifecycle with try-with-resources:
+The library needs a `TargetRouter`, which you build from one `TargetWriter` per target:
 
 ```java
-try (TargetRouter router = /* construct a target router */) {
+Path mappingFile = Paths.get("mapping.ttl");
+Mapping mapping = Mapping.of(RDFFormat.TURTLE, mappingFile);
+
+TargetWriterFactory writerFactory = TargetWriterFactory.builder()
+    .mappingDirectoryPath(mappingFile.toAbsolutePath().getParent())
+    .build();
+
+Map<LogicalTarget, TargetWriter> writers = mapping.getTriplesMaps().stream()
+    .flatMap(triplesMap -> triplesMap.getAllLogicalTargets().stream())
+    .distinct()
+    .collect(Collectors.toMap(target -> target, target -> writerFactory.createFileWriter(
+        (FilePath) target.getTarget(),
+        target.getSerialization(),
+        target.getEncoding(),
+        target.getCompression())));
+
+try (TargetRouter router = new TargetRouter(writers, null)) {
     RdfRmlMapper mapper = RdfRmlMapper.builder()
         .mapping(mapping)
         .targetRouter(router)
         .build();
-    mapper.map().blockLast(); // routed statements are written as a side effect
+
+    mapper.map().blockLast();
 }
 ```
 
-`map()` still emits every statement once; target routing is an additional side effect, not a replacement for the output
-stream.
+The second constructor argument is a writer for triples that have no target. With `null` the router skips them.
 
-### From the CLI
+Three things to know:
 
-The [CLI](https://github.com/carml/carml-jar) builds a target router automatically when the mapping declares
-`rml:logicalTarget` — no extra flags required.
+- `map()` still emits every statement. Writing to targets happens on the side.
+- Only `map()` and `mapToModel()` write to targets. `mapToNTriplesBytes()` and `mapToNQuadsBytes()` do not.
+- The router does not close itself when the mapping completes, hence the try-with-resources.

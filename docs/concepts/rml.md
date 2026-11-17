@@ -1,16 +1,15 @@
 # RML in a nutshell
 
-[RML](https://w3id.org/rml/portal) (the RDF Mapping Language) is a declarative language for describing how structured data becomes
-RDF. It generalizes [R2RML](https://www.w3.org/TR/r2rml/) — the W3C Recommendation for relational-database-to-RDF
-mapping — to *any* structured source: JSON, XML, CSV, relational databases, and more.
+[RML](https://w3id.org/rml/portal), the RDF Mapping Language, describes how structured data becomes RDF. It
+generalizes [R2RML](https://www.w3.org/TR/r2rml/), the W3C Recommendation for mapping relational databases, to other
+sources such as JSON, XML and CSV.
 
-CARML implements the modular [RML specification](https://w3id.org/rml/portal), whose terms live in the
-`http://w3id.org/rml/` namespace (conventionally bound to the `rml:` prefix).
+RML terms live in the `http://w3id.org/rml/` namespace, usually bound to the prefix `rml:`.
 
-## The building blocks
+## Triples maps
 
-A mapping is a set of **Triples Maps**. Each Triples Map says: *iterate over this source, and for each record produce
-these triples.*
+A mapping is a set of triples maps. A triples map names a source, says how to iterate over it, and says which triples
+to produce for each record.
 
 ```turtle
 @prefix rml:  <http://w3id.org/rml/> .
@@ -18,47 +17,53 @@ these triples.*
 
 <TriplesMap1> a rml:TriplesMap ;
 
-  # 1. WHERE the data comes from, and how to iterate it
+  # where the data comes from and how to iterate over it
   rml:logicalSource [ a rml:LogicalSource ;
       rml:source [ a rml:RelativePathSource ; rml:path "student.json" ] ;
       rml:referenceFormulation rml:JSONPath ;
       rml:iterator "$.students[*]" ] ;
 
-  # 2. HOW to build the subject IRI of each record's triples
+  # the subject of each record's triples
   rml:subjectMap [ rml:template "http://example.com/{$.Name}" ] ;
 
-  # 3. WHICH predicate–object pairs to emit per record
+  # the predicate and object pairs for each record
   rml:predicateObjectMap [
       rml:predicate foaf:name ;
       rml:objectMap [ rml:reference "$.Name" ] ] .
 ```
 
-| Term | Role |
-|------|------|
-| `rml:LogicalSource` | the input (`rml:source`), how to read it (`rml:referenceFormulation`), and how to iterate (`rml:iterator`) |
-| `rml:subjectMap` | builds the subject for each record (a `rml:template`, `rml:reference`, or `rml:constant`) |
-| `rml:predicateObjectMap` | one or more predicate/object pairs to emit |
-| `rml:referenceFormulation` | the query language for references, e.g. `rml:JSONPath`, `rml:XPath`, `rml:CSV`, `rml:SQL2008Query` |
+| Term | Meaning |
+|------|---------|
+| `rml:logicalSource` | The input (`rml:source`), the query language for it (`rml:referenceFormulation`) and the iteration (`rml:iterator`). |
+| `rml:subjectMap` | How to build the subject for each record. |
+| `rml:predicateObjectMap` | One or more predicate and object pairs. |
+| `rml:referenceFormulation` | `rml:JSONPath`, `rml:XPath`, `rml:CSV`, `rml:SQL2008Query` or `rml:SQL2008Table`. |
 
 ## Term maps
 
-Subjects, predicates, objects, and graphs are all produced by **term maps**, which take one of three forms:
+Subjects, predicates, objects and graphs come from term maps. A term map gets its value in one of these ways:
 
-- `rml:constant` — a fixed value.
-- `rml:reference` — a single reference expression evaluated against the current record (e.g. a JSONPath).
-- `rml:template` — a string template mixing literal text and `{reference}` placeholders.
+- `rml:constant` is a fixed value.
+- `rml:reference` is one expression evaluated against the current record, such as a JSONPath.
+- `rml:template` is a string with `{reference}` placeholders.
+- `rml:functionExecution` calls a [function](../guides/functions.md).
 
-## Beyond the core
+## Modules
 
-RML is modular. On top of RML-Core, CARML supports:
+RML is split into modules. CARML supports these:
 
-- **[Logical Views](logical-view-pipeline.md)** (RML-LV) — declare reusable fields, nested iteration, and joins.
-- **[Functions](../guides/functions.md)** (RML-FNML) — compute term values with custom logic.
-- **[Logical Targets](../guides/targets.md)** (RML-IO) — route output to files with chosen serialization/compression.
-- **Collections & Containers** (RML-CC) — generate `rdf:List`, `rdf:Bag`, `rdf:Seq`, `rdf:Alt`.
+| Module | Adds | Guide |
+|--------|------|-------|
+| RML-Core | Triples maps and term maps | this page |
+| RML-LV | Logical views: named fields, nested iteration, joins | [Logical views](../guides/logical-views.md) |
+| RML-IO | Source descriptions and logical targets | [Data sources](../guides/sources.md), [Logical targets](../guides/targets.md) |
+| RML-FNML | Functions | [Functions](../guides/functions.md) |
+| RML-CC | `rdf:List`, `rdf:Bag`, `rdf:Seq` and `rdf:Alt` | |
 
-See [Conformance](../conformance.md) for the full support matrix.
+RML-star is not supported. [Conformance](../conformance.md) has the test results per module.
 
-!!! note "Backward compatibility"
-    CARML also reads legacy RML (`http://semweb.mmlab.be/ns/rml#`) and R2RML (`rr:`) — even mixed into the same
-    document — so existing mappings keep working. New mappings should prefer the `http://w3id.org/rml/` namespace.
+## Older mappings
+
+CARML also reads legacy RML (`http://semweb.mmlab.be/ns/rml#`) and R2RML (`rr:`), so existing mappings keep working.
+Write new mappings in the `http://w3id.org/rml/` namespace. The [vocabulary page](../reference/vocabulary.md) lists
+every namespace CARML reads.

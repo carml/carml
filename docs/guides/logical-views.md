@@ -1,18 +1,14 @@
-# Logical Views
+# Logical views
 
-A **Logical View** (`rml:LogicalView`, from RML-LV) is a declarative, relational-style description of a source. Instead
-of repeating reference expressions and reference-object joins across triples maps, you declare named **fields**, nested
-**iteration**, and **joins** once, then map over the resulting view.
-
-See [The LogicalView pipeline](../concepts/logical-view-pipeline.md) for how views fit into the engine — including the
-fact that *every* mapping is evaluated as a view, whether you declare one or not.
+A logical view (`rml:LogicalView`, from RML-LV) describes a source as a table. You name the fields once, flatten
+nested data, and join other views. Triples maps then refer to fields by name.
 
 ## Fields
 
-A view is built `rml:viewOn` a logical source (or another view), with `rml:field`s:
+A view is defined on a logical source, or on another view, with `rml:viewOn`. It has two kinds of field:
 
-- **`rml:ExpressionField`** — a named value from a reference expression.
-- **`rml:IterableField`** — a nested iteration that itself contains fields, for un-nesting arrays/sub-elements.
+- `rml:ExpressionField` is a named value, from a reference, a template, a constant or a function.
+- `rml:IterableField` is a nested iteration with fields of its own. It produces one row per nested item.
 
 ```turtle
 @prefix rml: <http://w3id.org/rml/> .
@@ -32,8 +28,8 @@ A view is built `rml:viewOn` a logical source (or another view), with `rml:field
 
 ## Mapping over a view
 
-A Triples Map references the view as its logical source and addresses fields by name (including dotted paths into
-nested iterables):
+A triples map uses the view as its logical source. References and templates use field names. A field inside an
+iterable field is addressed with a dot.
 
 ```turtle
 :personMap a rml:TriplesMap ;
@@ -46,10 +42,65 @@ nested iterables):
 
 ## Joins
 
-Views can declare joins to other views, expressed as fields of the joined view. The engine pushes joins down to the
-evaluator (a SQL `JOIN` for the DuckDB and native-SQL evaluators; an in-memory or spillable hash join for the reactive
-evaluator) and applies structural optimizations such as self-join elimination and `LEFT`→`INNER` upgrades.
+`rml:leftJoin` and `rml:innerJoin` join another view. The join names the parent view, the condition, and the parent
+fields to bring in under a new name.
 
-!!! tip "Why it matters even if you never write a view"
-    Because bare logical sources are wrapped into implicit views, the optimizations described here — join pushdown,
-    deduplication, view decomposition — apply to ordinary RML-Core mappings too.
+```turtle
+:csvSource a rml:LogicalSource ;
+  rml:source [ a rml:RelativePathSource ; rml:path "people.csv" ] ;
+  rml:referenceFormulation rml:CSV .
+
+:birthView a rml:LogicalView ;
+  rml:viewOn :csvSource ;
+  rml:field [ a rml:ExpressionField ; rml:fieldName "name" ; rml:reference "name" ] ;
+  rml:field [ a rml:ExpressionField ; rml:fieldName "birthyear" ; rml:reference "birthyear" ] .
+
+:personWithYear a rml:LogicalView ;
+  rml:viewOn :jsonSource ;
+  rml:field [ a rml:ExpressionField ; rml:fieldName "name" ; rml:reference "$.name" ] ;
+  rml:leftJoin [
+    rml:parentLogicalView :birthView ;
+    rml:joinCondition [ rml:parent "name" ; rml:child "name" ] ;
+    rml:field [ a rml:ExpressionField ; rml:fieldName "born" ; rml:reference "birthyear" ] ] .
+```
+
+A triples map on `:personWithYear` can now use `{born}`. With a left join, a row without a match keeps its own
+fields. With an inner join it is dropped.
+
+Where the join runs depends on the [evaluator](../concepts/evaluators.md): in memory for the reactive evaluator, in
+DuckDB, or in the source database for the native SQL evaluator.
+
+## Structural annotations
+
+An annotation states a fact about a view's rows that CARML cannot see for itself. CARML uses these facts to skip work.
+
+| Annotation | States |
+|------------|--------|
+| `rml:PrimaryKeyAnnotation` | The fields identify a row and are never null. |
+| `rml:UniqueAnnotation` | No two rows share these field values. |
+| `rml:NotNullAnnotation` | The fields are never null. |
+| `rml:ForeignKeyAnnotation` | The fields match `rml:targetFields` of a row in `rml:targetView`. |
+
+Added to the two views above:
+
+```turtle
+:birthView
+  rml:structuralAnnotation [
+    a rml:PrimaryKeyAnnotation ;
+    rml:onFields [ a rml:Field ; rml:fieldName "name" ] ] .
+
+:personWithYear
+  rml:structuralAnnotation [
+    a rml:ForeignKeyAnnotation ;
+    rml:onFields [ a rml:Field ; rml:fieldName "name" ] ;
+    rml:targetView :birthView ;
+    rml:targetFields [ a rml:Field ; rml:fieldName "name" ] ] .
+```
+
+[The logical view pipeline](../concepts/logical-view-pipeline.md#what-applies-to-which-mappings) lists what CARML does
+with them. [Deduplication](deduplication.md) depends on them most.
+
+!!! warning "CARML trusts annotations"
+    CARML does not check an annotation against the data. A not-null annotation on the child fields of a left join
+    makes CARML run it as an inner join, so a row without a match is dropped. A primary key that is not unique
+    lets duplicates through.

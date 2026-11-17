@@ -1,31 +1,47 @@
 # Data sources
 
-CARML resolves each `rml:LogicalSource` against a resolver selected by its `rml:referenceFormulation`. Add the matching
-module to your classpath and the resolver registers itself.
+A logical source names the data (`rml:source`), the query language (`rml:referenceFormulation`) and, for most
+formats, an iterator.
 
-| Source | `rml:referenceFormulation` | Module |
+| Format | `rml:referenceFormulation` | Module |
 |--------|----------------------------|--------|
 | JSON | `rml:JSONPath` | `carml-logical-source-resolver-jsonpath` |
 | XML | `rml:XPath` | `carml-logical-source-resolver-xpath` |
 | CSV | `rml:CSV` | `carml-logical-source-resolver-csv` |
-| SQL (MySQL, PostgreSQL) | `rml:SQL2008Query` / `rml:SQL2008Table` | `carml-logical-view-sql-mysql` / `-postgresql`, or `carml-logical-view-duckdb` |
+| SQL | `rml:SQL2008Query`, `rml:SQL2008Table` | `carml-logical-view-sql-mysql`, `carml-logical-view-sql-postgresql` or `carml-logical-view-duckdb` |
 
-!!! note "Legacy `ql:` formulations"
-    Legacy reference-formulation IRIs (`ql:JSONPath`, `ql:XPath`, `ql:CSV`) are recognized too, for backward
-    compatibility with existing mappings.
+JSON and CSV files can also be read by the DuckDB evaluator. See [Evaluators](../concepts/evaluators.md).
 
-## Where a source lives
+The legacy formulations `ql:JSONPath`, `ql:XPath`, `ql:CSV` and `ql:Rdb` are accepted too.
 
-The `rml:source` of a logical source can point at several access mechanisms:
+## Where the data is
 
-- **Relative path** — `rml:RelativePathSource` with `rml:path`, resolved against `rml:root rml:MappingDirectory` (next
-  to the mapping) or the working directory.
-- **HTTP(S)** — a URL source is fetched over HTTP.
-- **DCAT distribution** — a `dcat:Distribution` with `dcat:downloadURL` / `dcat:accessURL`.
-- **Named stream** — a `carml:Stream` supplied from code; see [Extensions](extensions.md#named-input-streams).
+| `rml:source` | Reads from |
+|--------------|------------|
+| `rml:RelativePathSource` with `rml:path` | A file. See below for what the path is relative to. |
+| `dcat:Distribution` | The `dcat:downloadURL`, or else the `dcat:accessURL`. `http`, `https` and `file` URLs work. |
+| `carml:FileSource` with `carml:url` | A URL, or a file path. A relative path is resolved like an `rml:path` without `rml:root`. |
+| `csvw:Table` | The `csvw:url`, read with the table's CSVW dialect. |
+| `d2rq:Database` | A MySQL or PostgreSQL database. |
+| `carml:Stream` | An `InputStream` you pass in. See [Extensions](extensions.md#named-input-streams). |
 
-Sources may be `gzip`- or `zip`-compressed (`rml:compression`) and declare an `rml:encoding` (`rml:UTF-8`,
-`rml:UTF-16`).
+### Relative paths
+
+`rml:root` decides what `rml:path` is relative to:
+
+- No `rml:root`, or `rml:CurrentWorkingDirectory`: the working directory.
+- `rml:MappingDirectory`: the directory of the mapping file. This needs a mapping loaded from exactly one file path.
+
+Without a base directory, an absolute `rml:path` is used as it is. In the library, `fileResolver(Path)` and
+`classPathResolver(String)` on the builder override `rml:root`, and in the CLI `-rsl` does.
+
+### Compression and encoding
+
+`rml:compression` on a source can be `rml:gzip`, `rml:zip`, `rml:targz` or `rml:tarxz`. From an archive CARML reads
+the first entry. `rml:encoding` can be `rml:UTF-8` or `rml:UTF-16`.
+
+The DuckDB evaluator reads UTF-8 files that are uncompressed, and gzip-compressed CSV files. It leaves other sources to
+the reactive evaluator, which handles all of these.
 
 ## JSON
 
@@ -45,7 +61,17 @@ rml:logicalSource [ a rml:LogicalSource ;
     rml:iterator "/bookstore/book" ] .
 ```
 
-For XML namespaces in XPath expressions, see [Extensions](extensions.md#xml-namespaces).
+To use namespace prefixes in XPath expressions, declare them on the reference formulation:
+
+```turtle
+rml:logicalSource [ a rml:LogicalSource ;
+    rml:source [ a rml:RelativePathSource ; rml:path "books.xml" ] ;
+    rml:referenceFormulation [ a rml:XPathReferenceFormulation ;
+        rml:namespace [ a rml:Namespace ;
+            rml:namespacePrefix "ex" ;
+            rml:namespaceURL "http://www.example.com/books/1.0/" ] ] ;
+    rml:iterator "/ex:bookstore/*" ] .
+```
 
 ## CSV
 
@@ -55,9 +81,11 @@ rml:logicalSource [ a rml:LogicalSource ;
     rml:referenceFormulation rml:CSV ] .
 ```
 
+Each row is a record and references are column names. There is no iterator.
+
 ## SQL databases
 
-Declare a connection with a `d2rq:Database` and reference it as the source:
+Describe the connection as a `d2rq:Database`. Put the query in `rml:iterator`:
 
 ```turtle
 @prefix rml:  <http://w3id.org/rml/> .
@@ -66,7 +94,7 @@ Declare a connection with a `d2rq:Database` and reference it as the source:
 <#Students> a rml:LogicalSource ;
   rml:source <#DB> ;
   rml:referenceFormulation rml:SQL2008Query ;
-  rml:query "SELECT name FROM student" .
+  rml:iterator "SELECT name FROM student" .
 
 <#DB> a d2rq:Database ;
   d2rq:jdbcDSN    "jdbc:postgresql://localhost:5432/db" ;
@@ -75,6 +103,10 @@ Declare a connection with a `d2rq:Database` and reference it as the source:
   d2rq:password   "" .
 ```
 
-How the query executes depends on the chosen [evaluator](../concepts/evaluators.md): the native reactive SQL evaluator
-streams results directly from the database, while the DuckDB evaluator `ATTACH`es the database. Both push joins down to
-SQL. MySQL and PostgreSQL are supported.
+With `rml:SQL2008Table`, `rml:iterator` holds a table name and CARML runs `SELECT * FROM` that table.
+
+The R2RML properties `rr:sqlQuery` and `rr:tableName` still work in legacy mappings.
+
+MySQL and PostgreSQL are supported. Which component talks to the database depends on the
+[evaluator](../concepts/evaluators.md). The native SQL evaluator sends the query, joins included, to the database.
+The DuckDB evaluator attaches the database and runs the joins itself.

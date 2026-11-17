@@ -2,8 +2,8 @@
 
 ## 1. Add dependencies
 
-CARML is published to Maven Central under the `io.carml` group. Add the engine, plus a resolver for each source format
-you map. Resolvers register themselves via `ServiceLoader` — there is no wiring code.
+CARML is published to Maven Central under the `io.carml` group. Add the engine and one resolver per source format you
+map.
 
 ```xml
 <dependency>
@@ -12,7 +12,7 @@ you map. Resolvers register themselves via `ServiceLoader` — there is no wirin
     <version>${carml.version}</version>
 </dependency>
 
-<!-- one or more source resolvers -->
+<!-- one resolver per source format -->
 <dependency>
     <groupId>io.carml</groupId>
     <artifactId>carml-logical-source-resolver-jsonpath</artifactId>
@@ -20,9 +20,14 @@ you map. Resolvers register themselves via `ServiceLoader` — there is no wirin
 </dependency>
 ```
 
-Available resolvers: `carml-logical-source-resolver-jsonpath` (JSON), `carml-logical-source-resolver-xpath` (XML),
-`carml-logical-source-resolver-csv` (CSV). Optional evaluators and interop modules are listed in
-[Scaling](../guides/scaling.md) and [Apache Jena interop](../guides/jena.md).
+| Format | Resolver module |
+|--------|-----------------|
+| JSON | `carml-logical-source-resolver-jsonpath` |
+| XML | `carml-logical-source-resolver-xpath` |
+| CSV | `carml-logical-source-resolver-csv` |
+
+Resolvers register themselves through `ServiceLoader`. Databases need an evaluator module instead of a resolver.
+See [Evaluators](../concepts/evaluators.md).
 
 ## 2. Write a mapping
 
@@ -43,11 +48,12 @@ Available resolvers: `carml-logical-source-resolver-jsonpath` (JSON), `carml-log
       rml:objectMap [ rml:reference "$.Name" ] ] .
 ```
 
-## 3. Run the mapping
+## 3. Run it
 
 ```java
 import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.model.Mapping;
+import java.nio.file.Paths;
 import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.rio.RDFFormat;
 
@@ -60,42 +66,53 @@ RdfRmlMapper mapper = RdfRmlMapper.builder()
 Model result = mapper.mapToModel();
 ```
 
-`Mapping.of(...)` records the mapping-file locations, so `rml:RelativePathSource` with `rml:root rml:MappingDirectory`
-resolves relative to the mapping file. If you already hold a `Set<TriplesMap>` (e.g. from
-`RmlMappingLoader.build().load(...)`), pass it with `.triplesMaps(...)` instead.
+`Mapping.of(RDFFormat, Path...)` remembers where the mapping file is. That is what lets
+`rml:root rml:MappingDirectory` resolve `student.json` next to the mapping. It needs exactly one mapping file. The
+`Mapping.of` overloads that take an `InputStream` or a `Model` have no file location, so use a different root with
+those.
 
-## Streaming output
+If you already have a `Set<TriplesMap>`, for example from `RmlMappingLoader.build().load(...)`, pass it with
+`.triplesMaps(...)` instead of `.mapping(...)`.
 
-`map()` returns a `Flux<Statement>` you can compose with any reactive operator:
+## Streaming the result
+
+`mapToModel()` waits for the mapping to complete and collects every statement into an in-memory RDF4J `Model`, so use
+it only for results that fit in memory.
+
+For anything larger, `map()` returns a `Flux<Statement>`:
 
 ```java
+import org.eclipse.rdf4j.model.util.ModelCollector;
+
 Flux<Statement> statements = mapper.map();
 Model result = statements.collect(ModelCollector.toModel()).block();
 ```
 
-For larger-than-memory N-Triples / N-Quads output, stream bytes straight to a sink:
+`mapToModel()` has no timeout. To add one, apply it to `map()`:
 
 ```java
-Flux<byte[]> bytes = mapper.mapToNTriplesBytes();
+// fail if the whole mapping takes longer than ten minutes
+Model withDeadline = mapper.map().collect(ModelCollector.toModel()).block(Duration.ofMinutes(10));
+
+// fail only when no statement arrives for 30 seconds, for example on a source that hangs
+Model withIdleLimit = mapper.map().timeout(Duration.ofSeconds(30)).collect(ModelCollector.toModel()).block();
 ```
 
-## Common builder options
+To write N-Triples or N-Quads without building statement objects, use the byte methods:
 
 ```java
-RdfRmlMapper.builder()
-    .mapping(mapping)
-    .baseIri("http://example.org/")              // base for relative IRIs (default http://example.org/)
-    .iriUnicodeNormalization(Form.NFC)           // default NFC
-    .fileResolver(Paths.get("/data"))            // resolve file sources under a directory
-    .classPathResolver("data")                   // resolve classpath sources under a base path
-    .addFunctions(new MyFunctions())             // register custom RML/FNML functions
-    .dedupMode(DedupMode.AUTO)                    // deduplication strategy (default AUTO)
-    .strictMode(true)                            // fail on references that never produce a value
-    .build();
+Flux<byte[]> bytes = mapper.mapToNTriplesBytes();   // or mapToNQuadsBytes()
 ```
 
-See [Configuration](../reference/configuration.md) for the full list.
+Each `byte[]` is a chunk of about 64 KB, not one line. Set
+`byteChunkSize(0)` on the builder if you need one array per line.
 
-!!! tip "Migrating from older CARML"
-    `setLogicalSourceResolver(...)` no longer exists. Resolvers, evaluators, functions, and serializers are now
-    discovered from the classpath. To exclude an auto-discovered resolver, use `excludeLogicalSourceResolver(...)`.
+## Builder options
+
+Base IRI, source locations, functions, deduplication and the rest are set on the builder. They are all listed in
+[Configuration](../reference/configuration.md).
+
+!!! note "Upgrading from an older CARML"
+    `setLogicalSourceResolver(...)` is gone. Resolvers are found on the classpath. To leave one out, call
+    `excludeLogicalSourceResolver("CsvResolver")` with the resolver's name: `CsvResolver`, `JsonPathResolver` or
+    `XPathResolver`.

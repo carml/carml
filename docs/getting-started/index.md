@@ -1,25 +1,28 @@
 # Getting started
 
-There are two ways to use CARML:
+You can use CARML in two ways:
 
-- **[As a library](library.md)** — embed the engine in your Java application and drive it from code.
-- **[From the command line](cli.md)** — run mappings with the [carml-jar](https://github.com/carml/carml-jar) CLI.
+- [As a library](library.md), from Java code.
+- [From the command line](cli.md), with the [carml-jar](https://github.com/carml/carml-jar) CLI.
 
-Both run the same engine, so the concepts and guides on this site apply equally.
+Both run the same engine, so the concepts and guides apply to either.
 
-## Prerequisites
+## Java versions
 
-| | Requirement |
-|--|--|
-| **Use CARML as a library** | Java 17+ (Java 21 if your mapping invokes FNML idlab functions at runtime) |
-| **Run the CLI** | Java 21+ |
-| **Build CARML from source** | Java 21+ (enforced by `maven-enforcer-plugin`) |
+| Use | Requirement |
+|-----|-------------|
+| CARML as a library | Java 17 or newer |
+| The CLI | Java 21 or newer |
+| Building CARML from source | Java 21 or newer |
 
-CARML targets Java 17 bytecode for library consumers. The CLI requires Java 21 (virtual-thread execution and the
-upstream `idlab-functions-java` artifact, which ships Java 21 bytecode).
+The library is compiled to Java 17 bytecode. The CLI is compiled for Java 21 and uses virtual threads.
+
+One caveat for library users: the IDLab function library
+(`be.ugent.idlab.knows:idlab-functions-java`) is compiled for Java 21, so a library user who registers it needs
+Java 21 as well. The condition functions CARML ships itself do not.
 
 ## Next steps
 
-1. Pick your path: [library](library.md) or [CLI](cli.md).
-2. Learn the model: [RML in a nutshell](../concepts/rml.md).
-3. Map your sources: [Data sources](../guides/sources.md).
+1. Follow the [library](library.md) or [CLI](cli.md) page.
+2. Read [RML in a nutshell](../concepts/rml.md) if RML is new to you.
+3. Look up your source format in [Data sources](../guides/sources.md).

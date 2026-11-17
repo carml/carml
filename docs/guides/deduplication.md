@@ -1,32 +1,36 @@
 # Deduplication
 
-A mapping can emit the same triple more than once — for example when source rows repeat, or when several triples maps
-produce overlapping output. CARML can remove these duplicates, and chooses *how hard to work at it* based on what it can
-prove about the data.
+A mapping can produce the same triple more than once: the source repeats a row, or two triples maps produce the same
+triple. CARML does not remove duplicates unless it has a reason to. The deduplication mode sets how far it goes.
 
 ## Modes
 
-Set the mode on the builder with `dedupMode(DedupMode.…)`, or on the CLI with `--dedup`:
+Set the mode with `dedupMode(DedupMode.VIEW)` on the builder or `--dedup view` on the CLI.
 
-| Mode | Behavior |
-|------|----------|
-| `AUTO` (default) | Annotation-driven. No annotations → no dedup. Primary-key or covering unique+not-null → no dedup (provably unique). Not-null on all projected fields → simple-equality dedup. Otherwise → exact dedup. Bare logical sources default to no dedup. |
-| `NONE` | Never deduplicate. Fastest, but emits duplicates. |
-| `VIEW` | Keep the no-op where data is provably unique, but escalate unannotated views to exact dedup. |
-| `FULL` | `VIEW` plus a statement-level `distinct` over the assembled output, catching cross-triples-map duplicates. Memory grows with distinct output size. |
+| Mode | Plain logical source, or view without annotations | View with [annotations](logical-views.md#structural-annotations) |
+|------|---------------------------------------------------|------------------------------|
+| `AUTO` (default) | No deduplication | Rows are deduplicated unless a key proves them distinct |
+| `NONE` | No deduplication | No deduplication |
+| `VIEW` | Rows are deduplicated | Rows are deduplicated unless a key proves them distinct |
+| `FULL` | As `VIEW`, and duplicate statements are removed from the whole output | Same |
 
-## Why annotations matter
+A key proves rows distinct when a primary key, or a unique key whose fields are not null, is among the fields the
+triples map uses.
 
-[Structural annotations](../concepts/logical-view-pipeline.md#view-level-optimizations-applied-to-every-mapping) —
-primary key, unique, not-null — let the engine *skip* deduplication where it would be wasted work. Annotating your views
-is the most effective way to keep large mappings fast.
+## Rows, not triples
 
-## Performance note
+`AUTO` and `VIEW` remove duplicate rows of a view. A row is compared on the fields the triples map uses. Two different
+rows that happen to produce the same triple both go through, and so do equal triples from two triples maps.
 
-`NONE` skips dedup bookkeeping, but every duplicate still flows through serialization. For duplicate-heavy mappings,
-`VIEW` or `FULL` can be *net faster* end-to-end, because serialization is frequently the bottleneck. Measure on
-representative data.
+Only `FULL` compares statements. It remembers every distinct statement, so its memory use grows with the size of the
+output.
 
-```console
-java -jar carml-jar-X.jar map -m mapping.ttl --dedup view
-```
+## Choosing a mode
+
+- If the output goes into a triple store, which drops duplicates anyway, `AUTO` or `NONE` is enough.
+- If you need a file without duplicates, use `FULL` when the output is small enough to hold in memory. Otherwise
+  sort and deduplicate the N-Triples file afterwards.
+- `NONE` is not always the fastest. Every duplicate still has to be serialized, so on a source with many repeated
+  rows `VIEW` can finish sooner. Measure on your own data.
+
+`VIEW` and `FULL` also switch off [direct serialization](direct-serialization.md) for most mappings.

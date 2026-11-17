@@ -1,51 +1,73 @@
-# Scaling & spill-to-disk
+# Large inputs
 
-CARML is built to map datasets larger than memory. Three levers matter: which **evaluator** runs each view, whether
-**spill-to-disk** is enabled, and the **deduplication** strategy.
+Three settings decide how CARML copes with an input that does not fit in memory: the evaluator, spill-to-disk, and
+the way you take the output.
 
-## Evaluators
+## Pick the evaluator
 
-The engine selects an [evaluator](../concepts/evaluators.md) per view. For large data, the SQL and DuckDB evaluators
-push joins and projections down to a query engine, keeping memory bounded; the reactive evaluator streams records with
-backpressure. From the CLI, `--evaluator auto|reactive|in-process-db` overrides the choice; the `plan` command
-recommends one without running the mapping.
+The [DuckDB evaluator](../concepts/evaluators.md) runs a view, joins included, as one query in an in-process
+database. The reactive evaluator streams records, but keeps the parent side of a join in memory, and keeps a source
+in memory when more than one view reads it.
 
-## Spill-to-disk
+For large CSV, JSON or SQL inputs, and for any large join, use DuckDB. In the CLI that is the default wherever DuckDB
+can run the view. In the library, add `carml-logical-view-duckdb` to the classpath.
 
-`--spill-to-disk` (CLI) keeps memory bounded for larger-than-memory workloads, with two distinct mechanisms:
+The `plan` command reads a mapping and recommends an evaluator per triples map. See
+[the CLI page](../getting-started/cli.md#plan-before-you-run).
 
-- **In-process DuckDB evaluator** — switches from an in-memory database to an **on-disk** database, with memory and
-  thread count auto-tuned to the host. `--in-process-db-memory=<4GB|512MB>` overrides the buffer-pool limit.
-- **Reactive evaluator** — routes large joins through a spillable DuckDB hash join. Below
-  `--reactive-spill-threshold` (default `50000` parent rows) it uses a fast in-memory probe; above it, the join spills
-  to disk.
+## Spill to disk
+
+### CLI
 
 ```console
-java -jar carml-jar-X.jar map -m mapping.ttl --spill-to-disk
+java -jar carml-jar-X.jar map -m mapping.ttl -o out.nq --spill-to-disk
 ```
 
-!!! tip "Docker"
-    When running in a container, mount a volume at `/carml-spill` so the on-disk database and spill files have room:
-    `docker run -v /tmp/carml-spill:/carml-spill carml map --spill-to-disk -m mapping.ttl`.
+`--spill-to-disk` changes both evaluators:
+
+- **DuckDB** uses a database file instead of memory, and sets its memory limit and thread count from what the machine
+  has free. `--in-process-db-memory=4GB` sets the memory limit yourself.
+- **Reactive** runs a join in DuckDB once the parent side has more than `--reactive-spill-threshold` rows. The
+  default is 50000. Smaller joins stay in memory. This applies with `-E auto` and `-E reactive`.
+
+Both options are ignored without `--spill-to-disk`.
+
+The database file and the reactive join data go to the JVM's temporary directory. DuckDB's own temporary files go to
+`/carml-spill` when that directory exists, as it does in the Docker image, and next to the database file otherwise.
+In a container, give both places enough room. With an image built from the
+[carml-jar Dockerfile](https://github.com/carml/carml-jar/blob/main/Dockerfile), whose working directory is `/data`:
+
+```console
+docker run -v "$PWD":/data -v /big/disk:/carml-spill carml map --spill-to-disk -m mapping.ttl -o out.nq
+```
+
+### Library
+
+```java
+try (var duckDb = DuckDbLogicalViewEvaluatorFactory.createOnDisk()) {
+    RdfRmlMapper mapper = RdfRmlMapper.builder()
+        .mapping(mapping)
+        .logicalViewEvaluatorFactory(duckDb)
+        .joinExecutorFactory(new DuckDbJoinExecutorFactory(50_000, true, spillDirectory))
+        .build();
+    // run the mapping
+}
+```
+
+`DuckDbLogicalViewEvaluatorFactory` is in `carml-logical-view-duckdb`. `DuckDbJoinExecutorFactory` is in
+`carml-logical-view-join-duckdb`. Its arguments are the row threshold, whether to spill to a file, and the directory
+for that file. Registering either one switches off classpath discovery of evaluators. With both registered as above,
+DuckDB takes the views it can run and the reactive evaluator, with the spillable join, takes the rest.
+
+## Take the output as a stream
+
+- In the library, use `map()` or the byte methods, not `mapToModel()`. See
+  [Streaming the result](../getting-started/library.md#streaming-the-result).
+- In the CLI, write N-Triples or N-Quads. `-P` (pretty printing) collects the whole output in memory first.
+- For eligible mappings the CLI skips the engine and lets DuckDB write the file. See
+  [Direct serialization](direct-serialization.md).
 
 ## Deduplication
 
-Mappings often produce duplicate triples (repeated source rows, or multiple triples maps emitting the same triple).
-CARML's deduplication is **annotation-driven by default** — it skips dedup where structural annotations prove the data
-is unique. See [Deduplication](deduplication.md) for the modes and how to choose one.
-
-## From the library
-
-The same controls are available on the builder:
-
-```java
-RdfRmlMapper.builder()
-    .mapping(mapping)
-    .dedupMode(DedupMode.AUTO)
-    .logicalViewEvaluatorFactory(/* force a specific evaluator */)
-    .joinExecutorFactory(/* e.g. a spillable DuckDB join executor */)
-    .build();
-```
-
-For tuning methodology and benchmarks, prefer measuring on representative hardware — see the project's benchmark
-suites.
+`--dedup full` keeps every distinct statement in memory. On large outputs, prefer annotations on your views or
+deduplicating the output file afterwards. See [Deduplication](deduplication.md).

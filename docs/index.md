@@ -1,41 +1,46 @@
+![carml](assets/carml-logo.png#only-light){ width="340" }
+
 # CARML
 
-**A reactive RML engine for turning structured data into RDF.**
-
-CARML transforms JSON, XML, CSV, and SQL sources into RDF, as declared in an [RML](https://w3id.org/rml/portal) mapping. It
-implements the modular [RML specification](https://w3id.org/rml/portal) and stays backward compatible with legacy RML and
-[R2RML](https://www.w3.org/TR/r2rml/).
+CARML turns JSON, XML and CSV files and relational databases into RDF, following an
+[RML](https://w3id.org/rml/portal) mapping. It is a
+Java library, and [carml-jar](https://github.com/carml/carml-jar) is a command-line tool that runs the same engine.
 
 <div class="grid cards" markdown>
 
 - :material-rocket-launch: **[Getting started](getting-started/index.md)**
-  Add CARML to your project and run your first mapping in minutes.
 
-- :material-sitemap: **[Concepts](concepts/logical-view-pipeline.md)**
-  Understand the unified LogicalView pipeline and how evaluators are chosen.
+    Add CARML to a project, or run a mapping from the shell.
+
+- :material-sitemap: **[Concepts](concepts/rml.md)**
+
+    How RML works, and how CARML evaluates a mapping.
 
 - :material-book-open-variant: **[Guides](guides/sources.md)**
-  Map every source type, call functions, route to targets, and scale up.
+
+    Sources, logical views, functions, targets, and large inputs.
 
 - :material-cog: **[Reference](reference/configuration.md)**
-  Configuration options, vocabularies, and the Javadoc API.
+
+    Builder options, CLI options, namespaces, Javadoc.
 
 </div>
 
-## Why CARML
+## What CARML does
 
-- **Reactive & streaming** — pipelines are built on [Project Reactor](https://projectreactor.io/), so mappings stream
-  with backpressure instead of materializing everything in memory.
-- **One unified pipeline** — every mapping is evaluated as a *Logical View*, so structural optimizations (join
-  pushdown, deduplication, view decomposition) apply to *all* mappings, not just explicit views.
-- **Pluggable evaluators** — the engine selects the best execution strategy per view: a reactive streaming evaluator, a
-  native reactive SQL evaluator, or an in-process [DuckDB](https://duckdb.org/) evaluator — with optional
-  spill-to-disk for larger-than-memory workloads.
-- **Standards-tracking** — covers RML-Core, RML-LV, RML-IO, RML-FNML, and RML-CC. See [Conformance](conformance.md).
-- **Classpath-driven** — resolvers, evaluators, functions, and serializers are discovered via Java's `ServiceLoader`.
-  You choose capabilities by adding modules, not by writing wiring code.
+- It implements the RML modules Core, LV, IO, FNML and CC. Mappings written in legacy RML or
+  [R2RML](https://www.w3.org/TR/r2rml/) still load. See [Conformance](conformance.md).
+- `map()` returns a [Project Reactor](https://projectreactor.io/) `Flux<Statement>`, so statements stream with
+  backpressure and the result never has to fit in memory.
+- Every mapping is evaluated as a [logical view](concepts/logical-view-pipeline.md). Per view, CARML picks one of three
+  [evaluators](concepts/evaluators.md): the reactive evaluator, which streams records, one that sends SQL to MySQL or
+  PostgreSQL, and one that runs the view in an in-process [DuckDB](https://duckdb.org/) database.
+- Source resolvers, evaluators, functions and serializers are found through Java's `ServiceLoader`. You add a
+  capability by adding its module to the classpath.
 
-## A 30-second taste
+## Example
+
+A mapping:
 
 ```turtle
 @prefix rml:  <http://w3id.org/rml/> .
@@ -52,6 +57,8 @@ implements the modular [RML specification](https://w3id.org/rml/portal) and stay
       rml:objectMap [ rml:reference "$.Name" ] ] .
 ```
 
+Running it from Java:
+
 ```java
 Mapping mapping = Mapping.of(RDFFormat.TURTLE, Paths.get("mapping.ttl"));
 
@@ -62,12 +69,11 @@ RdfRmlMapper mapper = RdfRmlMapper.builder()
 Model result = mapper.mapToModel();
 ```
 
-## Library or CLI?
+Or from the shell:
 
-CARML is both a **Java library** (embed it in your application) and a **command-line tool**
-([carml-jar](https://github.com/carml/carml-jar)) for running mappings from the shell. The CLI is a thin front end
-over the same engine — everything on this site applies to both. See [Getting started](getting-started/index.md).
+```console
+java -jar carml-jar-X.jar map -m mapping.ttl -of ttl
+```
 
-!!! question "New to RML?"
-    Start with [RML in a nutshell](concepts/rml.md). For questions about the RML language itself, the
-    [kg-construct/rml-questions](https://github.com/kg-construct/rml-questions) repository is the place to ask.
+New to RML? Read [RML in a nutshell](concepts/rml.md). Questions about the language itself are best asked at
+[kg-construct/rml-questions](https://github.com/kg-construct/rml-questions).

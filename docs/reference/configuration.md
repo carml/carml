@@ -1,76 +1,96 @@
 # Configuration
 
-This page summarizes the library `RdfRmlMapper.Builder` options and points to the CLI flags. For full method
-signatures, see the [Javadoc](api.md).
-
-## Builder options
+The options of `RdfRmlMapper.builder()` and the methods that run a mapping. For the CLI, see the
+[CLI reference](cli.md).
 
 ```java
 RdfRmlMapper mapper = RdfRmlMapper.builder()
-    // ... options ...
+    .mapping(mapping)
+    // options
     .build();
 ```
 
-### Mappings (one required)
+## Builder options
 
-| Method | Description |
-|--------|-------------|
-| `mapping(Mapping)` | Preferred. Carries triples maps *and* mapping-file paths so `rml:RelativePathSource` resolves correctly. |
-| `triplesMaps(Set<TriplesMap>)` | Supply triples maps directly (e.g. from `RmlMappingLoader`). |
+### Mapping
 
-### Term generation
+One of the two is required.
 
-| Method | Default | Description |
-|--------|---------|-------------|
-| `baseIri(String\|IRI)` | `http://example.org/` | Base for relative IRIs in the output. |
-| `iriUnicodeNormalization(Form)` | `NFC` | Unicode normalization form for generated IRIs. |
-| `iriUpperCasePercentEncoding(boolean)` | `true` | Casing of hex digits in IRI percent-encoding. |
-| `valueFactorySupplier(Supplier<ValueFactory>)` | interning factory | Custom RDF4J value factory. |
+| Method | Meaning |
+|--------|---------|
+| `mapping(Mapping)` | The triples maps and the location of the mapping file, which `rml:MappingDirectory` needs. Wins when both are set. |
+| `triplesMaps(Set<TriplesMap>)` | Triples maps only, for example from `RmlMappingLoader`. |
 
-### Sources & resolvers
+### Terms
 
-| Method | Description |
-|--------|-------------|
-| `fileResolver(Path)` | Resolve file sources relative to a directory. |
-| `classPathResolver(String)` | Resolve classpath sources relative to a base path. |
-| `sourceResolver(SourceResolver<?>)` | Add a custom byte-source resolver. |
-| `excludeLogicalSourceResolver(String\|Set<String>)` | Opt a classpath-discovered resolver out. |
+| Method | Default | Meaning |
+|--------|---------|---------|
+| `baseIri(String)`, `baseIri(IRI)` | `http://example.org/` | The base for relative IRIs. `rml:baseIRI` on a triples map overrides it. |
+| `iriUnicodeNormalization(Normalizer.Form)` | `NFC` | Unicode normalization of generated IRIs. |
+| `iriUpperCasePercentEncoding(boolean)` | `true` | Upper-case hex digits in percent-encoding. |
+| `valueFactorySupplier(Supplier<ValueFactory>)` | an interning factory | The RDF4J value factory that creates the terms. |
 
-### Execution semantics
+CARML always rejects an invalid language tag, an IRI that is invalid even after the base IRI is applied, and an
+`rml:UnsafeIRI` that contains `<`, `>`, `"`, `\` or a control character. It does not check that a literal fits its
+datatype. For that, pass RDF4J's `ValidatingValueFactory::new` as the value factory.
 
-| Method | Default | Description |
-|--------|---------|-------------|
-| `strictMode(boolean)` | `false` | Fail if a reference never produces a value across all records. |
-| `dedupMode(DedupMode)` | `AUTO` | Deduplication strategy — see [Deduplication](../guides/deduplication.md). |
-| `limit(long)` | unlimited | Cap the number of generated statements. |
-| `allowMultipleSubjectMaps(boolean)` | — | Permit multiple subject maps per triples map. |
+### Sources
 
-### Evaluators, joins & functions
+| Method | Meaning |
+|--------|---------|
+| `fileResolver(Path)` | Resolve file sources against this directory. Overrides `rml:root`. |
+| `classPathResolver(String)` | Resolve file sources on the classpath, under this path. Overrides `rml:root`. |
+| `sourceResolver(SourceResolver<?>)` | Add your own source resolver. |
+| `excludeLogicalSourceResolver(String)` | Leave out a resolver found on the classpath: `CsvResolver`, `JsonPathResolver` or `XPathResolver`. |
 
-| Method | Description |
-|--------|-------------|
-| `logicalViewEvaluatorFactory(...)` | Force a specific evaluator instead of automatic selection. |
-| `joinExecutorFactory(...)` | Swap the reactive join executor (e.g. a spillable DuckDB join). |
-| `addFunctions(Object...)` / `addFunctionClasses(String...)` / `addFunctionDescriptions(...)` / `function(...)` / `functionRegistry(...)` | Register functions — see [Functions](../guides/functions.md). |
+### Execution
 
-### Output routing & observation
+| Method | Default | Meaning |
+|--------|---------|---------|
+| `dedupMode(DedupMode)` | `AUTO` | See [Deduplication](../guides/deduplication.md). |
+| `limit(long)` | no limit | Process at most this many rows per view. |
+| `allowMultipleSubjectMaps(boolean)` | `false` | Accept a triples map with more than one subject map. |
+| `strictMode(boolean)` | `false` | Fail the run when a reference never produced a value across all records. Without it, a reference to a field that does not exist in a view still fails. |
+| `byteChunkSize(int)` | `65536` | The chunk size of the byte methods. `0` gives one array per line. |
 
-| Method | Description |
-|--------|-------------|
-| `targetRouter(TargetRouter)` | Route output to declared [logical targets](../guides/targets.md). |
-| `observer(MappingExecutionObserver)` | Attach an [observer](../guides/observability.md) (composable). |
+### Evaluators
 
-## Terminal methods
+| Method | Meaning |
+|--------|---------|
+| `logicalViewEvaluatorFactory(LogicalViewEvaluatorFactory)` | Register an [evaluator](../concepts/evaluators.md#in-the-library). Repeatable. Switches classpath discovery off. |
+| `joinExecutorFactory(JoinExecutorFactory)` | Replace the reactive evaluator's in-memory join. Switches classpath discovery off. |
+
+### Functions
+
+See [Functions](../guides/functions.md).
+
+| Method | Meaning |
+|--------|---------|
+| `addFunctionDescriptions(InputStream, RDFFormat)`, `addFunctionDescriptions(Model)` | Register FnO descriptions. |
+| `function(String)` | Start defining a function with a lambda. |
+| `addFunctions(Object...)` | Register objects with `@RmlFunction` methods. |
+| `addFunctionClasses(String...)` | The same, by class name. |
+| `functionRegistry(FunctionRegistry)` | Use your own registry. |
+
+### Output and observers
+
+| Method | Meaning |
+|--------|---------|
+| `targetRouter(TargetRouter)` | Write to [logical targets](../guides/targets.md). |
+| `observer(MappingExecutionObserver)` | Add an [observer](../guides/observability.md). Repeatable. |
+
+## Running a mapping
 
 | Method | Returns | Notes |
 |--------|---------|-------|
-| `map(...)` | `Flux<Statement>` | Streaming; overloads accept `InputStream`, named streams, and a triples-map filter. |
-| `mapToModel(...)` | `Model` | Collects and **blocks**. |
-| `mapToNTriplesBytes()` / `mapToNQuadsBytes()` | `Flux<byte[]>` | Byte-level streaming for large output. |
-| `mapRecord(...)` | `Flux<Statement>` | Map a single in-memory record. |
+| `map()` | `Flux<Statement>` | Streams. |
+| `mapToModel()` | `Model` | Blocks until the mapping completes and holds the whole result in memory. |
+| `mapToNTriplesBytes()`, `mapToNQuadsBytes()` | `Flux<byte[]>` | Serialized output in chunks. |
+| `mapRecord(record, Class)` | `Flux<Statement>` | Maps one record you pass in. The mapping must have a single source. |
+| `tryMapDirectToFile(Path, OutputFormat)` | `DirectSerializationOutcome` | See [Direct serialization](../guides/direct-serialization.md#from-the-library). |
 
-## CLI flags
+`map` and `mapToModel` have overloads that take:
 
-The CLI surfaces the scaling controls directly: `--evaluator`, `--spill-to-disk`, `--in-process-db-memory`,
-`--reactive-spill-threshold`, `--dedup`, `--metrics`, plus output/prefix options and the `plan` command. See the
-[carml-jar README](https://github.com/carml/carml-jar#usage).
+- an `InputStream` for the unnamed [stream source](../guides/extensions.md#named-input-streams),
+- a `Map<String, InputStream>` for named stream sources,
+- a `Set<TriplesMap>` to run only those triples maps.

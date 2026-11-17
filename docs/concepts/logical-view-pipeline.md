@@ -1,60 +1,50 @@
-# The LogicalView pipeline
+# The logical view pipeline
 
-CARML's defining architectural choice is that **every mapping is evaluated as a Logical View.** There is no separate
-"simple" and "view" code path. This unification is what lets the engine apply the same structural optimizations — join
-pushdown, deduplication, view decomposition — to *all* mappings.
+CARML evaluates every mapping as a logical view. There is one code path, whether or not the mapping declares a view.
 
-## What is a Logical View?
+## Explicit and implicit views
 
-A [Logical View](../guides/logical-views.md) (`rml:LogicalView`) is a declarative, relational-style description of a
-source: a set of named **fields**, optional nested **iteration**, and **joins** to other views. A Triples Map can use a
-Logical View directly as its `rml:logicalSource`.
+A [logical view](../guides/logical-views.md) (`rml:LogicalView`) describes a source as a table: named fields, nested
+iteration, and joins to other views. A triples map can use one as its `rml:logicalSource`.
 
-But you don't have to write one. When a Triples Map uses a bare `rml:LogicalSource`, CARML **wraps it into a synthetic
-Logical View** automatically — each referenced expression becomes a field, and each joining `rml:RefObjectMap` becomes a
-left join. Either way, the engine ends up with an *effective view* to evaluate.
+When a triples map uses a plain `rml:LogicalSource` instead, CARML builds the view for it:
+
+- each reference expression the triples map uses becomes a field with the same name,
+- each `rml:parentTriplesMap` with a join condition becomes a left join.
 
 ```mermaid
 flowchart TD
-    A[Set of TriplesMaps] --> B{logicalSource type?}
-    B -- "explicit rml:LogicalView" --> C[resolveExplicit]
-    B -- "bare rml:LogicalSource" --> D[resolveImplicit<br/>ImplicitViewFactory.wrap]
-    C --> E[ResolvedMapping<br/>effectiveView : LogicalView]
+    A[Triples maps] --> B{logical source is a view?}
+    B -- yes --> C[use the declared view]
+    B -- no --> D[build a view from the logical source]
+    C --> E[evaluator, chosen per view]
     D --> E
-    E --> F[LogicalViewEvaluator<br/>selected per view]
-    F --> G[Flux&lt;ViewIteration&gt;]
-    G --> H[RDF term generation]
-    H --> I[Flux&lt;Statement&gt;]
+    E --> F[view rows]
+    F --> G[RDF terms]
+    G --> H["Flux&lt;Statement&gt;"]
 ```
 
-## How resolution works
+Before evaluation CARML orders the triples maps so that a parent comes before the maps that refer to it. A cycle of
+`rml:parentTriplesMap` references is an error.
 
-The `MappingResolver` turns a set of Triples Maps into evaluable `ResolvedMapping`s:
+## What applies to which mappings
 
-1. **Dependency ordering** — build a graph from `rml:RefObjectMap` parent links, check for cycles, and topologically
-   sort so parents are available to their children.
-2. **Resolve each map** to an *effective view*:
-   - **Explicit** (`resolveExplicit`) — validate the declared view, eliminate redundant self-joins, record field
-     provenance, and run view decomposition.
-   - **Implicit** (`resolveImplicit`) — `ImplicitViewFactory.wrap(...)` derives a view from the bare logical source:
-     references become `ExpressionField`s, joining ref-object maps become left joins.
-3. **Emit `ResolvedMapping`s** carrying the original Triples Map, the `effectiveView`, field origins, and dependency
-   information.
+For every mapping:
 
-## View-level optimizations (applied to every mapping)
+- an [evaluator](evaluators.md) is chosen per view,
+- joins are run by that evaluator,
+- the [deduplication mode](../guides/deduplication.md) you set is applied,
+- the reactive evaluator reads a source once when several views or joins use it. To do that it keeps the source's
+  records in memory.
 
-Because all mappings become views, these optimizations are universal:
+Only for declared views that carry [structural annotations](../guides/logical-views.md#structural-annotations):
 
-- **Structural annotations** — primary-key, unique, not-null, and foreign-key annotations drive smarter execution
-  (e.g. skipping deduplication where the data is provably unique, upgrading `LEFT` joins to `INNER`).
-- **View decomposition** — a Triples Map's predicate-object maps are split into groups by their functional
-  dependencies, each evaluated with a narrower projection and `DISTINCT`, eliminating duplicate triples from
-  over-determined fields.
-- **Self-join elimination** — a join back to the same source on a key with a uniqueness guarantee is inlined as fields
-  instead of executed.
-- **Shared source caching** — a source referenced by multiple views or join parents is parsed at most once.
+- **Skipping deduplication.** A primary key, or a unique key whose fields are not null, proves that rows are distinct.
+- **Left join to inner join.** This happens when a not-null annotation covers the child's join fields.
+- **Join removal.** A join is dropped when a foreign key guarantees the parent exists and no field of the join is used.
+- **Self-join removal.** A join between two views on the same logical source, on fields that are a key of the parent,
+  is replaced by reading the fields from the same row.
+- **View decomposition.** Predicate-object maps are grouped by the key that determines their fields, and each group is
+  evaluated over only the fields it needs.
 
-## Evaluators
-
-The effective view is handed to a `LogicalViewEvaluator`, chosen per view by capability match. See
-[Evaluators & selection](evaluators.md) for how the reactive, native-SQL, and DuckDB evaluators are picked.
+A view that CARML builds from a plain logical source has no annotations, so none of the second list applies to it.

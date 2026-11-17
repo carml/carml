@@ -1,49 +1,60 @@
-# Evaluators & selection
+# Evaluators
 
-Once a mapping is resolved into an effective [Logical View](logical-view-pipeline.md), CARML evaluates it with a
-**`LogicalViewEvaluator`**. Multiple evaluators are available, and the engine picks the best one **per view**.
+An evaluator turns a [logical view](logical-view-pipeline.md) into rows. CARML has three, and picks one per view.
 
-## The available evaluators
+| Evaluator | Add this module | How it runs a view |
+|-----------|-----------------|--------------------|
+| Reactive | `carml-logical-view` (comes with `carml-engine`) | Reads records with a source resolver and streams them. Joins run in memory. |
+| Native SQL | `carml-logical-view-sql-mysql` or `carml-logical-view-sql-postgresql` | Sends one SQL query, joins included, to the database and streams the result. |
+| DuckDB | `carml-logical-view-duckdb` | Compiles the view to one query in an in-process [DuckDB](https://duckdb.org/) database. |
 
-| Evaluator | Module | Strategy |
-|-----------|--------|----------|
-| **Reactive** (default) | `carml-logical-view` | Streams records with Project Reactor; in-memory joins, optional disk spill |
-| **Native reactive SQL** | `carml-logical-view-sql-mysql` / `-postgresql` | Pushes the whole view down to the source DB over a reactive Vert.x SQL client; cursor-streamed |
-| **In-process DuckDB** | `carml-logical-view-duckdb` | Compiles the view to a single DuckDB SQL query over JSON/CSV/attached SQL |
+## How one is picked
 
-The reactive evaluator is the universal fallback and works for any source. The SQL and DuckDB evaluators are added by
-putting their modules on the classpath.
+Each evaluator on the classpath scores a view, and the highest score wins.
 
-## How selection works
+- **Native SQL** scores highest. It takes a view when every source in it, joined views included, is the same MySQL or
+  PostgreSQL database.
+- **DuckDB** comes next. It takes a view when every source in it is a JSON file, a CSV file, or a MySQL or PostgreSQL
+  database, and the view compiles to SQL. It declines XML, `carml:Stream` sources, compressed JSON, zip, tar and
+  UTF-16 files, and views that use a function in a field or a join condition.
+- **Reactive** accepts every view with the lowest score, so it takes whatever the others decline. It can read JSON,
+  XML, CSV and streams. It has no SQL resolver, so a SQL view needs one of the other two.
 
-Each evaluator factory inspects a view and reports a **match score** (no match, weak, or strong). The engine selects
-the **highest-scoring** evaluator for that view:
+The choice is per view. One mapping can run a CSV join in DuckDB and an XML source in the reactive evaluator.
 
-- **Native reactive SQL** matches strongly when *all* of a view's sources are the *same* SQL database — so it wins for
-  pure single-database views.
-- **DuckDB** matches when all sources are DuckDB-compatible (JSON, CSV, or attachable SQL).
-- **Reactive default** weakly matches everything, so it always provides a fallback (e.g. for XML or named streams,
-  which the SQL/DuckDB evaluators decline).
+## Choosing yourself
 
-Because selection is per view, a single mapping can mix evaluators — for instance, a DuckDB-evaluated CSV join
-alongside a reactively-evaluated XML source.
+### In the library
 
-## Forcing a strategy
+`logicalViewEvaluatorFactory(...)` on the builder registers an evaluator factory. Calling it switches classpath
+discovery off, so only the factories you register are used. Register every one you need, including
+`DefaultLogicalViewEvaluatorFactory` if you want the reactive evaluator as a fallback.
 
-From the **CLI**, `--evaluator` overrides automatic selection:
+```java
+try (var duckDb = new DuckDbLogicalViewEvaluatorFactory()) {
+    RdfRmlMapper mapper = RdfRmlMapper.builder()
+        .mapping(mapping)
+        .logicalViewEvaluatorFactory(duckDb)
+        .logicalViewEvaluatorFactory(new DefaultLogicalViewEvaluatorFactory())
+        .build();
+    // run the mapping
+}
+```
 
-| Mode | Behavior |
-|------|----------|
-| `auto` (default) | per-view selection as described above |
-| `reactive` | force the reactive evaluator for all views |
-| `in-process-db` | force the DuckDB evaluator for all views |
+The DuckDB factory owns a database connection, so close it when you are done.
 
-From the **library**, supply your own `logicalViewEvaluatorFactory(...)` (and, for the reactive evaluator's joins, a
-`joinExecutorFactory(...)`) on the builder.
+`joinExecutorFactory(...)` replaces the reactive evaluator's in-memory join. It also switches discovery off. See
+[Large inputs](../guides/scaling.md).
 
-!!! info "CLI vs library: SQL sources"
-    The native reactive SQL evaluators ship as library modules. The packaged CLI reaches SQL databases through the
-    DuckDB evaluator's `ATTACH` mechanism rather than the native reactive-SQL path. Both produce the same RDF; they
-    differ in execution engine.
+### In the CLI
 
-Next: see [Scaling & spill-to-disk](../guides/scaling.md) for tuning these evaluators on large data.
+`-E` or `--evaluator` takes one of three values:
+
+| Value | Effect |
+|-------|--------|
+| `auto` (default) | DuckDB where it can run the view, the reactive evaluator for the rest. |
+| `reactive` | The reactive evaluator for every view. |
+| `in-process-db` | DuckDB for every view. A view DuckDB declines, such as an XML source, fails the run. |
+
+The CLI does not include the native SQL evaluator. It reads MySQL and PostgreSQL through DuckDB, so `-E reactive`
+cannot be used with a SQL source.

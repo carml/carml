@@ -1,12 +1,11 @@
 # Extensions
 
-CARML adds a couple of practical capabilities on top of the RML spec, using the `carml:` namespace
-(`http://carml.taxonic.com/carml/`). The ontology lives in
+CARML adds two things to RML, in the `carml:` namespace (`http://carml.taxonic.com/carml/`). The terms are defined in
 [`carml.ttl`](https://github.com/carml/carml/blob/main/carml.ttl).
 
 ## Named input streams
 
-When you want to map an in-memory stream instead of a file, declare a `carml:Stream` source:
+To map data from an `InputStream` instead of a file, use a `carml:Stream` source:
 
 ```turtle
 @prefix rml:   <http://w3id.org/rml/> .
@@ -18,19 +17,23 @@ When you want to map an in-memory stream instead of a file, declare a `carml:Str
   rml:iterator "$" .
 ```
 
-Supply the streams by name at runtime:
+Pass the streams by name when you run the mapping:
 
 ```java
 mapper.map(Map.of("stream-A", inputStreamA));
 ```
 
-For a single unnamed stream, omit `carml:streamName` and use the constant `RmlMapper.DEFAULT_STREAM_NAME`. You can mix
-named and unnamed streams in one call. On the CLI, `stdin` is available as the default unnamed stream.
+A `carml:Stream` without a `carml:streamName` is the unnamed stream. Pass it with `mapper.map(inputStream)`, or under
+the name `RmlMapper.DEFAULT_STREAM_NAME` together with named streams.
 
-## XML namespaces
+Stream sources are read by the reactive evaluator only.
 
-Most XPath engines need namespaces registered to resolve qualified names. Declare them on the source with
-`carml:declaresNamespace` so they're available in your XPath expressions:
+In the CLI, standard input is the unnamed stream. See [the CLI page](../getting-started/cli.md#reading-standard-input).
+
+## XML namespaces on a source
+
+RML has its own way to declare namespaces for XPath, shown in [Data sources](sources.md#xml). CARML's older
+`carml:declaresNamespace` still works, on a file source or a stream:
 
 ```turtle
 @prefix rml:   <http://w3id.org/rml/> .
@@ -38,12 +41,10 @@ Most XPath engines need namespaces registered to resolve qualified names. Declar
 
 rml:logicalSource [ a rml:LogicalSource ;
   rml:source [
-    a carml:Stream ;            # or carml:XmlDocument for a file source
+    a carml:Stream ;
     carml:declaresNamespace [
       carml:namespacePrefix "ex" ;
       carml:namespaceName "http://www.example.com/books/1.0/" ] ] ;
   rml:referenceFormulation rml:XPath ;
   rml:iterator "/ex:bookstore/*" ] .
 ```
-
-A `carml:XmlDocument` file source can also point at a location with `carml:url`.

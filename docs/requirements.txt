@@ -1,6 +1,7 @@
 # Documentation toolchain for the CARML site (Material for MkDocs).
 # Install locally with:  pip install -r docs/requirements.txt
 # Preview locally with:  mkdocs serve
+mkdocs>=1.6,<2
 mkdocs-material>=9.5,<10
 pymdown-extensions>=10,<11
 # Used by the CI workflow for versioned ("latest" / per-release) deploys.
