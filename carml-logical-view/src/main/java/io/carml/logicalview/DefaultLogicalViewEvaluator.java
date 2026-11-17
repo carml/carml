@@ -63,6 +63,15 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
 
     private record ExprEvalWithDatatypeMapper(ExpressionEvaluation exprEval, DatatypeMapper datatypeMapper) {}
 
+    /**
+     * What a reference formulation's resolver needs to read one record. Kept together because a
+     * record nested in an iterable field needs both: the root record's datatype mapper evaluates a
+     * nested field's reference against the root record, where it matches nothing.
+     */
+    private record RecordFactories(
+            LogicalSourceResolver.ExpressionEvaluationFactory<Object> expressionEvaluationFactory,
+            LogicalSourceResolver.DatatypeMapperFactory<Object> datatypeMapperFactory) {}
+
     private record JoinOptimizations(boolean singleMatch, boolean eliminate, boolean effectiveInnerJoin) {}
 
     private record JoinContext(
@@ -78,8 +87,8 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
      * are threaded through {@code evaluateView} and {@code resolveExpressionEvaluations}.
      */
     private record EvaluationPipeline(
-            Map<ReferenceFormulation, LogicalSourceResolver.ExpressionEvaluationFactory<Object>> factoryCache,
-            Function<ReferenceFormulation, LogicalSourceResolver.ExpressionEvaluationFactory<Object>> factoryResolver,
+            Map<ReferenceFormulation, RecordFactories> factoryCache,
+            Function<ReferenceFormulation, RecordFactories> factoryResolver,
             Function<ReferenceFormulation, Optional<Function<String, List<Object>>>> inlineRecordParserResolver,
             SourceRecordCache recordCache,
             Map<Source, Set<LogicalSource>> logicalSourcesPerSource,
@@ -88,7 +97,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
     private record FieldEvaluationContext(
             ReferenceFormulation currentRefForm,
             DatatypeMapper datatypeMapper,
-            Function<ReferenceFormulation, LogicalSourceResolver.ExpressionEvaluationFactory<Object>> factoryResolver,
+            Function<ReferenceFormulation, RecordFactories> factoryResolver,
             Function<ReferenceFormulation, Optional<Function<String, List<Object>>>> inlineRecordParserResolver,
             ExpressionMapEvaluator expressionMapValueEvaluator) {}
 
@@ -177,12 +186,10 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         // HashMap permits null keys, which is needed when rootRefForm is null.
         // Thread-safe: flatMapIterable processes elements sequentially, and all factory
         // resolution happens synchronously inside its lambda.
-        var factoryCache =
-                new HashMap<ReferenceFormulation, LogicalSourceResolver.ExpressionEvaluationFactory<Object>>();
+        var factoryCache = new HashMap<ReferenceFormulation, RecordFactories>();
 
-        Function<ReferenceFormulation, LogicalSourceResolver.ExpressionEvaluationFactory<Object>> factoryResolver =
-                refForm ->
-                        factoryCache.computeIfAbsent(refForm, rf -> resolveExpressionEvaluationFactory(rf, rootSource));
+        Function<ReferenceFormulation, RecordFactories> factoryResolver =
+                refForm -> factoryCache.computeIfAbsent(refForm, rf -> resolveRecordFactories(rf, rootSource));
 
         var inlineRecordParserCache = new HashMap<ReferenceFormulation, Optional<Function<String, List<Object>>>>();
         Function<ReferenceFormulation, Optional<Function<String, List<Object>>>> inlineRecordParserResolver = refForm ->
@@ -267,10 +274,10 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                 // No caching — lazy streaming (original code path)
                 var resolver = (LogicalSourceResolver<Object>) findResolver(logicalSource, rootSource);
                 var expressionEvaluationFactory = resolver.getExpressionEvaluationFactory();
-                pipeline.factoryCache().put(rootRefForm, expressionEvaluationFactory);
-
                 LogicalSourceResolver.DatatypeMapperFactory<Object> datatypeMapperFactory =
                         resolver.getDatatypeMapperFactory().orElse(r -> value -> Optional.empty());
+                pipeline.factoryCache()
+                        .put(rootRefForm, new RecordFactories(expressionEvaluationFactory, datatypeMapperFactory));
 
                 var resolvedSource = sourceResolver.apply(rootSource);
                 var expressions = collectViewExpressions(view, logicalSource);
@@ -302,7 +309,11 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                                         List.copyOf(records), exprEvalFactory, dtMapperFactory));
                     })
                     .flatMapMany(cached -> {
-                        pipeline.factoryCache().put(rootRefForm, cached.expressionEvaluationFactory());
+                        pipeline.factoryCache()
+                                .put(
+                                        rootRefForm,
+                                        new RecordFactories(
+                                                cached.expressionEvaluationFactory(), cached.datatypeMapperFactory()));
                         return filterAndMapRecords(
                                 cached.records(),
                                 logicalSource,
@@ -340,7 +351,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             Set<Field> fields,
             ReferenceFormulation rootRefForm,
             EvaluationContext context,
-            Function<ReferenceFormulation, LogicalSourceResolver.ExpressionEvaluationFactory<Object>> factoryResolver,
+            Function<ReferenceFormulation, RecordFactories> factoryResolver,
             Function<ReferenceFormulation, Optional<Function<String, List<Object>>>> inlineRecordParserResolver) {
 
         // Assign root # per source record BEFORE joins — so joined iterations share the
@@ -680,8 +691,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
     }
 
     @SuppressWarnings("unchecked")
-    private LogicalSourceResolver.ExpressionEvaluationFactory<Object> resolveExpressionEvaluationFactory(
-            ReferenceFormulation referenceFormulation, Source source) {
+    private RecordFactories resolveRecordFactories(ReferenceFormulation referenceFormulation, Source source) {
         // Synthetic LogicalSource with only referenceFormulation set.
         // CarmlLogicalSource.getReferenceFormulation() returns the raw field
         // when source and tableName/sqlQuery are null.
@@ -690,7 +700,9 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
                 .build();
         var resolver = (LogicalSourceResolver<Object>) findResolver(syntheticLogicalSource, source);
         resolver.configure(syntheticLogicalSource);
-        return resolver.getExpressionEvaluationFactory();
+        return new RecordFactories(
+                resolver.getExpressionEvaluationFactory(),
+                resolver.getDatatypeMapperFactory().orElse(r -> value -> Optional.empty()));
     }
 
     /**
@@ -845,14 +857,23 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
     private static List<EvaluatedValues> stampIndexOnSubRecords(
             List<Object> subRecords,
             String iterableIndexKey,
-            LogicalSourceResolver.ExpressionEvaluationFactory<Object> nestedFactory,
+            RecordFactories nestedFactories,
             FieldPlan nestedPlan,
+            ReferenceFormulation nestedRefForm,
             FieldEvaluationContext fieldCtx) {
         return IntStream.range(0, subRecords.size())
                 .boxed()
                 .flatMap(i -> {
-                    var subExprEval = nestedFactory.apply(subRecords.get(i));
-                    return evaluateFields(nestedPlan, subExprEval, fieldCtx, iterableIndexKey, i).stream();
+                    var subRecord = subRecords.get(i);
+                    var subExprEval =
+                            nestedFactories.expressionEvaluationFactory().apply(subRecord);
+                    var nestedFieldCtx = new FieldEvaluationContext(
+                            nestedRefForm,
+                            nestedFactories.datatypeMapperFactory().apply(subRecord),
+                            fieldCtx.factoryResolver(),
+                            fieldCtx.inlineRecordParserResolver(),
+                            fieldCtx.expressionMapValueEvaluator());
+                    return evaluateFields(nestedPlan, subExprEval, nestedFieldCtx, iterableIndexKey, i).stream();
                 })
                 .toList();
     }
@@ -913,8 +934,9 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             nestedRefForm = fieldCtx.currentRefForm();
         }
 
-        var nestedFactory = fieldCtx.factoryResolver().apply(nestedRefForm);
-        return stampNestedSubRecords(field, prefix, subRecords, nestedRefForm, nestedFactory, nestedFields, fieldCtx);
+        var nestedFactories = fieldCtx.factoryResolver().apply(nestedRefForm);
+        var nestedFactory = nestedFactories.expressionEvaluationFactory();
+        return stampNestedSubRecords(field, prefix, subRecords, nestedRefForm, nestedFactories, nestedFields, fieldCtx);
     }
 
     /**
@@ -999,7 +1021,8 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             return List.of();
         }
 
-        var nestedFactory = fieldCtx.factoryResolver().apply(nestedRefForm);
+        var nestedFactories = fieldCtx.factoryResolver().apply(nestedRefForm);
+        var nestedFactory = nestedFactories.expressionEvaluationFactory();
 
         // If the iterable field has an iterator, apply it to extract sub-records from each parsed
         // record. For JSON: parse text → one JsonNode, apply "$[*]" → array elements.
@@ -1027,7 +1050,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             return List.of();
         }
 
-        return stampNestedSubRecords(field, prefix, subRecords, nestedRefForm, nestedFactory, nestedFields, fieldCtx);
+        return stampNestedSubRecords(field, prefix, subRecords, nestedRefForm, nestedFactories, nestedFields, fieldCtx);
     }
 
     /**
@@ -1042,22 +1065,17 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             String prefix,
             List<Object> subRecords,
             ReferenceFormulation nestedRefForm,
-            LogicalSourceResolver.ExpressionEvaluationFactory<Object> nestedFactory,
+            RecordFactories nestedFactories,
             Set<Field> nestedFields,
             FieldEvaluationContext fieldCtx) {
         var fieldAbsoluteName = absoluteName(prefix, field);
         var subPrefix = childPrefixOf(fieldAbsoluteName);
         var iterableIndexKey = indexKeyOf(fieldAbsoluteName);
-        var nestedFieldCtx = new FieldEvaluationContext(
-                nestedRefForm,
-                fieldCtx.datatypeMapper(),
-                fieldCtx.factoryResolver(),
-                fieldCtx.inlineRecordParserResolver(),
-                fieldCtx.expressionMapValueEvaluator());
         // One plan for the whole sub-record traversal: the nested field set, its prefix and its
         // reference formulation are the same for every sub-record of this iterable.
         var nestedPlan = FieldPlan.of(nestedFields, subPrefix, nestedRefForm);
-        return stampIndexOnSubRecords(subRecords, iterableIndexKey, nestedFactory, nestedPlan, nestedFieldCtx);
+        return stampIndexOnSubRecords(
+                subRecords, iterableIndexKey, nestedFactories, nestedPlan, nestedRefForm, fieldCtx);
     }
 
     @SuppressWarnings("unchecked")
