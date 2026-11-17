@@ -32,12 +32,14 @@ import io.carml.model.StructuralAnnotation;
 import io.carml.model.Template;
 import io.carml.model.UniqueAnnotation;
 import io.carml.model.impl.CarmlTemplate;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -142,6 +144,12 @@ public final class DuckDbViewCompiler {
      * recursive parent-view compilations see the same mapping context.
      */
     private static final ThreadLocal<Mapping> MAPPING = new ThreadLocal<>();
+
+    /**
+     * The directory relative source paths are resolved against. Without it a relative path reaches
+     * DuckDB as declared, and DuckDB tries the working directory before its {@code file_search_path}.
+     */
+    private static final ThreadLocal<Path> FILE_BASE_PATH = new ThreadLocal<>();
 
     /**
      * Cached class reference for the none dedup strategy, used to detect whether deduplication
@@ -861,6 +869,23 @@ public final class DuckDbViewCompiler {
             action.run();
         } finally {
             MAPPING.remove();
+        }
+    }
+
+    static Path currentFileBasePath() {
+        return FILE_BASE_PATH.get();
+    }
+
+    /** Binds {@code fileBasePath} for {@code action}; re-entrant calls preserve the outer binding. */
+    static <T> T withFileBasePath(Path fileBasePath, Supplier<T> action) {
+        if (fileBasePath == null || FILE_BASE_PATH.get() != null) {
+            return action.get();
+        }
+        FILE_BASE_PATH.set(fileBasePath);
+        try {
+            return action.get();
+        } finally {
+            FILE_BASE_PATH.remove();
         }
     }
 

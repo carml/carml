@@ -8,11 +8,14 @@ import io.carml.model.FileSource;
 import io.carml.model.Mapping;
 import io.carml.model.Source;
 import io.carml.vocab.Rdf;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.regex.Pattern;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +37,9 @@ import lombok.extern.slf4j.Slf4j;
 final class DuckDbFileSourceUtils {
 
     private static final Set<String> PARQUET_EXTENSIONS = Set.of(".parquet", ".parq");
+
+    // Two or more characters before the colon, so a Windows drive letter is not read as a scheme.
+    private static final Pattern URL_SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]+:");
 
     // Sorted by ascending priority so multi-aspect dispatch is deterministic.
     private static final List<FileSourceAspects> ASPECTS = ServiceLoader.load(FileSourceAspects.class).stream()
@@ -80,11 +86,11 @@ final class DuckDbFileSourceUtils {
             if (url == null || url.isBlank()) {
                 throw new IllegalArgumentException("FileSource has no URL defined");
             }
-            return url;
+            return anchorToFileBasePath(url);
         }
 
         if (source instanceof FilePath filePath) {
-            return resolveFilePath(filePath, mapping);
+            return anchorToFileBasePath(resolveFilePath(filePath, mapping));
         }
 
         var fetchedPath = tryFetchUrlResolvableSource(source);
@@ -97,6 +103,10 @@ final class DuckDbFileSourceUtils {
     }
 
     private static String resolveFilePath(FilePath filePath, Mapping mapping) {
+        var declaredPath = filePath.getPath();
+        if (isRelativeUnderFileBasePath(declaredPath)) {
+            return anchorToFileBasePath(declaredPath);
+        }
         try {
             return SourcePathResolver.resolveAnchored(filePath, mapping);
         } catch (SourceResolverException sourceResolverException) {
@@ -115,6 +125,40 @@ final class DuckDbFileSourceUtils {
             }
 
             throw sourceResolverException;
+        }
+    }
+
+    /**
+     * Whether {@code path} resolves against the bound file base path. That base path takes the place
+     * of {@code rml:root}, as it does in the reactive resolver, so it is checked before any anchor.
+     */
+    static boolean isRelativeUnderFileBasePath(String path) {
+        if (path == null || path.isBlank() || DuckDbViewCompiler.currentFileBasePath() == null) {
+            return false;
+        }
+        if (URL_SCHEME.matcher(path).find()) {
+            return false;
+        }
+        try {
+            return !Path.of(path).isAbsolute();
+        } catch (InvalidPathException invalidPathException) {
+            return false;
+        }
+    }
+
+    /**
+     * Makes a relative path absolute against the file base path bound for the current compilation.
+     * URLs, absolute paths, and paths compiled without a base path are returned as they are.
+     */
+    static String anchorToFileBasePath(String path) {
+        var fileBasePath = DuckDbViewCompiler.currentFileBasePath();
+        if (fileBasePath == null || URL_SCHEME.matcher(path).find()) {
+            return path;
+        }
+        try {
+            return fileBasePath.toAbsolutePath().resolve(path).normalize().toString();
+        } catch (InvalidPathException invalidPathException) {
+            return path;
         }
     }
 

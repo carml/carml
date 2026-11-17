@@ -47,13 +47,16 @@ final class CsvwUrlResolver {
         if (looksLikeUrl(url)) {
             return url;
         }
+        if (DuckDbFileSourceUtils.isRelativeUnderFileBasePath(url)) {
+            return DuckDbFileSourceUtils.anchorToFileBasePath(url);
+        }
         if (mapping == null) {
             LOG.debug(
                     "CsvwTable source <{}> declares relative csvw:url \"{}\" but no mapping context"
                             + " was supplied; falling back to raw csvw:url for DuckDB to resolve.",
                     csvwTable.getResourceName(),
                     url);
-            return url;
+            return DuckDbFileSourceUtils.anchorToFileBasePath(url);
         }
         return SourcePathResolver.resolveMappingDirectory(csvwTable, mapping)
                 .resolve(url)

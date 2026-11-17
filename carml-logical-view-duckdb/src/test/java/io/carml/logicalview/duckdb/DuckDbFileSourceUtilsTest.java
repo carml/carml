@@ -8,11 +8,18 @@ import static org.mockito.Mockito.when;
 import io.carml.model.DcatDistribution;
 import io.carml.model.FilePath;
 import io.carml.model.FileSource;
+import io.carml.model.Mapping;
 import io.carml.model.Source;
+import io.carml.model.impl.CarmlFilePath;
 import io.carml.model.source.csvw.CsvwTable;
+import io.carml.vocab.Rdf.Rml;
+import java.nio.file.Path;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DuckDbFileSourceUtilsTest {
 
@@ -109,6 +116,63 @@ class DuckDbFileSourceUtilsTest {
             var exception = assertThrows(
                     IllegalArgumentException.class, () -> DuckDbFileSourceUtils.resolveFilePath(distribution, null));
             assertThat(exception.getMessage()).contains("Unsupported source type");
+        }
+    }
+
+    @Nested
+    class AnchorToFileBasePath {
+
+        @Test
+        void relativePath_resolvesAgainstBoundBasePath(@TempDir Path basePath) {
+            var filePath = mock(FilePath.class);
+            when(filePath.getPath()).thenReturn("data/people.csv");
+
+            var resolved = DuckDbViewCompiler.withFileBasePath(
+                    basePath, () -> DuckDbFileSourceUtils.resolveFilePath(filePath, null));
+
+            assertThat(resolved).isEqualTo(basePath.resolve("data/people.csv").toString());
+        }
+
+        @Test
+        void relativePathAnchoredOnMappingDirectory_resolvesAgainstBoundBasePath(
+                @TempDir Path basePath, @TempDir Path mappingDir) {
+            var filePath = CarmlFilePath.builder()
+                    .path("people.csv")
+                    .root(Rml.MappingDirectory)
+                    .build();
+            var mapping = Mapping.builder()
+                    .mappingFilePath(mappingDir.resolve("mapping.ttl"))
+                    .build();
+
+            var resolved = DuckDbViewCompiler.withFileBasePath(
+                    basePath, () -> DuckDbFileSourceUtils.resolveFilePath(filePath, mapping));
+
+            assertThat(resolved).isEqualTo(basePath.resolve("people.csv").toString());
+        }
+
+        @Test
+        void relativeFileSourceUrl_resolvesAgainstBoundBasePath(@TempDir Path basePath) {
+            var fileSource = mock(FileSource.class);
+            when(fileSource.getUrl()).thenReturn("data.json");
+
+            var resolved = DuckDbViewCompiler.withFileBasePath(
+                    basePath, () -> DuckDbFileSourceUtils.resolveFilePath(fileSource, null));
+
+            assertThat(resolved).isEqualTo(basePath.resolve("data.json").toString());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/abs/data.csv", "https://example.com/data.csv", "file:///abs/data.csv", "s3://b/k"})
+        void absolutePathOrUrl_isLeftAsDeclared(String declared, @TempDir Path basePath) {
+            var resolved = DuckDbViewCompiler.withFileBasePath(
+                    basePath, () -> DuckDbFileSourceUtils.anchorToFileBasePath(declared));
+
+            assertThat(resolved).isEqualTo(declared);
+        }
+
+        @Test
+        void relativePath_withoutBasePath_isLeftAsDeclared() {
+            assertThat(DuckDbFileSourceUtils.anchorToFileBasePath("data.csv")).isEqualTo("data.csv");
         }
     }
 

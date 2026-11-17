@@ -98,6 +98,37 @@ class JsonPathSourceHandlerTranscodeIntegrationTest {
     }
 
     @Test
+    void evaluate_relativePathUnderFileSearchPath_routesThroughTranscodeCache() throws IOException, SQLException {
+        // The base directory, not the working directory, holds the file. Before relative paths were
+        // anchored to it, the size check looked in the working directory, found nothing, and the
+        // view fell back to reading the whole document with read_text.
+        var dataDir = Files.createDirectory(tempDir.resolve("data"));
+        var recordCount = writeJsonArrayFile(dataDir.resolve("people.json"), 100);
+        try (var statement = connection.createStatement()) {
+            statement.execute("SET file_search_path = '%s'".formatted(dataDir));
+        }
+
+        var view = createJsonView("people.json", "$[*]", expressionField("name", "name"));
+
+        var evaluator = new DuckDbLogicalViewEvaluator(
+                connection,
+                false,
+                /* sourceTableCache */ null,
+                /* databaseAttacher */ null,
+                cache,
+                new Semaphore(1),
+                Schedulers.boundedElastic());
+
+        StepVerifier.create(evaluator
+                        .evaluate(view, source -> null, EvaluationContext.defaults())
+                        .collectList())
+                .assertNext(iterations -> assertThat(iterations).hasSize(recordCount))
+                .verifyComplete();
+
+        assertThat(cache.size()).isEqualTo(1);
+    }
+
+    @Test
     void evaluate_smallJsonArray_doesNotTriggerTranscode() throws IOException {
         var sourceFile = tempDir.resolve("tiny.json");
         Files.writeString(sourceFile, "[{\"name\":\"alice\"},{\"name\":\"bob\"}]", StandardCharsets.UTF_8);

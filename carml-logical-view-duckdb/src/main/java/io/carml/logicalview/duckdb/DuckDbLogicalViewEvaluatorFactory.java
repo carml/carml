@@ -696,8 +696,10 @@ public class DuckDbLogicalViewEvaluatorFactory
 
         var compileContext = new DuckDbCompileContext(
                 this::resolveSourceTable, databaseAttacher, ndjsonTranscodeCache, httpSourceCache, mapping);
-        return DuckDbDirectSerialization.trySerializeToFile(
-                connection, compileContext, requests, format, globalDedupRequired, outputPath);
+        return DuckDbViewCompiler.withFileBasePath(
+                fileBasePath,
+                () -> DuckDbDirectSerialization.trySerializeToFile(
+                        connection, compileContext, requests, format, globalDedupRequired, outputPath));
     }
 
     private String resolveSourceTable(String sourceSql) {

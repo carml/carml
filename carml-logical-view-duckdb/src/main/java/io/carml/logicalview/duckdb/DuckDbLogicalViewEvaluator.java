@@ -12,6 +12,7 @@ import io.carml.model.LogicalSource;
 import io.carml.model.LogicalView;
 import io.carml.model.Mapping;
 import io.carml.model.Source;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -310,28 +311,8 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
         ResultSet resultSet = null;
         java.sql.Statement statement = null;
         try {
-            // The HTTP source cache must be bound during validation as well as compile because
-            // file-existence validation goes through the same DuckDbFileSourceUtils path that the
-            // compile step uses; without it, URL-resolvable sources (e.g. dcat:Distribution) would
-            // surface as "unsupported source type" before the validator could see the local path.
-            DuckDbViewCompiler.withHttpSourceCache(httpSourceCache, () -> validateSourceFiles(view));
-            // Source-handler validators (e.g. CsvSourceHandler.validate) consult the same
-            // DuckDbViewCompiler.currentMapping() accessor as the SQL compile path does, so the
-            // mapping must be bound on the validator thread too. Reusing the compile thread-local
-            // would interleave with the compile step below; instead we forward the call through
-            // DuckDbViewCompiler.withMapping so the binding lifecycle is confined to validation.
-            DuckDbViewCompiler.withMapping(
-                    mapping,
-                    () -> DuckDbViewCompiler.withHttpSourceCache(httpSourceCache, () -> validateSourceHandler(view)));
-            UnaryOperator<String> sourceTableResolver = sourceTableCache != null ? this::resolveSourceTable : null;
-            var compiledView = DuckDbViewCompiler.compile(
-                    view,
-                    context,
-                    sourceTableResolver,
-                    databaseAttacher,
-                    ndjsonTranscodeCache,
-                    mapping,
-                    httpSourceCache);
+            var compiledView =
+                    DuckDbViewCompiler.withFileBasePath(fileBasePath(), () -> validateAndCompile(view, context));
             LOG.debug("Executing DuckDB query for view {}", log(view));
 
             statement = connection.createStatement();
@@ -364,6 +345,39 @@ public class DuckDbLogicalViewEvaluator implements LogicalViewEvaluator {
             releaseConcurrencyPermit();
             closeConnectionIfOwned();
             throw e;
+        }
+    }
+
+    private CompiledView validateAndCompile(LogicalView view, EvaluationContext context) {
+        // The HTTP source cache must be bound during validation as well as compile because
+        // file-existence validation goes through the same DuckDbFileSourceUtils path that the
+        // compile step uses; without it, URL-resolvable sources (e.g. dcat:Distribution) would
+        // surface as "unsupported source type" before the validator could see the local path.
+        DuckDbViewCompiler.withHttpSourceCache(httpSourceCache, () -> validateSourceFiles(view));
+        // Source-handler validators (e.g. CsvSourceHandler.validate) consult the same
+        // DuckDbViewCompiler.currentMapping() accessor as the SQL compile path does, so the
+        // mapping must be bound on the validator thread too. Reusing the compile thread-local
+        // would interleave with the compile step below; instead we forward the call through
+        // DuckDbViewCompiler.withMapping so the binding lifecycle is confined to validation.
+        DuckDbViewCompiler.withMapping(
+                mapping,
+                () -> DuckDbViewCompiler.withHttpSourceCache(httpSourceCache, () -> validateSourceHandler(view)));
+        UnaryOperator<String> sourceTableResolver = sourceTableCache != null ? this::resolveSourceTable : null;
+        return DuckDbViewCompiler.compile(
+                view, context, sourceTableResolver, databaseAttacher, ndjsonTranscodeCache, mapping, httpSourceCache);
+    }
+
+    /** The connection's {@code file_search_path}, which the factory sets from its file base path. */
+    private Path fileBasePath() {
+        var fileSearchPath = queryFileSearchPath();
+        if (fileSearchPath == null) {
+            return null;
+        }
+        try {
+            var path = Path.of(fileSearchPath);
+            return path.isAbsolute() ? path : null;
+        } catch (InvalidPathException invalidPathException) {
+            return null;
         }
     }
 
