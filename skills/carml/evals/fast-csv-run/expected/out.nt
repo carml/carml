@@ -1,0 +1,26 @@
+<http://shop.example/category/garden> <http://shop.example/ns#label> "Garden" .
+<http://shop.example/category/garden> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://shop.example/ns#Category> .
+<http://shop.example/category/kitchen> <http://shop.example/ns#label> "Kitchen" .
+<http://shop.example/category/kitchen> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://shop.example/ns#Category> .
+<http://shop.example/category/office> <http://shop.example/ns#label> "Office supplies" .
+<http://shop.example/category/office> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://shop.example/ns#Category> .
+<http://shop.example/product/p-1001> <http://shop.example/ns#category> <http://shop.example/category/kitchen> .
+<http://shop.example/product/p-1001> <http://shop.example/ns#name> "Espresso machine" .
+<http://shop.example/product/p-1001> <http://shop.example/ns#priceCents> "24900"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://shop.example/product/p-1001> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://shop.example/ns#Product> .
+<http://shop.example/product/p-1002> <http://shop.example/ns#category> <http://shop.example/category/kitchen> .
+<http://shop.example/product/p-1002> <http://shop.example/ns#name> "Chef knife" .
+<http://shop.example/product/p-1002> <http://shop.example/ns#priceCents> "5900"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://shop.example/product/p-1002> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://shop.example/ns#Product> .
+<http://shop.example/product/p-1003> <http://shop.example/ns#category> <http://shop.example/category/office> .
+<http://shop.example/product/p-1003> <http://shop.example/ns#name> "Desk lamp" .
+<http://shop.example/product/p-1003> <http://shop.example/ns#priceCents> "3450"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://shop.example/product/p-1003> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://shop.example/ns#Product> .
+<http://shop.example/product/p-1004> <http://shop.example/ns#category> <http://shop.example/category/office> .
+<http://shop.example/product/p-1004> <http://shop.example/ns#name> "Notebook" .
+<http://shop.example/product/p-1004> <http://shop.example/ns#priceCents> "299"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://shop.example/product/p-1004> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://shop.example/ns#Product> .
+<http://shop.example/product/p-1005> <http://shop.example/ns#category> <http://shop.example/category/garden> .
+<http://shop.example/product/p-1005> <http://shop.example/ns#name> "Garden hose" .
+<http://shop.example/product/p-1005> <http://shop.example/ns#priceCents> "1999"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://shop.example/product/p-1005> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://shop.example/ns#Product> .

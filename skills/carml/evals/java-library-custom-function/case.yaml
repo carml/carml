@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: java-library-custom-function
+expected_outcome: |
+  run.sh builds and runs the project without error and out.nt holds exactly the 6 expected triples.
+  The mapping calls http://geo.example/fn#slug through rml:functionExecution, the function is
+  registered from Java, and the program streams the output instead of building a Model.
+context:
+  scaffold_script: place-files.sh

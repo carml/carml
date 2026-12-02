@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: nested-json-and-large-run
+expected_outcome: |
+  out.nt holds exactly the 33 expected triples with no repeated line, and RUN.md gives a carml-jar
+  command that writes N-Triples or N-Quads to a file without pretty printing or full deduplication,
+  and says plainly that memory use at 60 GB is unverified.
+context:
+  scaffold_script: place-files.sh

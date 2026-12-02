@@ -1,0 +1,21 @@
+<http://data.example.com/department/OPS> <http://schema.org/name> "Operations" .
+<http://data.example.com/department/OPS> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://schema.org/Organization> .
+<http://data.example.com/department/RND> <http://schema.org/name> "Research & Development" .
+<http://data.example.com/department/RND> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://schema.org/Organization> .
+<http://data.example.com/employee/e1> <http://schema.org/baseSalary> "5200"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://data.example.com/employee/e1> <http://schema.org/email> "ada@example.com" .
+<http://data.example.com/employee/e1> <http://schema.org/name> "Ada Lovelace"@en .
+<http://data.example.com/employee/e1> <http://schema.org/worksFor> <http://data.example.com/department/RND> .
+<http://data.example.com/employee/e1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://schema.org/Person> .
+<http://data.example.com/employee/e2> <http://schema.org/email> "grace@example.com" .
+<http://data.example.com/employee/e2> <http://schema.org/name> "Grace Hopper"@en .
+<http://data.example.com/employee/e2> <http://schema.org/worksFor> <http://data.example.com/department/OPS> .
+<http://data.example.com/employee/e2> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://schema.org/Person> .
+<http://data.example.com/employee/e3> <http://schema.org/baseSalary> "4800"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://data.example.com/employee/e3> <http://schema.org/name> "Linus Torvalds"@en .
+<http://data.example.com/employee/e3> <http://schema.org/worksFor> <http://data.example.com/department/RND> .
+<http://data.example.com/employee/e3> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://schema.org/Person> .
+<http://data.example.com/employee/e4> <http://schema.org/baseSalary> "6100"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://data.example.com/employee/e4> <http://schema.org/email> "mh@example.com" .
+<http://data.example.com/employee/e4> <http://schema.org/name> "Margaret Hamilton"@en .
+<http://data.example.com/employee/e4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://schema.org/Person> .
