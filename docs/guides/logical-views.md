@@ -80,6 +80,7 @@ An annotation states a fact about a view's rows that CARML cannot see for itself
 | `rml:UniqueAnnotation` | No two rows share these field values. |
 | `rml:NotNullAnnotation` | The fields are never null. |
 | `rml:ForeignKeyAnnotation` | The fields match `rml:targetFields` of a row in `rml:targetView`. |
+| `rml:InclusionAnnotation` | Like a foreign key, but the target fields need not be unique. |
 
 Added to the two views above:
 
@@ -101,6 +102,6 @@ Added to the two views above:
 with them. [Deduplication](deduplication.md) depends on them most.
 
 !!! warning "CARML trusts annotations"
-    CARML does not check an annotation against the data, and acts on it. A not-null annotation on the child fields of a left join
-    makes CARML run it as an inner join, so a row without a match is dropped. A primary key that is not unique
-    lets duplicates through.
+    CARML does not check an annotation against the data, and acts on it. A left join runs as an inner join when the
+    child's join fields are not null and a foreign key or inclusion annotation maps them to the parent's join fields.
+    If a child row has no match after all, it is dropped. A primary key that is not unique lets duplicates through.

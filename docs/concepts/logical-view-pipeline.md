@@ -40,8 +40,10 @@ For every mapping:
 Only for declared views that carry [structural annotations](../guides/logical-views.md#structural-annotations):
 
 - **Skipping deduplication.** A primary key, or a unique key whose fields are not null, proves that rows are distinct.
-- **Left join to inner join.** This happens when a not-null annotation covers the child's join fields.
-- **Join removal.** A join is dropped when a foreign key guarantees the parent exists and no field of the join is used.
+- **Left join to inner join.** This happens when the child's join fields are not null and a foreign key or inclusion
+  annotation maps them to the parent's join fields, so every child row has a match.
+- **Join removal.** A join is dropped when no field of the join is used and a foreign key maps the child's join fields
+  to the parent's join fields. An inner join also needs the child's join fields to be not null.
 - **Self-join removal.** A join between two views on the same logical source, on fields that are a key of the parent,
   is replaced by reading the fields from the same row.
 - **View decomposition.** Predicate-object maps are grouped by the key that determines their fields, and each group is
