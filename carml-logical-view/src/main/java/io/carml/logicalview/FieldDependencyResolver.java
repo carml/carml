@@ -215,14 +215,9 @@ public final class FieldDependencyResolver {
             return Optional.empty();
         }
 
-        var targetView = fk.getTargetView();
-        if (targetView == null) {
-            return Optional.empty();
-        }
-
         var joinedFieldNames = new LinkedHashSet<String>();
-        collectJoinedFieldNames(view.getLeftJoins(), targetView, joinedFieldNames);
-        collectJoinedFieldNames(view.getInnerJoins(), targetView, joinedFieldNames);
+        collectJoinedFieldNames(view.getLeftJoins(), fk, joinedFieldNames);
+        collectJoinedFieldNames(view.getInnerJoins(), fk, joinedFieldNames);
 
         if (joinedFieldNames.isEmpty()) {
             return Optional.empty();
@@ -231,12 +226,12 @@ public final class FieldDependencyResolver {
     }
 
     private static void collectJoinedFieldNames(
-            Set<LogicalViewJoin> joins, LogicalView targetView, Set<String> result) {
+            Set<LogicalViewJoin> joins, ForeignKeyAnnotation fk, Set<String> result) {
         if (joins == null) {
             return;
         }
         for (var join : joins) {
-            if (join.getParentLogicalView() == targetView) {
+            if (JoinAnnotations.isForeignKeyJoin(join, fk)) {
                 var fields = join.getFields();
                 if (fields != null) {
                     fields.stream().map(Field::getFieldName).forEach(result::add);

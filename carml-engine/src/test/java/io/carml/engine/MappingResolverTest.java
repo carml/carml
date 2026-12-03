@@ -598,13 +598,13 @@ class MappingResolverTest {
             var parentView = mock(LogicalView.class);
             var joinField = mockExpressionField("_join0.student_name");
             var join = mock(LogicalViewJoin.class);
-            when(join.getParentLogicalView()).thenReturn(parentView);
-            when(join.getFields()).thenReturn(Set.of(joinField));
-            when(join.getJoinConditions()).thenReturn(Set.of());
+            lenient().when(join.getParentLogicalView()).thenReturn(parentView);
+            lenient().when(join.getFields()).thenReturn(Set.of(joinField));
 
             var fk = mock(ForeignKeyAnnotation.class);
-            when(fk.getOnFields()).thenReturn(List.of(studentIdField));
-            when(fk.getTargetView()).thenReturn(parentView);
+            lenient().when(fk.getOnFields()).thenReturn(List.of(studentIdField));
+            lenient().when(fk.getTargetView()).thenReturn(parentView);
+            linkOnKey(join, fk, "student_id");
 
             var view = mockLogicalViewForDecomposition(
                     Set.of(idField, studentIdField, nameField), Set.of(pk, fk), Set.of(join));
@@ -1349,6 +1349,41 @@ class MappingResolverTest {
         }
 
         @Test
+        void selectDedupStrategy_givenFkOnOtherFieldThanJoin_returnsExact() {
+            var view = mock(LogicalView.class);
+            var parentView = mock(LogicalView.class);
+
+            var pk = mock(PrimaryKeyAnnotation.class);
+            var idField = mock(Field.class);
+            lenient().when(idField.getFieldName()).thenReturn("id");
+            lenient().when(pk.getOnFields()).thenReturn(List.of(idField));
+
+            var fk = mock(ForeignKeyAnnotation.class);
+            lenient().when(fk.getTargetView()).thenReturn(parentView);
+            when(view.getStructuralAnnotations()).thenReturn(Set.of(pk, fk));
+
+            var join = mock(LogicalViewJoin.class);
+            lenient().when(join.getParentLogicalView()).thenReturn(parentView);
+            var joinField = mock(ExpressionField.class);
+            lenient().when(joinField.getFieldName()).thenReturn("parentName");
+            lenient().when(join.getFields()).thenReturn(Set.of(joinField));
+            // The key is declared on parentId, but the join to the same parent is on altParentId
+            var fkField = mock(Field.class);
+            lenient().when(fkField.getFieldName()).thenReturn("parentId");
+            lenient().when(fk.getOnFields()).thenReturn(List.of(fkField));
+            linkOnKey(join, fk, "altParentId");
+
+            lenient().when(view.getLeftJoins()).thenReturn(Set.of(join));
+            lenient().when(view.getInnerJoins()).thenReturn(null);
+
+            // The key does not cover the join, so parentName is not stripped and the PK on id does
+            // not cover the projection: dedup must stay
+            var result = MappingResolver.selectDedupStrategy(view, Set.of("parentName"));
+
+            assertThat(result).isInstanceOf(DedupStrategy.exact().getClass());
+        }
+
+        @Test
         void selectDedupStrategy_givenFkJoinAndPkOnOwnFields_returnsNone() {
             var view = mock(LogicalView.class);
             var parentView = mock(LogicalView.class);
@@ -1361,16 +1396,17 @@ class MappingResolverTest {
 
             // FK referencing parentView
             var fk = mock(ForeignKeyAnnotation.class);
-            when(fk.getTargetView()).thenReturn(parentView);
+            lenient().when(fk.getTargetView()).thenReturn(parentView);
 
             when(view.getStructuralAnnotations()).thenReturn(Set.of(pk, fk));
 
             // Join with parentView contributing "parentName" data field
             var join = mock(LogicalViewJoin.class);
-            when(join.getParentLogicalView()).thenReturn(parentView);
+            lenient().when(join.getParentLogicalView()).thenReturn(parentView);
+            linkOnKey(join, fk, "parentId");
             var joinField = mock(ExpressionField.class);
             when(joinField.getFieldName()).thenReturn("parentName");
-            when(join.getFields()).thenReturn(Set.of(joinField));
+            lenient().when(join.getFields()).thenReturn(Set.of(joinField));
 
             when(view.getLeftJoins()).thenReturn(Set.of(join));
             lenient().when(view.getInnerJoins()).thenReturn(null);
@@ -1389,15 +1425,16 @@ class MappingResolverTest {
 
             // No PK or Unique covering own fields — only FK + IriSafe
             var fk = mock(ForeignKeyAnnotation.class);
-            when(fk.getTargetView()).thenReturn(parentView);
+            lenient().when(fk.getTargetView()).thenReturn(parentView);
             var iriSafe = mock(IriSafeAnnotation.class);
             when(view.getStructuralAnnotations()).thenReturn(Set.of(fk, iriSafe));
 
             var join = mock(LogicalViewJoin.class);
-            when(join.getParentLogicalView()).thenReturn(parentView);
+            lenient().when(join.getParentLogicalView()).thenReturn(parentView);
+            linkOnKey(join, fk, "parentId");
             var joinField = mock(ExpressionField.class);
             when(joinField.getFieldName()).thenReturn("parentName");
-            when(join.getFields()).thenReturn(Set.of(joinField));
+            lenient().when(join.getFields()).thenReturn(Set.of(joinField));
 
             when(view.getLeftJoins()).thenReturn(Set.of(join));
             lenient().when(view.getInnerJoins()).thenReturn(null);
@@ -1970,5 +2007,28 @@ class MappingResolverTest {
             assertThat(mappingA.getDependencies()).contains(tmB);
             assertThat(mappingB.getDependencies()).isEmpty();
         }
+    }
+
+    /**
+     * Joins the child field to the parent field "id". Sets the foreign key on the same field pair. If
+     * the test already set the fields of the key, this method keeps them.
+     */
+    private static void linkOnKey(LogicalViewJoin join, ForeignKeyAnnotation fk, String childField) {
+        var childMap = mock(ChildMap.class);
+        lenient().when(childMap.getReference()).thenReturn(childField);
+        var parentMap = mock(ParentMap.class);
+        lenient().when(parentMap.getReference()).thenReturn("id");
+        var condition = mock(Join.class);
+        lenient().when(condition.getChildMap()).thenReturn(childMap);
+        lenient().when(condition.getParentMap()).thenReturn(parentMap);
+        lenient().when(join.getJoinConditions()).thenReturn(Set.of(condition));
+        if (fk.getOnFields() == null || fk.getOnFields().isEmpty()) {
+            var childKeyField = mock(Field.class);
+            lenient().when(childKeyField.getFieldName()).thenReturn(childField);
+            lenient().when(fk.getOnFields()).thenReturn(List.of(childKeyField));
+        }
+        var parentIdField = mock(Field.class);
+        lenient().when(parentIdField.getFieldName()).thenReturn("id");
+        lenient().when(fk.getTargetFields()).thenReturn(List.of(parentIdField));
     }
 }

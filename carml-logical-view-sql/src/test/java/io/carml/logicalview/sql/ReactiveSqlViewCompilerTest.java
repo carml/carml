@@ -27,6 +27,7 @@ import io.carml.model.UniqueAnnotation;
 import io.carml.model.impl.CarmlTemplate;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.jooq.SQLDialect;
 import org.junit.jupiter.api.Nested;
@@ -718,7 +719,7 @@ class ReactiveSqlViewCompilerTest {
         }
 
         @Test
-        void compile_foreignKeyWithNoProjectedParentFields_eliminatesJoin() {
+        void compile_foreignKeyWithNoProjectedParentFields_removesJoin() {
             var parentView = createSqlViewWithTable("departments", Set.of(expressionField("dept_id", "id")));
 
             var joinField = expressionField("dept_name", "name");
@@ -735,7 +736,7 @@ class ReactiveSqlViewCompilerTest {
                     Set.of(viewJoin),
                     Set.of(),
                     Set.of(fkAnnotation));
-            // Project only emp_name (not dept_name from join), so join can be eliminated
+            // Project only emp_name (not dept_name from join), so join can be removed
             var context = EvaluationContext.withProjectedFields(Set.of("emp_name"));
 
             var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
@@ -744,29 +745,123 @@ class ReactiveSqlViewCompilerTest {
         }
 
         @Test
-        void compile_notNullOnChildJoinKeys_upgradesLeftToInnerJoin() {
+        void compile_foreignKeyOnOtherParentField_keepsUnusedLeftJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileUnusedDeptJoin(
+                    deptIdField,
+                    false,
+                    parentView -> Set.of(foreignKeyAnnotation(
+                            parentView, List.of(deptIdField), List.of(expressionField("dept_name", "name")))));
+
+            assertThat(sql).contains("\"parent_0\"");
+        }
+
+        @Test
+        void compile_foreignKeyWithoutNotNull_keepsUnusedInnerJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileUnusedDeptJoin(
+                    deptIdField,
+                    true,
+                    parentView -> Set.of(foreignKeyAnnotation(
+                            parentView, List.of(deptIdField), List.of(expressionField("dept_id", "id")))));
+
+            assertThat(sql).contains("\"parent_0\"");
+        }
+
+        @Test
+        void compile_notNullAndForeignKeyOnJoinFields_removesUnusedInnerJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileUnusedDeptJoin(
+                    deptIdField,
+                    true,
+                    parentView -> Set.of(
+                            notNullAnnotation(deptIdField),
+                            foreignKeyAnnotation(
+                                    parentView, List.of(deptIdField), List.of(expressionField("dept_id", "id")))));
+
+            assertThat(sql).doesNotContain("\"parent_0\"");
+        }
+
+        /** Joins departments on dept_id. The context projects only emp_name, so it uses no join field. */
+        private String compileUnusedDeptJoin(
+                ExpressionField deptIdField,
+                boolean innerJoin,
+                Function<LogicalView, Set<StructuralAnnotation>> annotations) {
             var parentView = createSqlViewWithTable(
                     "departments", Set.of(expressionField("dept_id", "id"), expressionField("dept_name", "name")));
 
+            var joinField = expressionField("department_name", "dept_name");
+            var viewJoin = logicalViewJoin(parentView, Set.of(joinCondition("dept_id", "dept_id")), Set.of(joinField));
+
+            var view = createSqlViewWithTableJoinsAndAnnotations(
+                    "employees",
+                    Set.of(expressionField("emp_name", "name"), deptIdField),
+                    innerJoin ? Set.of() : Set.of(viewJoin),
+                    innerJoin ? Set.of(viewJoin) : Set.of(),
+                    annotations.apply(parentView));
+
+            return ReactiveSqlViewCompiler.compile(
+                    view, EvaluationContext.withProjectedFields(Set.of("emp_name")), SQLDialect.POSTGRES);
+        }
+
+        @Test
+        void compile_notNullOnChildJoinKeysOnly_keepsLeftJoin() {
             var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileDeptJoin(deptIdField, parentView -> Set.of(notNullAnnotation(deptIdField)));
+
+            // A non-null key can still have no parent match, so the join must stay LEFT
+            assertThat(sql).contains("left outer join");
+        }
+
+        @Test
+        void compile_notNullAndForeignKeyOnChildJoinKeys_upgradesLeftToInnerJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileDeptJoin(
+                    deptIdField,
+                    parentView -> Set.of(
+                            notNullAnnotation(deptIdField),
+                            foreignKeyAnnotation(
+                                    parentView, List.of(deptIdField), List.of(expressionField("dept_id", "id")))));
+
+            assertThat(sql).doesNotContain("left outer join").contains("join (");
+        }
+
+        @Test
+        void compile_notNullAndForeignKeyOnOtherParentField_keepsLeftJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileDeptJoin(
+                    deptIdField,
+                    parentView -> Set.of(
+                            notNullAnnotation(deptIdField),
+                            foreignKeyAnnotation(
+                                    parentView, List.of(deptIdField), List.of(expressionField("dept_name", "name")))));
+
+            assertThat(sql).contains("left outer join");
+        }
+
+        private String compileDeptJoin(
+                ExpressionField deptIdField, Function<LogicalView, Set<StructuralAnnotation>> annotations) {
+            var parentView = createSqlViewWithTable(
+                    "departments", Set.of(expressionField("dept_id", "id"), expressionField("dept_name", "name")));
+
             var joinField = expressionField("department_name", "dept_name");
             var joinCond = joinCondition("dept_id", "dept_id");
             var viewJoin = logicalViewJoin(parentView, Set.of(joinCond), Set.of(joinField));
-
-            var notNull = notNullAnnotation(deptIdField);
 
             var view = createSqlViewWithTableJoinsAndAnnotations(
                     "employees",
                     Set.of(expressionField("emp_name", "name"), deptIdField),
                     Set.of(viewJoin),
                     Set.of(),
-                    Set.of(notNull));
-            var context = EvaluationContext.defaults();
+                    annotations.apply(parentView));
 
-            var sql = ReactiveSqlViewCompiler.compile(view, context, SQLDialect.POSTGRES);
-
-            // NotNull on dept_id (child join key) should upgrade LEFT JOIN to INNER JOIN
-            assertThat(sql).doesNotContain("left outer join").contains("join (");
+            return ReactiveSqlViewCompiler.compile(view, EvaluationContext.defaults(), SQLDialect.POSTGRES);
         }
     }
 

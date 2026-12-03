@@ -5,12 +5,15 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.carml.model.ChildMap;
 import io.carml.model.ExpressionField;
 import io.carml.model.Field;
 import io.carml.model.ForeignKeyAnnotation;
+import io.carml.model.Join;
 import io.carml.model.LogicalView;
 import io.carml.model.LogicalViewJoin;
 import io.carml.model.NotNullAnnotation;
+import io.carml.model.ParentMap;
 import io.carml.model.PrimaryKeyAnnotation;
 import io.carml.model.UniqueAnnotation;
 import java.util.List;
@@ -179,12 +182,13 @@ class FieldDependencyResolverTest {
 
         var joinField = mockExpressionField("_join0.student_name");
         var join = mock(LogicalViewJoin.class);
-        when(join.getParentLogicalView()).thenReturn(parentView);
-        when(join.getFields()).thenReturn(Set.of(joinField));
+        lenient().when(join.getParentLogicalView()).thenReturn(parentView);
+        lenient().when(join.getFields()).thenReturn(Set.of(joinField));
 
         var fk = mock(ForeignKeyAnnotation.class);
-        when(fk.getOnFields()).thenReturn(List.of(studentIdField));
-        when(fk.getTargetView()).thenReturn(parentView);
+        lenient().when(fk.getOnFields()).thenReturn(List.of(studentIdField));
+        lenient().when(fk.getTargetView()).thenReturn(parentView);
+        linkOnKey(join, fk, "student_id");
 
         var view = mockView(Set.of(studentIdField, nameField), Set.of(fk));
         when(view.getLeftJoins()).thenReturn(Set.of(join));
@@ -207,12 +211,13 @@ class FieldDependencyResolverTest {
 
         var joinField = mockExpressionField("_join0.student_name");
         var join = mock(LogicalViewJoin.class);
-        when(join.getParentLogicalView()).thenReturn(otherView);
+        lenient().when(join.getParentLogicalView()).thenReturn(otherView);
         lenient().when(join.getFields()).thenReturn(Set.of(joinField));
 
         var fk = mock(ForeignKeyAnnotation.class);
-        when(fk.getOnFields()).thenReturn(List.of(studentIdField));
-        when(fk.getTargetView()).thenReturn(parentView);
+        lenient().when(fk.getOnFields()).thenReturn(List.of(studentIdField));
+        lenient().when(fk.getTargetView()).thenReturn(parentView);
+        linkOnKey(join, fk, "student_id");
 
         var view = mockView(Set.of(studentIdField), Set.of(fk));
         when(view.getLeftJoins()).thenReturn(Set.of(join));
@@ -224,12 +229,39 @@ class FieldDependencyResolverTest {
     }
 
     @Test
+    void resolveDependencies_givenForeignKeyOnOtherFieldThanJoin_returnsEmpty() {
+        var studentIdField = mockField("student_id");
+        var advisorIdField = mockField("advisor_id");
+
+        var parentView = mock(LogicalView.class);
+
+        var joinField = mockExpressionField("_join0.advisor_name");
+        var join = mock(LogicalViewJoin.class);
+        lenient().when(join.getParentLogicalView()).thenReturn(parentView);
+        lenient().when(join.getFields()).thenReturn(Set.of(joinField));
+
+        // The key is on student_id, but the join to the same parent is on advisor_id
+        var fk = mock(ForeignKeyAnnotation.class);
+        lenient().when(fk.getOnFields()).thenReturn(List.of(studentIdField));
+        lenient().when(fk.getTargetView()).thenReturn(parentView);
+        linkOnKey(join, fk, "advisor_id");
+
+        var view = mockView(Set.of(studentIdField, advisorIdField), Set.of(fk));
+        lenient().when(view.getLeftJoins()).thenReturn(Set.of(join));
+        lenient().when(view.getInnerJoins()).thenReturn(Set.of());
+
+        var dependencies = FieldDependencyResolver.resolveDependencies(view);
+
+        assertThat(dependencies).isEmpty();
+    }
+
+    @Test
     void resolveDependencies_givenForeignKeyWithNullTargetView_returnsEmpty() {
         var studentIdField = mockField("student_id");
 
         var fk = mock(ForeignKeyAnnotation.class);
-        when(fk.getOnFields()).thenReturn(List.of(studentIdField));
-        when(fk.getTargetView()).thenReturn(null);
+        lenient().when(fk.getOnFields()).thenReturn(List.of(studentIdField));
+        lenient().when(fk.getTargetView()).thenReturn(null);
 
         var view = mockView(Set.of(studentIdField), Set.of(fk));
 
@@ -243,7 +275,7 @@ class FieldDependencyResolverTest {
         var parentView = mock(LogicalView.class);
 
         var fk = mock(ForeignKeyAnnotation.class);
-        when(fk.getOnFields()).thenReturn(List.of());
+        lenient().when(fk.getOnFields()).thenReturn(List.of());
         lenient().when(fk.getTargetView()).thenReturn(parentView);
 
         var view = mockView(Set.of(mockField("a")), Set.of(fk));
@@ -263,15 +295,16 @@ class FieldDependencyResolverTest {
 
         var joinField = mockExpressionField("_join0.student_name");
         var join = mock(LogicalViewJoin.class);
-        when(join.getParentLogicalView()).thenReturn(parentView);
-        when(join.getFields()).thenReturn(Set.of(joinField));
+        lenient().when(join.getParentLogicalView()).thenReturn(parentView);
+        lenient().when(join.getFields()).thenReturn(Set.of(joinField));
 
         var pk = mock(PrimaryKeyAnnotation.class);
         when(pk.getOnFields()).thenReturn(List.of(idField, studentIdField));
 
         var fk = mock(ForeignKeyAnnotation.class);
-        when(fk.getOnFields()).thenReturn(List.of(studentIdField));
-        when(fk.getTargetView()).thenReturn(parentView);
+        lenient().when(fk.getOnFields()).thenReturn(List.of(studentIdField));
+        lenient().when(fk.getTargetView()).thenReturn(parentView);
+        linkOnKey(join, fk, "student_id");
 
         var view = mockView(Set.of(idField, studentIdField, nameField), Set.of(pk, fk));
         when(view.getLeftJoins()).thenReturn(Set.of(join));
@@ -290,12 +323,13 @@ class FieldDependencyResolverTest {
 
         var joinField = mockExpressionField("_join0.student_name");
         var join = mock(LogicalViewJoin.class);
-        when(join.getParentLogicalView()).thenReturn(parentView);
-        when(join.getFields()).thenReturn(Set.of(joinField));
+        lenient().when(join.getParentLogicalView()).thenReturn(parentView);
+        lenient().when(join.getFields()).thenReturn(Set.of(joinField));
 
         var fk = mock(ForeignKeyAnnotation.class);
-        when(fk.getOnFields()).thenReturn(List.of(studentIdField));
-        when(fk.getTargetView()).thenReturn(parentView);
+        lenient().when(fk.getOnFields()).thenReturn(List.of(studentIdField));
+        lenient().when(fk.getTargetView()).thenReturn(parentView);
+        linkOnKey(join, fk, "student_id");
 
         var view = mockView(Set.of(studentIdField), Set.of(fk));
         when(view.getLeftJoins()).thenReturn(Set.of());
@@ -329,5 +363,20 @@ class FieldDependencyResolverTest {
         var typedAnnotations = (Set<io.carml.model.StructuralAnnotation>) annotations;
         lenient().when(view.getStructuralAnnotations()).thenReturn(typedAnnotations);
         return view;
+    }
+
+    /** Joins the child field to the parent field "id". Sets the foreign key on the same field pair. */
+    private static void linkOnKey(LogicalViewJoin join, ForeignKeyAnnotation fk, String childField) {
+        var childMap = mock(ChildMap.class);
+        lenient().when(childMap.getReference()).thenReturn(childField);
+        var parentMap = mock(ParentMap.class);
+        lenient().when(parentMap.getReference()).thenReturn("id");
+        var condition = mock(Join.class);
+        lenient().when(condition.getChildMap()).thenReturn(childMap);
+        lenient().when(condition.getParentMap()).thenReturn(parentMap);
+        lenient().when(join.getJoinConditions()).thenReturn(Set.of(condition));
+        var parentIdField = mock(Field.class);
+        lenient().when(parentIdField.getFieldName()).thenReturn("id");
+        lenient().when(fk.getTargetFields()).thenReturn(List.of(parentIdField));
     }
 }

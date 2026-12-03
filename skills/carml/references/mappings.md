@@ -279,6 +279,7 @@ An annotation states a fact about a view's rows. CARML uses it to skip deduplica
 | `rml:UniqueAnnotation` | No two rows share these field values. |
 | `rml:NotNullAnnotation` | The fields are never null. |
 | `rml:ForeignKeyAnnotation` | The fields match `rml:targetFields` of a row in `rml:targetView`. |
+| `rml:InclusionAnnotation` | Like a foreign key, but the target fields need not be unique. |
 
 ```turtle
 <#DeptView> rml:structuralAnnotation [
@@ -288,9 +289,9 @@ An annotation states a fact about a view's rows. CARML uses it to skip deduplica
 
 CARML does not check an annotation against the data, and acts on it:
 
-- A not-null annotation on the child fields of a left join makes CARML run it as an inner join, so a row without a
-  match is dropped. That happens even when the annotation is true, since a field can be non-null and still have no
-  match. Leave that annotation off a view whose left join must keep unmatched rows.
+- Not-null on the child fields of a left join, plus a foreign key or inclusion annotation that maps them to the
+  parent's join fields, makes CARML run the join as an inner join. A row whose key has no match after all is dropped.
+  Not-null alone keeps the left join.
 - A primary key that is not unique lets duplicates through.
 
 ## Functions and conditions

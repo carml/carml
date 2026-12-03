@@ -25,6 +25,7 @@ import io.carml.model.ExpressionField;
 import io.carml.model.Field;
 import io.carml.model.ForeignKeyAnnotation;
 import io.carml.model.FunctionExecution;
+import io.carml.model.InclusionAnnotation;
 import io.carml.model.IterableField;
 import io.carml.model.Join;
 import io.carml.model.LogicalSource;
@@ -35,6 +36,7 @@ import io.carml.model.ParentMap;
 import io.carml.model.PrimaryKeyAnnotation;
 import io.carml.model.ReferenceFormulation;
 import io.carml.model.Source;
+import io.carml.model.StructuralAnnotation;
 import io.carml.model.Template;
 import io.carml.model.UniqueAnnotation;
 import io.carml.model.impl.CarmlTemplate;
@@ -3780,7 +3782,7 @@ class DefaultLogicalViewEvaluatorTest {
 
     private NotNullAnnotation mockNotNullAnnotation(List<Field> onFields) {
         var nn = mock(NotNullAnnotation.class);
-        when(nn.getOnFields()).thenReturn(onFields);
+        lenient().when(nn.getOnFields()).thenReturn(onFields);
         return nn;
     }
 
@@ -3900,7 +3902,7 @@ class DefaultLogicalViewEvaluatorTest {
     }
 
     @Test
-    void givenFkAndProjectedFieldsExcludeJoinFields_whenEvaluated_thenJoinEliminated() {
+    void givenFkAndProjectedFieldsExcludeJoinFields_whenEvaluated_thenJoinRemoved() {
         // Child: id=1, name=alice
         var idField = mockExpressionField("id");
         when(idField.getReference()).thenReturn("id");
@@ -3917,12 +3919,11 @@ class DefaultLogicalViewEvaluatorTest {
         var rec = createRecord("record-1");
         setupMocks(Flux.just(rec), exprEval);
 
-        // Bare parent view mock — the join is eliminated so the parent is never evaluated
+        // Bare parent view mock — the join is removed so the parent is never evaluated
         var parentView = mock(LogicalView.class);
 
-        // FK on child referencing parent view
-        var fkTargetField = mockField("pid");
-        var fk = mockForeignKeyAnnotation(parentView, List.of(fkTargetField));
+        // FK from the child's join field "id" to the parent's join field "pid"
+        var fk = mockReferenceAnnotation(ForeignKeyAnnotation.class, parentView, "id", "pid");
         when(logicalView.getStructuralAnnotations()).thenReturn(Set.of(fk));
 
         var cityJoinField = mockExpressionField("city");
@@ -3940,37 +3941,167 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        // Join eliminated → result is just the child rows without join fields
+        // Join removed → result is just the child rows without join fields
         assertThat(iterations).hasSize(1);
         assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
         assertThat(iterations.get(0).getValue("name")).isEqualTo(Optional.of("alice"));
-        // "city" should not be present since join was eliminated
+        // "city" should not be present since join was removed
         assertThat(iterations.get(0).getValue("city")).isEmpty();
     }
 
     @Test
-    void givenNotNullOnChildConditionFields_whenLeftJoinNoMatch_thenChildDropped() {
-        // Child has id=99, no parent matches
+    void givenNotNullOnChildConditionFields_whenLeftJoinNoMatch_thenChildPreserved() {
+        // Not-null on the join key does not guarantee a parent match, so the left join must stay
+        var iterations =
+                evaluateUnmatchedLeftJoin(parentView -> Set.of(mockNotNullAnnotation(List.of(mockField("id")))));
+
+        assertThat(iterations).hasSize(1);
+        assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("99"));
+        assertThat(iterations.get(0).getValue("city")).isEmpty();
+    }
+
+    @Test
+    void givenNotNullAndForeignKeyOnChildConditionFields_whenLeftJoinNoMatch_thenChildDropped() {
+        // The annotations claim every child key matches; the data breaks that claim, so the inner
+        // join drops the row. That shows the left join was converted.
+        var iterations = evaluateUnmatchedLeftJoin(parentView -> Set.of(
+                mockNotNullAnnotation(List.of(mockField("id"))),
+                mockReferenceAnnotation(ForeignKeyAnnotation.class, parentView, "id", "pid")));
+
+        assertThat(iterations).isEmpty();
+    }
+
+    @Test
+    void givenNotNullAndInclusionOnChildConditionFields_whenLeftJoinNoMatch_thenChildDropped() {
+        var iterations = evaluateUnmatchedLeftJoin(parentView -> Set.of(
+                mockNotNullAnnotation(List.of(mockField("id"))),
+                mockReferenceAnnotation(InclusionAnnotation.class, parentView, "id", "pid")));
+
+        assertThat(iterations).isEmpty();
+    }
+
+    @Test
+    void givenForeignKeyWithoutNotNull_whenLeftJoinNoMatch_thenChildPreserved() {
+        var iterations = evaluateUnmatchedLeftJoin(
+                parentView -> Set.of(mockReferenceAnnotation(ForeignKeyAnnotation.class, parentView, "id", "pid")));
+
+        assertThat(iterations).hasSize(1);
+    }
+
+    @Test
+    void givenNotNullAndForeignKeyOnOtherParentField_whenLeftJoinNoMatch_thenChildPreserved() {
+        var iterations = evaluateUnmatchedLeftJoin(parentView -> Set.of(
+                mockNotNullAnnotation(List.of(mockField("id"))),
+                mockReferenceAnnotation(ForeignKeyAnnotation.class, parentView, "id", "city")));
+
+        assertThat(iterations).hasSize(1);
+    }
+
+    @Test
+    void givenNotNullAndForeignKeyToOtherView_whenLeftJoinNoMatch_thenChildPreserved() {
+        var otherView = mock(LogicalView.class);
+        var iterations = evaluateUnmatchedLeftJoin(parentView -> Set.of(
+                mockNotNullAnnotation(List.of(mockField("id"))),
+                mockReferenceAnnotation(ForeignKeyAnnotation.class, otherView, "id", "pid")));
+
+        assertThat(iterations).hasSize(1);
+    }
+
+    @Test
+    void givenNotNullAndForeignKeyOnJoinFields_whenInnerJoinFieldsUnused_thenJoinRemoved() {
+        // Parent is never evaluated: a removed join keeps the unmatched child row
+        var iterations = evaluateUnmatchedInnerJoinWithUnusedFields(
+                false,
+                parentView -> Set.of(
+                        mockNotNullAnnotation(List.of(mockField("id"))),
+                        mockReferenceAnnotation(ForeignKeyAnnotation.class, parentView, "id", "pid")));
+
+        assertThat(iterations).hasSize(1);
+    }
+
+    @Test
+    void givenForeignKeyWithoutNotNull_whenInnerJoinFieldsUnused_thenJoinKept() {
+        // An inner join drops rows with a null key, so without not-null it cannot be removed
+        var iterations = evaluateUnmatchedInnerJoinWithUnusedFields(
+                true,
+                parentView -> Set.of(mockReferenceAnnotation(ForeignKeyAnnotation.class, parentView, "id", "pid")));
+
+        assertThat(iterations).isEmpty();
+    }
+
+    @Test
+    void givenNotNullAndForeignKeyOnOtherParentField_whenInnerJoinFieldsUnused_thenJoinKept() {
+        var iterations = evaluateUnmatchedInnerJoinWithUnusedFields(
+                true,
+                parentView -> Set.of(
+                        mockNotNullAnnotation(List.of(mockField("id"))),
+                        mockReferenceAnnotation(ForeignKeyAnnotation.class, parentView, "id", "city")));
+
+        assertThat(iterations).isEmpty();
+    }
+
+    @Test
+    void givenNotNullAndInclusionOnJoinFields_whenInnerJoinFieldsUnused_thenJoinKept() {
+        // Inclusion allows several parent matches, so removing the join could change the row count
+        var iterations = evaluateUnmatchedInnerJoinWithUnusedFields(
+                true,
+                parentView -> Set.of(
+                        mockNotNullAnnotation(List.of(mockField("id"))),
+                        mockReferenceAnnotation(InclusionAnnotation.class, parentView, "id", "pid")));
+
+        assertThat(iterations).isEmpty();
+    }
+
+    /**
+     * Inner-joins one child row (id=99) to a parent that has no matching pid. The context projects
+     * only child fields. The child row stays only if the evaluator removes the join.
+     */
+    private List<ViewIteration> evaluateUnmatchedInnerJoinWithUnusedFields(
+            boolean parentEvaluated, Function<LogicalView, Set<StructuralAnnotation>> childAnnotations) {
         var idField = mockExpressionField("id");
         when(idField.getReference()).thenReturn("id");
         when(logicalView.getFields()).thenReturn(Set.of(idField));
 
-        ExpressionEvaluation exprEval = expression -> {
-            if ("id".equals(expression)) {
-                return Optional.of("99");
-            }
-            return Optional.empty();
-        };
+        ExpressionEvaluation exprEval = expression -> "id".equals(expression) ? Optional.of("99") : Optional.empty();
+        LogicalView parentView;
+        if (parentEvaluated) {
+            setupChildView(Flux.just(createRecord("record-1")), exprEval);
+            parentView = setupParentView(List.of(Map.of("pid", "1", "city", "NYC")));
+            lenient().when(parentView.getStructuralAnnotations()).thenReturn(Set.of());
+            buildJoinEvaluator();
+        } else {
+            setupMocks(Flux.just(createRecord("record-1")), exprEval);
+            parentView = mock(LogicalView.class);
+        }
+        var annotations = childAnnotations.apply(parentView);
+        when(logicalView.getStructuralAnnotations()).thenReturn(annotations);
 
-        var rec = createRecord("record-1");
-        setupChildView(Flux.just(rec), exprEval);
+        var cityJoinField = mockExpressionField("city");
+        lenient().when(cityJoinField.getReference()).thenReturn("city");
+
+        var joinCondition = mockJoinCondition("id", "pid");
+        var lvJoin = mockLogicalViewJoin(parentView, Set.of(joinCondition), Set.of(cityJoinField));
+        when(logicalView.getInnerJoins()).thenReturn(Set.of(lvJoin));
+
+        return evaluator
+                .evaluate(logicalView, sourceResolver, EvaluationContext.withProjectedFields(Set.of("id")))
+                .collectList()
+                .block();
+    }
+
+    /** Left-joins one child row (id=99) to a parent that has no matching pid. */
+    private List<ViewIteration> evaluateUnmatchedLeftJoin(
+            Function<LogicalView, Set<StructuralAnnotation>> childAnnotations) {
+        var idField = mockExpressionField("id");
+        when(idField.getReference()).thenReturn("id");
+        when(logicalView.getFields()).thenReturn(Set.of(idField));
+
+        ExpressionEvaluation exprEval = expression -> "id".equals(expression) ? Optional.of("99") : Optional.empty();
+        setupChildView(Flux.just(createRecord("record-1")), exprEval);
 
         var parentView = setupParentView(List.of(Map.of("pid", "1", "city", "NYC")));
-
-        // NotNull annotation on child for "id" field (the join condition field)
-        var nnField = mockField("id");
-        var nn = mockNotNullAnnotation(List.of(nnField));
-        when(logicalView.getStructuralAnnotations()).thenReturn(Set.of(nn));
+        var annotations = childAnnotations.apply(parentView);
+        when(logicalView.getStructuralAnnotations()).thenReturn(annotations);
         lenient().when(parentView.getStructuralAnnotations()).thenReturn(Set.of());
 
         buildJoinEvaluator();
@@ -3982,13 +4113,26 @@ class DefaultLogicalViewEvaluatorTest {
         var lvJoin = mockLogicalViewJoin(parentView, Set.of(joinCondition), Set.of(cityJoinField));
         when(logicalView.getLeftJoins()).thenReturn(Set.of(lvJoin));
 
-        var iterations = evaluator
+        return evaluator
                 .evaluate(logicalView, sourceResolver, EvaluationContext.defaults())
                 .collectList()
                 .block();
+    }
 
-        // LEFT→INNER conversion: NotNull on child condition field → unmatched child is dropped
-        assertThat(iterations).isEmpty();
+    private <A extends StructuralAnnotation> A mockReferenceAnnotation(
+            Class<A> type, LogicalView targetView, String onField, String targetField) {
+        var annotation = mock(type);
+        var onFields = List.of(mockField(onField));
+        var targetFields = List.of(mockField(targetField));
+        lenient().when(annotation.getOnFields()).thenReturn(onFields);
+        if (annotation instanceof ForeignKeyAnnotation fk) {
+            lenient().when(fk.getTargetView()).thenReturn(targetView);
+            lenient().when(fk.getTargetFields()).thenReturn(targetFields);
+        } else if (annotation instanceof InclusionAnnotation inclusion) {
+            lenient().when(inclusion.getTargetView()).thenReturn(targetView);
+            lenient().when(inclusion.getTargetFields()).thenReturn(targetFields);
+        }
+        return annotation;
     }
 
     @Test
@@ -4098,7 +4242,7 @@ class DefaultLogicalViewEvaluatorTest {
     }
 
     @Test
-    void givenFkButEmptyProjectedFields_whenEvaluated_thenJoinNotEliminated() {
+    void givenFkButEmptyProjectedFields_whenEvaluated_thenJoinNotRemoved() {
         var idField = mockExpressionField("id");
         when(idField.getReference()).thenReturn("id");
         when(logicalView.getFields()).thenReturn(Set.of(idField));
@@ -4127,7 +4271,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        // Empty projectedFields → join NOT eliminated → city is present
+        // Empty projectedFields → join NOT removed → city is present
         assertThat(iterations).hasSize(1);
         assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));
     }
@@ -4161,7 +4305,7 @@ class DefaultLogicalViewEvaluatorTest {
                 .collectList()
                 .block();
 
-        // LEFT→INNER conversion: child matched → kept and extended with join field
+        // Child matched → kept and extended with join field
         assertThat(iterations).hasSize(1);
         assertThat(iterations.get(0).getValue("id")).isEqualTo(Optional.of("1"));
         assertThat(iterations.get(0).getValue("city")).isEqualTo(Optional.of("NYC"));

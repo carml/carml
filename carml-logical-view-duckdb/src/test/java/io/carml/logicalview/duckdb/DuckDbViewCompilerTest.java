@@ -17,6 +17,7 @@ import io.carml.model.FilePath;
 import io.carml.model.FileSource;
 import io.carml.model.ForeignKeyAnnotation;
 import io.carml.model.FunctionExecution;
+import io.carml.model.InclusionAnnotation;
 import io.carml.model.IterableField;
 import io.carml.model.Join;
 import io.carml.model.LogicalSource;
@@ -36,6 +37,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.eclipse.rdf4j.model.Resource;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
@@ -2530,6 +2532,15 @@ class DuckDbViewCompilerTest {
         return annotation;
     }
 
+    private static InclusionAnnotation inclusionAnnotation(
+            LogicalView targetView, List<ExpressionField> onFields, List<ExpressionField> targetFields) {
+        var annotation = mock(InclusionAnnotation.class);
+        lenient().when(annotation.getOnFields()).thenReturn(List.copyOf(onFields));
+        lenient().when(annotation.getTargetView()).thenReturn(targetView);
+        lenient().when(annotation.getTargetFields()).thenReturn(List.copyOf(targetFields));
+        return annotation;
+    }
+
     private static LogicalView createJsonViewWithAnnotations(
             String fileName, String iterator, Set<ExpressionField> fields, Set<StructuralAnnotation> annotations) {
         var view = createViewWithRefFormulationAndIterator(Rdf.Ql.JsonPath, fileName, iterator, fields);
@@ -2711,7 +2722,7 @@ class DuckDbViewCompilerTest {
         }
 
         @Test
-        void compile_foreignKeyNotProjected_eliminatesJoin() {
+        void compile_foreignKeyNotProjected_removesJoin() {
             var parentView = createJsonView(
                     "departments.json",
                     null,
@@ -2777,7 +2788,140 @@ class DuckDbViewCompilerTest {
         }
 
         @Test
-        void compile_notNullOnChildJoinKeys_upgradesLeftToInner() {
+        void compile_foreignKeyOnOtherParentField_keepsUnusedLeftJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileUnusedDeptJoin(
+                    false,
+                    parentView -> Set.of(foreignKeyAnnotation(
+                            parentView, List.of(deptIdField), List.of(expressionField("dept_name", "name")))));
+
+            // The key says nothing about how many parents match the join, so the join stays
+            assertThat(sql).contains("\"parent_0\"");
+        }
+
+        @Test
+        void compile_inclusionOnJoinFields_keepsUnusedLeftJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileUnusedDeptJoin(
+                    false,
+                    parentView -> Set.of(inclusionAnnotation(
+                            parentView, List.of(deptIdField), List.of(expressionField("dept_id", "id")))));
+
+            assertThat(sql).contains("\"parent_0\"");
+        }
+
+        @Test
+        void compile_foreignKeyWithoutNotNull_keepsUnusedInnerJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileUnusedDeptJoin(
+                    true,
+                    parentView -> Set.of(foreignKeyAnnotation(
+                            parentView, List.of(deptIdField), List.of(expressionField("dept_id", "id")))));
+
+            // The inner join drops rows with a null key, so it cannot be removed
+            assertThat(sql).contains("\"parent_0\"");
+        }
+
+        @Test
+        void compile_notNullAndForeignKeyOnJoinFields_removesUnusedInnerJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileUnusedDeptJoin(
+                    true,
+                    parentView -> Set.of(
+                            notNullAnnotation(deptIdField),
+                            foreignKeyAnnotation(
+                                    parentView, List.of(deptIdField), List.of(expressionField("dept_id", "id")))));
+
+            assertThat(sql).doesNotContain("\"parent_0\"");
+        }
+
+        @Test
+        void compile_foreignKeyTargetFieldWithoutName_keepsJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+            var unnamedField = mock(ExpressionField.class);
+
+            var sql = compileUnusedDeptJoin(
+                    true,
+                    parentView -> Set.of(
+                            notNullAnnotation(deptIdField),
+                            foreignKeyAnnotation(parentView, List.of(deptIdField), List.of(unnamedField))));
+
+            // A field resource without rml:fieldName covers no join, and must not fail compilation
+            assertThat(sql).contains("\"parent_0\"");
+        }
+
+        /** Joins departments on dept_id. The context projects only emp_name, so it uses no join field. */
+        private String compileUnusedDeptJoin(
+                boolean innerJoin, Function<LogicalView, Set<StructuralAnnotation>> annotations) {
+            var parentView = createJsonView(
+                    "departments.json",
+                    null,
+                    Set.of(expressionField("dept_id", "id"), expressionField("dept_name", "name")));
+
+            var joinField = expressionField("department_name", "dept_name");
+            var viewJoin = logicalViewJoin(parentView, Set.of(joinCondition("dept_id", "dept_id")), Set.of(joinField));
+
+            var view = createJsonViewWithJoinsAndAnnotations(
+                    "employees.json",
+                    null,
+                    Set.of(expressionField("emp_name", "name"), expressionField("dept_id", "dept_id")),
+                    innerJoin ? Set.of() : Set.of(viewJoin),
+                    innerJoin ? Set.of(viewJoin) : Set.of(),
+                    annotations.apply(parentView));
+
+            return DuckDbViewCompiler.compile(view, EvaluationContext.withProjectedFields(Set.of("emp_name")))
+                    .sql();
+        }
+
+        @Test
+        void compile_notNullOnChildJoinKeysOnly_keepsLeftJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileDeptJoin(parentView -> Set.of(notNullAnnotation(deptIdField)));
+
+            // A non-null key can still have no parent match, so the join must stay LEFT
+            assertThat(sql).contains("left outer join");
+        }
+
+        @Test
+        void compile_notNullAndForeignKeyOnChildJoinKeys_upgradesLeftToInner() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileDeptJoin(parentView -> Set.of(
+                    notNullAnnotation(deptIdField),
+                    foreignKeyAnnotation(parentView, List.of(deptIdField), List.of(expressionField("dept_id", "id")))));
+
+            assertThat(sql).doesNotContain("left outer join").contains("join (").contains("\"parent_0\"");
+        }
+
+        @Test
+        void compile_notNullAndInclusionOnChildJoinKeys_upgradesLeftToInner() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileDeptJoin(parentView -> Set.of(
+                    notNullAnnotation(deptIdField),
+                    inclusionAnnotation(parentView, List.of(deptIdField), List.of(expressionField("dept_id", "id")))));
+
+            assertThat(sql).doesNotContain("left outer join").contains("join (");
+        }
+
+        @Test
+        void compile_notNullAndForeignKeyOnOtherParentField_keepsLeftJoin() {
+            var deptIdField = expressionField("dept_id", "dept_id");
+
+            var sql = compileDeptJoin(parentView -> Set.of(
+                    notNullAnnotation(deptIdField),
+                    foreignKeyAnnotation(
+                            parentView, List.of(deptIdField), List.of(expressionField("dept_name", "name")))));
+
+            assertThat(sql).contains("left outer join");
+        }
+
+        private String compileDeptJoin(Function<LogicalView, Set<StructuralAnnotation>> annotations) {
             var parentView = createJsonView(
                     "departments.json",
                     null,
@@ -2787,23 +2931,16 @@ class DuckDbViewCompilerTest {
             var joinCond = joinCondition("dept_id", "dept_id");
             var viewJoin = logicalViewJoin(parentView, Set.of(joinCond), Set.of(joinField));
 
-            // NotNull on the child join key field "dept_id"
-            var deptIdField = expressionField("dept_id", "dept_id");
-            var notNullAnnotation = notNullAnnotation(deptIdField);
-
             var view = createJsonViewWithJoinsAndAnnotations(
                     "employees.json",
                     null,
-                    Set.of(expressionField("emp_name", "name")),
+                    Set.of(expressionField("emp_name", "name"), expressionField("dept_id", "dept_id")),
                     Set.of(viewJoin),
                     Set.of(),
-                    Set.of(notNullAnnotation));
-            var context = EvaluationContext.defaults();
+                    annotations.apply(parentView));
 
-            var sql = DuckDbViewCompiler.compile(view, context).sql();
-
-            // NotNull on child join keys means LEFT JOIN can be upgraded to INNER JOIN
-            assertThat(sql).doesNotContain("left outer join").contains("join (").contains("\"parent_0\"");
+            return DuckDbViewCompiler.compile(view, EvaluationContext.defaults())
+                    .sql();
         }
 
         @Test

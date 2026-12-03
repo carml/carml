@@ -16,10 +16,10 @@ import static org.jooq.impl.DSL.table;
 
 import io.carml.logicalview.DedupStrategy;
 import io.carml.logicalview.EvaluationContext;
+import io.carml.logicalview.JoinAnnotations;
 import io.carml.model.ExpressionField;
 import io.carml.model.ExpressionMap;
 import io.carml.model.Field;
-import io.carml.model.ForeignKeyAnnotation;
 import io.carml.model.IterableField;
 import io.carml.model.Join;
 import io.carml.model.LogicalSource;
@@ -65,7 +65,7 @@ import org.jooq.impl.DSL;
  *
  * <p>Supports expression fields (mapped to SELECT columns), iterable fields (UNNEST cross-joins),
  * logical view joins (LEFT JOIN / INNER JOIN with recursive parent view compilation), and
- * structural annotation-based optimizations (DISTINCT elimination, JOIN elimination, LEFT to INNER
+ * structural annotation-based optimizations (DISTINCT elimination, JOIN removal, LEFT to INNER
  * JOIN upgrade).
  *
  * <p>Source-specific compilation details (JSON field extraction, UNNEST expansion, multi-valued
@@ -350,8 +350,10 @@ public final class DuckDbViewCompiler {
      * <p>Applies structural annotation optimizations:
      * <ul>
      *   <li>PrimaryKey or Unique+NotNull covering selected fields: omits DISTINCT</li>
-     *   <li>ForeignKey with no projected parent fields: eliminates JOIN entirely</li>
-     *   <li>NotNull on child join keys: upgrades LEFT JOIN to INNER JOIN</li>
+     *   <li>ForeignKey on the join fields and no projected parent field: removes the JOIN. An inner join
+     *   also needs NotNull on the child join fields.</li>
+     *   <li>NotNull and a ForeignKey or Inclusion on the child join fields: changes LEFT JOIN to INNER
+     *   JOIN</li>
      * </ul>
      *
      * @param view the logical view defining fields and the underlying data source
@@ -434,13 +436,8 @@ public final class DuckDbViewCompiler {
         var annotations = view.getStructuralAnnotations();
         var notNullFieldNames = extractNotNullFieldNames(annotations);
 
-        var joinDescriptors = compileJoins(
-                view,
-                annotations,
-                notNullFieldNames,
-                context.getProjectedFields(),
-                context.getAggregatingJoins(),
-                strategy);
+        var joinDescriptors =
+                compileJoins(view, annotations, context.getProjectedFields(), context.getAggregatingJoins(), strategy);
 
         // Determine whether DISTINCT is needed, considering annotation-based optimization
         var dedupRequested = !NONE_DEDUP_CLASS.isInstance(context.getDedupStrategy());
@@ -637,29 +634,34 @@ public final class DuckDbViewCompiler {
     }
 
     /**
-     * Determines whether a join can be eliminated entirely. A join can be eliminated when a
-     * {@link ForeignKeyAnnotation} on the child view points to the join's parent view, AND none
-     * of the join's projected fields appear in the context's projected fields (or the join has no
-     * projected fields). The FK guarantees referential integrity, so the join does not affect
-     * cardinality when no parent fields are needed.
+     * Returns true if the compiler can remove the join. Both of these conditions must apply:
+     *
+     * <ul>
+     *   <li>the context projects no field of the join, or the join has no fields,
+     *   <li>the annotations show that the join does not change the child rows (see
+     *       {@link JoinAnnotations#isRemovable}).
+     * </ul>
      *
      * @param viewJoin the logical view join to check
+     * @param innerJoin true if the join is an inner join
      * @param annotations the structural annotations on the child view
      * @param projectedFields the context's projected fields (empty means all)
-     * @return {@code true} if the join can be eliminated
+     * @return {@code true} if the compiler can remove the join
      */
-    private static boolean canEliminateJoin(
-            LogicalViewJoin viewJoin, Set<StructuralAnnotation> annotations, Set<String> projectedFields) {
+    private static boolean canRemoveJoin(
+            LogicalViewJoin viewJoin,
+            boolean innerJoin,
+            Set<StructuralAnnotation> annotations,
+            Set<String> projectedFields) {
         if (annotations == null || annotations.isEmpty()) {
             return false;
         }
 
-        var parentView = viewJoin.getParentLogicalView();
         var joinProjectedFieldNames = viewJoin.getFields().stream()
                 .map(ExpressionField::getFieldName)
                 .collect(Collectors.toUnmodifiableSet());
 
-        // If the join has no projected fields, it's a candidate for elimination
+        // If the join has no projected fields, it's a candidate for removal
         // If it has projected fields but none are in the context projection, also a candidate
         boolean parentFieldsNotProjected;
         if (joinProjectedFieldNames.isEmpty()) {
@@ -675,43 +677,11 @@ public final class DuckDbViewCompiler {
             return false;
         }
 
-        // Check if there is a ForeignKeyAnnotation pointing to this join's parent view
-        for (var annotation : annotations) {
-            if (annotation instanceof ForeignKeyAnnotation fkAnnotation && fkAnnotation.getTargetView() == parentView) {
-                LOG.debug(
-                        "ForeignKey annotation to parent view [{}] with no projected parent fields - eliminating JOIN",
-                        parentView.getResourceName());
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Determines whether a LEFT JOIN can be upgraded to an INNER JOIN. This is possible when all
-     * child-side join key fields are covered by {@link NotNullAnnotation}s. When child keys are
-     * guaranteed non-null, every child row either matches or doesn't match in the parent, which
-     * produces identical results for LEFT JOIN and INNER JOIN. INNER JOIN allows better query
-     * optimization by DuckDB.
-     *
-     * @param viewJoin the logical view join to check
-     * @param notNullFieldNames the set of field names known to be non-null
-     * @return {@code true} if the LEFT JOIN can be upgraded to INNER JOIN
-     */
-    private static boolean canUpgradeToInnerJoin(LogicalViewJoin viewJoin, Set<String> notNullFieldNames) {
-        if (notNullFieldNames.isEmpty()) {
-            return false;
-        }
-
-        var childJoinKeyRefs = viewJoin.getJoinConditions().stream()
-                .map(join -> join.getChildMap().getReference())
-                .collect(Collectors.toUnmodifiableSet());
-
-        if (notNullFieldNames.containsAll(childJoinKeyRefs)) {
+        if (JoinAnnotations.isRemovable(viewJoin, innerJoin, annotations)) {
             LOG.debug(
-                    "NotNull annotation covers child join keys {} - upgrading LEFT JOIN to INNER JOIN",
-                    childJoinKeyRefs);
+                    "ForeignKey annotation on the join fields to parent view [{}] with no projected parent fields"
+                            + " - removing JOIN",
+                    viewJoin.getParentLogicalView().getResourceName());
             return true;
         }
 
@@ -1220,21 +1190,21 @@ public final class DuckDbViewCompiler {
      * Compiles all {@link LogicalViewJoin}s from the view's left joins and inner joins into
      * {@link JoinDescriptor}s. Applies annotation-based optimizations:
      * <ul>
-     *   <li>FK + not projected: eliminates the join entirely</li>
-     *   <li>NotNull on child join keys: upgrades LEFT JOIN to INNER JOIN</li>
+     *   <li>ForeignKey on the join fields and no projected parent field: removes the JOIN. An inner join
+     *   also needs NotNull on the child join fields.</li>
+     *   <li>NotNull and a ForeignKey or Inclusion on the child join fields: changes LEFT JOIN to INNER
+     *   JOIN</li>
      * </ul>
      *
      * @param view the logical view containing joins
      * @param annotations the structural annotations on the view
-     * @param notNullFieldNames field names covered by NotNull annotations
      * @param projectedFields the context's projected fields
      * @param strategy the source strategy for field access compilation
-     * @return the list of compiled join descriptors (excluding eliminated joins)
+     * @return the list of compiled join descriptors (excluding removed joins)
      */
     private static List<JoinDescriptor> compileJoins(
             LogicalView view,
             Set<StructuralAnnotation> annotations,
-            Set<String> notNullFieldNames,
             Set<String> projectedFields,
             Set<LogicalViewJoin> aggregatingJoins,
             DuckDbSourceStrategy strategy) {
@@ -1244,12 +1214,12 @@ public final class DuckDbViewCompiler {
         var leftJoins = view.getLeftJoins();
         if (leftJoins != null) {
             for (var viewJoin : leftJoins) {
-                if (canEliminateJoin(viewJoin, annotations, projectedFields)) {
+                if (canRemoveJoin(viewJoin, false, annotations, projectedFields)) {
                     continue;
                 }
 
                 // Check if LEFT JOIN can be upgraded to INNER JOIN
-                var effectivelyLeftJoin = !canUpgradeToInnerJoin(viewJoin, notNullFieldNames);
+                var effectivelyLeftJoin = !JoinAnnotations.isLeftToInnerConvertible(viewJoin, annotations);
                 joinDescriptors.add(compileJoinDescriptor(
                         viewJoin,
                         view,
@@ -1263,7 +1233,7 @@ public final class DuckDbViewCompiler {
         var innerJoins = view.getInnerJoins();
         if (innerJoins != null) {
             for (var viewJoin : innerJoins) {
-                if (canEliminateJoin(viewJoin, annotations, projectedFields)) {
+                if (canRemoveJoin(viewJoin, true, annotations, projectedFields)) {
                     continue;
                 }
 

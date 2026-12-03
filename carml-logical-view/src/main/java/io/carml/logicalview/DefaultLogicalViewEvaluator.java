@@ -72,7 +72,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
             LogicalSourceResolver.ExpressionEvaluationFactory<Object> expressionEvaluationFactory,
             LogicalSourceResolver.DatatypeMapperFactory<Object> datatypeMapperFactory) {}
 
-    private record JoinOptimizations(boolean singleMatch, boolean eliminate, boolean effectiveInnerJoin) {}
+    private record JoinOptimizations(boolean singleMatch, boolean remove, boolean effectiveInnerJoin) {}
 
     private record JoinContext(
             Function<Source, ResolvedSource<?>> sourceResolver,
@@ -559,7 +559,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         var result = evaluatedFlux;
         for (var join : joins) {
             var opts = analyzeJoinOptimizations(view, join, leftJoin, projectedFields);
-            if (!opts.eliminate()) {
+            if (!opts.remove()) {
                 result = applyJoin(
                         result,
                         join,
@@ -1292,10 +1292,10 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         var parentAnnotations = nullSafeAnnotations(join.getParentLogicalView());
 
         var singleMatch = isSingleMatchJoin(join, childAnnotations, parentAnnotations);
-        var eliminate = isEliminableJoin(join, childAnnotations, projectedFields);
-        var effectiveInnerJoin = isLeftJoin && isLeftToInnerConvertible(join, childAnnotations);
+        var remove = isRemovableJoin(join, !isLeftJoin, childAnnotations, projectedFields);
+        var effectiveInnerJoin = isLeftJoin && JoinAnnotations.isLeftToInnerConvertible(join, childAnnotations);
 
-        return new JoinOptimizations(singleMatch, eliminate, effectiveInnerJoin);
+        return new JoinOptimizations(singleMatch, remove, effectiveInnerJoin);
     }
 
     private boolean isSingleMatchJoin(
@@ -1325,18 +1325,17 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         return false;
     }
 
-    private boolean isEliminableJoin(
-            LogicalViewJoin join, Set<StructuralAnnotation> childAnnotations, Set<String> projectedFields) {
-        // Empty projectedFields means all fields are projected — cannot eliminate
+    private boolean isRemovableJoin(
+            LogicalViewJoin join,
+            boolean innerJoin,
+            Set<StructuralAnnotation> childAnnotations,
+            Set<String> projectedFields) {
+        // Empty projectedFields means all fields are projected — cannot remove
         if (projectedFields.isEmpty()) {
             return false;
         }
 
-        // Check for FK on child referencing the parent view
-        boolean hasFk = childAnnotations.stream()
-                .anyMatch(
-                        a -> a instanceof ForeignKeyAnnotation fk && fk.getTargetView() == join.getParentLogicalView());
-        if (!hasFk) {
+        if (!JoinAnnotations.isRemovable(join, innerJoin, childAnnotations)) {
             return false;
         }
 
@@ -1347,24 +1346,6 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         }
 
         return joinDataFields.stream().map(ExpressionField::getFieldName).noneMatch(projectedFields::contains);
-    }
-
-    private boolean isLeftToInnerConvertible(LogicalViewJoin join, Set<StructuralAnnotation> childAnnotations) {
-        var childConditionFields = collectChildConditionFieldNames(join);
-
-        // All child condition fields must have NotNull annotations
-        return childAnnotations.stream()
-                .filter(NotNullAnnotation.class::isInstance)
-                .anyMatch(nn -> {
-                    var nnFields = nullSafeOnFields(nn);
-                    return nnFields.containsAll(childConditionFields);
-                });
-    }
-
-    private Set<String> collectChildConditionFieldNames(LogicalViewJoin join) {
-        return join.getJoinConditions().stream()
-                .flatMap(c -> c.getChildMap().getExpressionMapExpressionSet().stream())
-                .collect(toUnmodifiableSet());
     }
 
     private Set<String> collectParentConditionFieldNames(LogicalViewJoin join) {

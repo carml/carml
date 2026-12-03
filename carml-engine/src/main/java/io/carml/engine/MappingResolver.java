@@ -5,12 +5,12 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 import io.carml.logicalview.DedupStrategy;
 import io.carml.logicalview.EvaluationContext;
 import io.carml.logicalview.ImplicitViewFactory;
+import io.carml.logicalview.JoinAnnotations;
 import io.carml.logicalview.ViewDecomposer;
 import io.carml.model.AbstractLogicalSource;
 import io.carml.model.ExpressionField;
 import io.carml.model.ExpressionMap;
 import io.carml.model.Field;
-import io.carml.model.ForeignKeyAnnotation;
 import io.carml.model.Join;
 import io.carml.model.LogicalView;
 import io.carml.model.LogicalViewJoin;
@@ -419,10 +419,7 @@ public final class MappingResolver {
             return;
         }
         for (var join : joins) {
-            var hasFk = annotations.stream()
-                    .anyMatch(a ->
-                            a instanceof ForeignKeyAnnotation fk && fk.getTargetView() == join.getParentLogicalView());
-            if (hasFk && join.getFields() != null) {
+            if (JoinAnnotations.isForeignKeyJoin(join, annotations) && join.getFields() != null) {
                 join.getFields().stream().map(ExpressionField::getFieldName).forEach(fkFieldNames::add);
             }
         }

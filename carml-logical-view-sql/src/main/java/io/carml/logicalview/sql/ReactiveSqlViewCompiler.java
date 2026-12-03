@@ -11,10 +11,10 @@ import static org.jooq.impl.DSL.table;
 
 import io.carml.logicalview.DedupStrategy;
 import io.carml.logicalview.EvaluationContext;
+import io.carml.logicalview.JoinAnnotations;
 import io.carml.model.DatabaseSource;
 import io.carml.model.ExpressionField;
 import io.carml.model.Field;
-import io.carml.model.ForeignKeyAnnotation;
 import io.carml.model.IterableField;
 import io.carml.model.Join;
 import io.carml.model.LogicalSource;
@@ -70,8 +70,10 @@ import org.jooq.impl.DSL;
  * <p>Structural annotation optimizations:
  * <ul>
  *   <li>PrimaryKey or Unique+NotNull covering selected fields: omits DISTINCT</li>
- *   <li>ForeignKey with no projected parent fields: eliminates JOIN entirely</li>
- *   <li>NotNull on child join keys: upgrades LEFT JOIN to INNER JOIN</li>
+ *   <li>ForeignKey on the join fields and no projected parent field: removes the JOIN. An inner join
+ *   also needs NotNull on the child join fields.</li>
+ *   <li>NotNull and a ForeignKey or Inclusion on the child join fields: changes LEFT JOIN to INNER
+ *   JOIN</li>
  * </ul>
  */
 @Slf4j
@@ -176,8 +178,8 @@ public final class ReactiveSqlViewCompiler {
         var annotations = view.getStructuralAnnotations();
         var notNullFieldNames = extractNotNullFieldNames(annotations);
 
-        var joinDescriptors = compileJoins(
-                view, ctx, annotations, notNullFieldNames, context.getProjectedFields(), context.getAggregatingJoins());
+        var joinDescriptors =
+                compileJoins(view, ctx, annotations, context.getProjectedFields(), context.getAggregatingJoins());
 
         var dedupRequested = !NONE_DEDUP_CLASS.isInstance(context.getDedupStrategy());
         var useDistinct = dedupRequested && !canSkipDistinct(annotations, notNullFieldNames, view, context);
@@ -353,23 +355,22 @@ public final class ReactiveSqlViewCompiler {
             LogicalView view,
             DSLContext ctx,
             Set<StructuralAnnotation> annotations,
-            Set<String> notNullFieldNames,
             Set<String> projectedFields,
             Set<LogicalViewJoin> aggregatingJoins) {
         var joinDescriptors = new ArrayList<JoinDescriptor>();
         int parentIndex = 0;
 
         for (var viewJoin : view.getLeftJoins()) {
-            if (canEliminateJoin(viewJoin, annotations, projectedFields)) {
+            if (canRemoveJoin(viewJoin, false, annotations, projectedFields)) {
                 continue;
             }
-            var effectivelyLeftJoin = !canUpgradeToInnerJoin(viewJoin, notNullFieldNames);
+            var effectivelyLeftJoin = !JoinAnnotations.isLeftToInnerConvertible(viewJoin, annotations);
             joinDescriptors.add(compileJoinDescriptor(
                     viewJoin, ctx, parentIndex++, effectivelyLeftJoin, aggregatingJoins.contains(viewJoin)));
         }
 
         for (var viewJoin : view.getInnerJoins()) {
-            if (canEliminateJoin(viewJoin, annotations, projectedFields)) {
+            if (canRemoveJoin(viewJoin, true, annotations, projectedFields)) {
                 continue;
             }
             joinDescriptors.add(
@@ -577,13 +578,15 @@ public final class ReactiveSqlViewCompiler {
         return false;
     }
 
-    private static boolean canEliminateJoin(
-            LogicalViewJoin viewJoin, Set<StructuralAnnotation> annotations, Set<String> projectedFields) {
+    private static boolean canRemoveJoin(
+            LogicalViewJoin viewJoin,
+            boolean innerJoin,
+            Set<StructuralAnnotation> annotations,
+            Set<String> projectedFields) {
         if (annotations == null || annotations.isEmpty()) {
             return false;
         }
 
-        var parentView = viewJoin.getParentLogicalView();
         var joinProjectedFieldNames = viewJoin.getFields().stream()
                 .map(ExpressionField::getFieldName)
                 .collect(Collectors.toUnmodifiableSet());
@@ -601,31 +604,11 @@ public final class ReactiveSqlViewCompiler {
             return false;
         }
 
-        for (var annotation : annotations) {
-            if (annotation instanceof ForeignKeyAnnotation fkAnnotation && fkAnnotation.getTargetView() == parentView) {
-                LOG.debug(
-                        "ForeignKey annotation to parent view [{}] with no projected parent fields - eliminating JOIN",
-                        parentView.getResourceName());
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static boolean canUpgradeToInnerJoin(LogicalViewJoin viewJoin, Set<String> notNullFieldNames) {
-        if (notNullFieldNames.isEmpty()) {
-            return false;
-        }
-
-        var childJoinKeyRefs = viewJoin.getJoinConditions().stream()
-                .map(join -> join.getChildMap().getReference())
-                .collect(Collectors.toUnmodifiableSet());
-
-        if (notNullFieldNames.containsAll(childJoinKeyRefs)) {
+        if (JoinAnnotations.isRemovable(viewJoin, innerJoin, annotations)) {
             LOG.debug(
-                    "NotNull annotation covers child join keys {} - upgrading LEFT JOIN to INNER JOIN",
-                    childJoinKeyRefs);
+                    "ForeignKey annotation on the join fields to parent view [{}] with no projected parent fields"
+                            + " - removing JOIN",
+                    viewJoin.getParentLogicalView().getResourceName());
             return true;
         }
 

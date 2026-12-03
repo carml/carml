@@ -155,13 +155,15 @@ Choosing:
 
 ## Structural annotations
 
-Declaring a primary key, unique key, not-null or foreign key on a logical view lets CARML:
+Declaring a primary key, unique key, not-null, foreign key or inclusion annotation on a logical view lets CARML:
 
 - skip deduplication when a key proves rows distinct, which also keeps `--dedup view` eligible for direct
   serialization,
-- run a left join as an inner join when the child's join fields are declared not null. Rows without a match are
-  then dropped, so only declare it when every row has one,
-- drop a join when a foreign key guarantees the parent exists and no field of the join is used,
+- run a left join as an inner join when the child's join fields are declared not null and a foreign key or
+  inclusion annotation maps them to the parent's join fields. A row without a match is then dropped, so declare both
+  only when every row has one,
+- drop a join when no field of the join is used and a foreign key maps the child's join fields to the parent's join
+  fields. An inner join also needs those child fields declared not null,
 - replace a join between two views on the same source, on a key of the parent, with a read from the same row.
 
 None of this applies to a plain logical source, which has no annotations. If a large mapping joins tables whose keys
