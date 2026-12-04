@@ -65,7 +65,7 @@ public class CsvResolver implements LogicalSourceResolver<NamedCsvRecord> {
     /**
      * Configuration options for {@link CsvResolver}.
      *
-     * <p>Use {@link Options#builder()} to construct an instance. All fields have sensible defaults
+     * <p>Use {@code Options.builder()} to construct an instance. All fields have sensible defaults
      * that enforce strict, RML-spec-compliant CSV parsing.
      */
     @Builder

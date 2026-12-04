@@ -40,7 +40,7 @@ import org.eclipse.rdf4j.model.Statement;
  *       stream, so this class owns stream closure.
  * </ul>
  *
- * <p>The public {@link #builder()} surface exposes only configuration fields (file path, format,
+ * <p>The public {@code builder()} surface exposes only configuration fields (file path, format,
  * mode, serializer factory, namespaces, compression, charset). The internal lifecycle fields
  * ({@code outputStream}, {@code serializer}) are deliberately <em>not</em> builder-settable.
  *
@@ -48,7 +48,7 @@ import org.eclipse.rdf4j.model.Statement;
  * {@link #write(Statement)} / {@link #flush()} calls, and at most once per writer instance.
  * Calling {@code open()} a second time on a writer that is already open throws
  * {@link IllegalStateException}. To reuse configuration for multiple files, build a fresh writer
- * via the {@link #builder()}.
+ * via the {@code builder()}.
  *
  * <p><strong>Thread-safety:</strong> <em>not</em> thread-safe. When used with
  * {@link TargetRouter} in a parallel pipeline (multiple reactive threads calling

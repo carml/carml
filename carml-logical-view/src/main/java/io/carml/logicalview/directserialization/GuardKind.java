@@ -12,7 +12,7 @@ import lombok.Getter;
  * costs only a fallback, so a guard may be as narrow as it likes but never wider than the property
  * it stands for.
  *
- * <p>{@link #getRegex()} is dialect-free on purpose — no back-references, no lookaround — so the
+ * <p>{@code getRegex()} is dialect-free on purpose — no back-references, no lookaround — so the
  * same pattern means the same thing to {@code java.util.regex} and to RE2 inside DuckDB. It is
  * anchored, and must be evaluated as a full match on both sides: Java's {@code $} also matches
  * before a trailing line terminator, so {@link java.util.regex.Matcher#find()} would accept

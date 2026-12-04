@@ -101,7 +101,7 @@
 		<jooq.version>3.19.28</jooq.version>
 		<arrow.version>18.1.0</arrow.version>
 		<checker-qual.version>3.47.0</checker-qual.version>
-		<micrometer.version>1.14.6</micrometer.version>
+		<micrometer.version>1.16.6</micrometer.version>
 		<vertx.version>4.5.12</vertx.version>
 		<duckdb.version>1.5.5.1</duckdb.version>
 		<testcontainers.version>1.21.4</testcontainers.version>
@@ -690,6 +690,9 @@
                         <publishingServerId>central</publishingServerId>
                         <autoPublish>true</autoPublish>
                         <waitUntil>published</waitUntil>
+                        <excludeArtifacts>
+                            <excludeArtifact>carml-test-cases</excludeArtifact>
+                        </excludeArtifacts>
                     </configuration>
                 </plugin>
 				<plugin>

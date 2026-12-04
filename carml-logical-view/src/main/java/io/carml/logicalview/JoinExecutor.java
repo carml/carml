@@ -18,7 +18,7 @@ import reactor.core.publisher.Flux;
  * {@code matchedParents} list. For INNER joins, children with no matches are filtered out.
  *
  * <p>Implementations are not required to be thread-safe — each {@link JoinExecutor} instance is
- * obtained via {@link JoinExecutorFactory#create()} and used by a single join invocation.
+ * obtained via {@link JoinExecutorFactory#create(ExpressionMapEvaluator)} and used by a single join invocation.
  */
 public interface JoinExecutor extends AutoCloseable {
 
