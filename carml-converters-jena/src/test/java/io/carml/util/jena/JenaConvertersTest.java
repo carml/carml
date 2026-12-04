@@ -54,7 +54,7 @@ class JenaConvertersTest {
                                 "http://example.org/")),
                 Arguments.of(
                         triple(iri("http://example.org/resource"), RDFS.LABEL, literal("bar", "nl")),
-                        (Predicate<Node>) Node::isNodeTriple,
+                        (Predicate<Node>) Node::isTripleTerm,
                         Map.of( //
                                 (Function<Node, String>)
                                         node -> node.getTriple().getSubject().getURI(),

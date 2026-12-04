@@ -9,7 +9,7 @@ CARML is a Java RML engine. It reads a mapping written in RML and turns JSON, XM
 PostgreSQL tables into RDF. You can run it two ways, and both use the same engine:
 
 - **carml-jar**, a command-line tool. Use it unless the user is writing Java.
-- **The library**, `io.carml:carml-engine`, from Java 17 or newer.
+- **The library**, `io.carml:carml-engine`, from Java 21 or newer.
 
 This skill describes CARML 1.0. Older versions (0.4.x) behave differently, so check which one you have.
 

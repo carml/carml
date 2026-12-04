@@ -27,10 +27,10 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Benchmark comparing the reactive SQL evaluator (Vert.x) against the DuckDB evaluator for SQL
@@ -53,13 +53,13 @@ class SqlEvaluatorBenchmarkTest {
     private static final int[] ROW_COUNTS = {100, 1_000, 10_000, 100_000};
 
     @Container
-    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+    private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
             .withDatabaseName("bench")
             .withUsername("root")
             .withPassword("bench");
 
     @Container
-    private static final PostgreSQLContainer<?> POSTGRESQL = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRESQL = new PostgreSQLContainer("postgres:16")
             .withDatabaseName("bench")
             .withUsername("postgres")
             .withPassword("bench");

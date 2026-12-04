@@ -268,8 +268,7 @@ class TemplateEvaluationAllocationBenchmarkTest {
 
     private static Result measure(int rows, RowEvaluator rowEvaluator) {
         var threadBean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
-        // getId() rather than the JDK-19 threadId(), which is not visible under --release 17.
-        var threadId = Thread.currentThread().getId();
+        var threadId = Thread.currentThread().threadId();
 
         System.gc();
         var allocatedBefore = threadBean.getThreadAllocatedBytes(threadId);

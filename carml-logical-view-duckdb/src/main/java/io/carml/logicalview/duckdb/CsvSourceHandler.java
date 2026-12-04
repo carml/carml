@@ -293,7 +293,7 @@ final class CsvSourceHandler implements DuckDbSourceHandler {
      * {@code trim = true} dialect option, which DuckDB's {@code read_csv} does not support natively.
      */
     private static String compileTrimWrapper(String sourceSql) {
-        return "(select columns(c -> true)::VARCHAR from (select trim(columns(*)) from %s))".formatted(sourceSql);
+        return "(select columns(lambda c: true)::VARCHAR from (select trim(columns(*)) from %s))".formatted(sourceSql);
     }
 
     private static CompiledSource columnSource(String sourceSql, String cteAlias, Set<Field> viewFields) {

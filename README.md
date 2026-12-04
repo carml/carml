@@ -21,7 +21,7 @@ use the CLI, [carml-jar](https://github.com/carml/carml-jar).
 Quick start
 -----------
 
-CARML needs Java 17 or newer. Add the engine and a resolver for each source format you map:
+CARML needs Java 21 or newer. Add the engine and a resolver for each source format you map:
 
 ```xml
 <dependency>

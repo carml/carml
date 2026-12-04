@@ -24,9 +24,9 @@ import org.eclipse.rdf4j.model.util.ModelCollector;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Runs all W3C RML IO-Registry conformance tests using the reactive SQL evaluator for SQL-based
@@ -46,13 +46,13 @@ class TestRmlIoRegistryTestCases extends RmlTestCaseSuite {
     private static final String POSTGRESQL_DRIVER = "org.postgresql.Driver";
 
     @Container
-    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+    private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
             .withDatabaseName("test")
             .withUsername("root")
             .withPassword("test");
 
     @Container
-    private static final PostgreSQLContainer<?> POSTGRESQL = new PostgreSQLContainer<>("postgres:16")
+    private static final PostgreSQLContainer POSTGRESQL = new PostgreSQLContainer("postgres:16")
             .withDatabaseName("test")
             .withUsername("postgres")
             .withPassword("test");
