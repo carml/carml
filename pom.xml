@@ -86,7 +86,7 @@
 		<fastcsv.version>4.0.0</fastcsv.version>
 		<jayway.version>2.10.0</jayway.version>
 		<jsurfer.version>1.6.5</jsurfer.version>
-		<saxon.version>12.9</saxon.version>
+		<saxon.version>13.1</saxon.version>
 		<xmldog.version>3.0.1</xmldog.version>
 		<jena.version>5.1.0</jena.version>
 		<commons-compress.version>1.28.0</commons-compress.version>
