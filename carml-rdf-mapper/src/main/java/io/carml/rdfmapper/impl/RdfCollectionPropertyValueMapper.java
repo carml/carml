@@ -48,7 +48,7 @@ public class RdfCollectionPropertyValueMapper implements PropertyValueMapper {
     public Optional<Object> map(Model model, Resource resource, Object instance, List<Value> values) {
         if (rdfCollectionType.equals(RDF.LIST)) {
             var listStatements = new LinkedHashModel();
-            RDFCollections.getCollection(model, (Resource) values.get(0), listStatements);
+            RDFCollections.getCollection(model, (Resource) values.getFirst(), listStatements);
 
             var collectionResult = listStatements.filter(null, RDF.FIRST, null).stream()
                     .map(Statement::getObject)
@@ -58,7 +58,7 @@ public class RdfCollectionPropertyValueMapper implements PropertyValueMapper {
             return Optional.of(collectionResult);
         } else {
             var containerStatements = new ArrayList<Statement>();
-            RDFContainers.extract(rdfCollectionType, model, (Resource) values.get(0), containerStatements::add);
+            RDFContainers.extract(rdfCollectionType, model, (Resource) values.getFirst(), containerStatements::add);
 
             // RDF4J container extraction ignores rdfs:member statements
             containerStatements.addAll(model.filter(null, RDFS.MEMBER, null));

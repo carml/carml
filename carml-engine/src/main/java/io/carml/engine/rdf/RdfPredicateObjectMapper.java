@@ -373,7 +373,7 @@ public class RdfPredicateObjectMapper {
             return Flux.empty();
         }
 
-        return statementFluxes.size() == 1 ? statementFluxes.get(0) : Flux.merge(statementFluxes);
+        return statementFluxes.size() == 1 ? statementFluxes.getFirst() : Flux.merge(statementFluxes);
     }
 
     /**
@@ -448,10 +448,10 @@ public class RdfPredicateObjectMapper {
     private Set<MappedValue<IRI>> evaluatePredicates(
             ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
         if (predicateGeneratorList.size() == 1) {
-            var predicateValues = predicateGeneratorList.get(0).apply(expressionEvaluation, datatypeMapper);
+            var predicateValues = predicateGeneratorList.getFirst().apply(expressionEvaluation, datatypeMapper);
             return switch (predicateValues.size()) {
                 case 0 -> Set.of();
-                case 1 -> Set.of(predicateValues.get(0));
+                case 1 -> Set.of(predicateValues.getFirst());
                 // Set.copyOf de-duplicates and rejects nulls exactly like toUnmodifiableSet.
                 default -> Set.copyOf(predicateValues);
             };
@@ -471,7 +471,7 @@ public class RdfPredicateObjectMapper {
             // List12/ListN — constant and blank-node generators hit that; the generators that route
             // through Stream.toList() return an UnmodifiableRandomAccessList and are copied. Either
             // way this replaces a stream pipeline plus its own copy, so it is never worse.
-            return List.copyOf(eagerObjectGenerators.get(0).apply(expressionEvaluation, datatypeMapper));
+            return List.copyOf(eagerObjectGenerators.getFirst().apply(expressionEvaluation, datatypeMapper));
         }
 
         return eagerObjectGenerators.stream()
@@ -639,7 +639,7 @@ public class RdfPredicateObjectMapper {
         }
 
         if (fluxes.size() == 1) {
-            return fluxes.get(0);
+            return fluxes.getFirst();
         }
 
         // Sequential by design: the byte encoder is single-threaded per mapping (see RmlMapper's

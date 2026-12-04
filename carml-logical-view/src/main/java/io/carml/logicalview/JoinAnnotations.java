@@ -102,18 +102,19 @@ public final class JoinAnnotations {
             boolean acceptInclusion,
             LogicalView parentView,
             Set<Map.Entry<String, String>> conditionPairs) {
-        if (annotation instanceof ForeignKeyAnnotation fk) {
-            return coversJoin(fk.getTargetView(), fk.getOnFields(), fk.getTargetFields(), parentView, conditionPairs);
-        }
-        if (acceptInclusion && annotation instanceof InclusionAnnotation inclusion) {
-            return coversJoin(
-                    inclusion.getTargetView(),
-                    inclusion.getOnFields(),
-                    inclusion.getTargetFields(),
-                    parentView,
-                    conditionPairs);
-        }
-        return false;
+        return switch (annotation) {
+            case ForeignKeyAnnotation fk ->
+                coversJoin(fk.getTargetView(), fk.getOnFields(), fk.getTargetFields(), parentView, conditionPairs);
+            case InclusionAnnotation inclusion
+            when acceptInclusion ->
+                coversJoin(
+                        inclusion.getTargetView(),
+                        inclusion.getOnFields(),
+                        inclusion.getTargetFields(),
+                        parentView,
+                        conditionPairs);
+            default -> false;
+        };
     }
 
     private static boolean coversJoin(

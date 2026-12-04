@@ -342,7 +342,7 @@ public final class ReactiveSqlViewCompiler {
                 .toList();
 
         if (parts.size() == 1) {
-            return parts.get(0).as(fieldAlias(fieldName));
+            return parts.getFirst().as(fieldAlias(fieldName));
         }
 
         var concatParts = parts.toArray(org.jooq.Field[]::new);

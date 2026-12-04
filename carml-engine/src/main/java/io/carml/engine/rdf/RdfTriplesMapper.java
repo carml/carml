@@ -499,7 +499,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         if (subjectMappers.size() == 1) {
             // The dominant shape: one subject map. More than one requires the
             // allowMultipleSubjectMaps(true) opt-in.
-            var subjectMapperResult = subjectMappers.get(0).map(expressionEvaluation, datatypeMapper);
+            var subjectMapperResult = subjectMappers.getFirst().map(expressionEvaluation, datatypeMapper);
             if (subjectMapperResult.getSubjects().isEmpty()) {
                 return Flux.empty();
             }
@@ -569,7 +569,7 @@ public class RdfTriplesMapper<R> implements TriplesMapper<Statement> {
         if (subjectMappers.size() == 1) {
             // The dominant shape: one subject map. More than one requires the
             // allowMultipleSubjectMaps(true) opt-in.
-            var subjectMapper = subjectMappers.get(0);
+            var subjectMapper = subjectMappers.getFirst();
             var terms = subjectMapper.evaluateTerms(expressionEvaluation, datatypeMapper);
             if (terms.subjects().isEmpty()) {
                 return new ByteMappingResult<>(Flux.empty(), List.of());

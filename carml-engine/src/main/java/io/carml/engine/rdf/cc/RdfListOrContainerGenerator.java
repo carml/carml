@@ -186,7 +186,7 @@ public class RdfListOrContainerGenerator
 
             // Determine list size from first prefixed expression
             var firstValues = expressionEvaluation
-                    .apply(prefixedExpressions.get(0))
+                    .apply(prefixedExpressions.getFirst())
                     .map(ExpressionEvaluation::extractValues)
                     .orElse(List.of());
 

@@ -99,7 +99,7 @@ public final class Models {
         if (graphs.isEmpty()) {
             return Sets.cartesianProduct(subjects, predicates, objects).stream()
                     .map(element -> createStatement(
-                            element.get(0),
+                            element.getFirst(),
                             element.get(1),
                             element.get(2),
                             null,
@@ -109,7 +109,7 @@ public final class Models {
         } else {
             return Sets.cartesianProduct(subjects, predicates, objects, graphs).stream()
                     .map(element -> createStatement(
-                            element.get(0),
+                            element.getFirst(),
                             element.get(1),
                             element.get(2),
                             element.get(3),

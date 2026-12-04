@@ -101,7 +101,7 @@ public final class SourcePathResolver {
         // mappingDirs always has exactly one entry here. A null parent indicates the mapping file
         // sits in the filesystem root; resolve against "/" so paths like "data.csv" become
         // "/data.csv".
-        var mappingDir = mappingDirs.get(0);
+        var mappingDir = mappingDirs.getFirst();
         return mappingDir != null ? mappingDir : Paths.get("/");
     }
 

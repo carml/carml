@@ -772,7 +772,7 @@ public class DefaultLogicalViewEvaluator implements LogicalViewEvaluator {
         if (isSingleCombination(fieldContributions)) {
             var singleCombination = new ArrayList<EvaluatedValues>(fieldContributions.size());
             for (var contribution : fieldContributions) {
-                singleCombination.add(contribution.get(0));
+                singleCombination.add(contribution.getFirst());
             }
             return List.of(mergeEvaluatedValues(singleCombination, stampKey, stampIndex));
         }

@@ -180,7 +180,7 @@ final class JsonIteratorSourceStrategy implements DuckDbSourceStrategy {
         // Slice selector: unnest full array, filter by ordinal range, recompute ordinals.
         // JSONPath slices are 0-based start-inclusive, end-exclusive.
         // [:] (both null, no step) is equivalent to [*], so return null to fall through.
-        var slice = parsed.slices().get(parsed.slices().size() - 1);
+        var slice = parsed.slices().getLast();
         if (slice.start() == null && slice.end() == null && slice.step() == null) {
             return null;
         }
@@ -225,15 +225,12 @@ final class JsonIteratorSourceStrategy implements DuckDbSourceStrategy {
             return null;
         }
 
-        var union = parsed.unions().get(parsed.unions().size() - 1);
-
-        if (union instanceof JsonPathAnalyzer.IndexUnion indexUnion) {
-            return compileIndexUnionUnnest(indexUnion, sqlPath, parentRef, absoluteName);
-        }
-        if (union instanceof JsonPathAnalyzer.NameUnion nameUnion) {
-            return compileNameUnionUnnest(nameUnion, parsed.basePath(), parentRef, absoluteName);
-        }
-        throw new UnsupportedOperationException("Unsupported union selector type: %s".formatted(union.getClass()));
+        return switch (parsed.unions().getLast()) {
+            case JsonPathAnalyzer.IndexUnion indexUnion ->
+                compileIndexUnionUnnest(indexUnion, sqlPath, parentRef, absoluteName);
+            case JsonPathAnalyzer.NameUnion nameUnion ->
+                compileNameUnionUnnest(nameUnion, parsed.basePath(), parentRef, absoluteName);
+        };
     }
 
     private static Table<?> compileIndexUnionUnnest(

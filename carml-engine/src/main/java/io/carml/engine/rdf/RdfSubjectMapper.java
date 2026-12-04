@@ -148,7 +148,7 @@ public class RdfSubjectMapper {
                     case 0 -> Set.of();
                     // The dominant case: one subject per iteration, wrapped without the
                     // intermediate array Set.copyOf builds.
-                    case 1 -> Set.of(subjectValues.get(0));
+                    case 1 -> Set.of(subjectValues.getFirst());
                     default -> Set.copyOf(subjectValues);
                 };
 

@@ -96,7 +96,7 @@ public class SpecifiedPropertyHandlerFactory {
                     method.getName(), parameterTypes.size()));
         }
 
-        return parameterTypes.get(0);
+        return parameterTypes.getFirst();
     }
 
     private boolean isQualifierInstance(Annotation annotation) {

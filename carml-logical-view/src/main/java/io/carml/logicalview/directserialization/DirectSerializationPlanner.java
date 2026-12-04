@@ -711,7 +711,7 @@ public class DirectSerializationPlanner {
                 return Optional.of(datatype.stringValue());
             }
             if (datatype.equals(XSD.INTEGER) && guardableFields.size() == 1) {
-                guards.add(new Guard(GuardKind.CANONICAL_XSD_INTEGER, guardableFields.get(0)));
+                guards.add(new Guard(GuardKind.CANONICAL_XSD_INTEGER, guardableFields.getFirst()));
                 return Optional.of(datatype.stringValue());
             }
             reject(

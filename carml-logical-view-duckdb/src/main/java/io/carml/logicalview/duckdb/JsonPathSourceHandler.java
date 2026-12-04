@@ -180,50 +180,44 @@ final class JsonPathSourceHandler implements DuckDbSourceHandler {
     @SuppressWarnings("checkstyle:CyclomaticComplexity")
     static Condition compileFilterCondition(JsonPathAnalyzer.FilterCondition filter, String columnName) {
         var iterCol = field(quotedName(columnName));
-        if (filter instanceof JsonPathAnalyzer.EqualStr f) {
-            return DSL.condition(
-                    "json_extract_string({0}, {1}) = {2}", iterCol, inline(f.fieldJsonPath()), inline(f.value()));
-        } else if (filter instanceof JsonPathAnalyzer.EqualNum f) {
-            return DSL.condition(
-                    "cast(json_extract_string({0}, {1}) as double) = {2}",
-                    iterCol, inline(f.fieldJsonPath()), inline(f.value().doubleValue()));
-        } else if (filter instanceof JsonPathAnalyzer.EqualBool f) {
-            return DSL.condition(
-                    "cast(json_extract_string({0}, {1}) as boolean) = {2}",
-                    iterCol, inline(f.fieldJsonPath()), inline(f.value()));
-        } else if (filter instanceof JsonPathAnalyzer.GreaterThanNum f) {
-            return DSL.condition(
-                    "cast(json_extract_string({0}, {1}) as double) > {2}",
-                    iterCol, inline(f.fieldJsonPath()), inline(f.value().doubleValue()));
-        } else if (filter instanceof JsonPathAnalyzer.LessThanNum f) {
-            return DSL.condition(
-                    "cast(json_extract_string({0}, {1}) as double) < {2}",
-                    iterCol, inline(f.fieldJsonPath()), inline(f.value().doubleValue()));
-        } else if (filter instanceof JsonPathAnalyzer.Exists f) {
-            return DSL.condition("json_extract({0}, {1}) is not null", iterCol, inline(f.fieldJsonPath()));
-        } else if (filter instanceof JsonPathAnalyzer.MatchRegex f) {
-            return DSL.condition(
-                    "regexp_matches(json_extract_string({0}, {1}), {2})",
-                    iterCol, inline(f.fieldJsonPath()), inline(f.pattern()));
-        } else if (filter instanceof JsonPathAnalyzer.LengthCompare f) {
-            return compileLengthCompare(f, iterCol);
-        } else if (filter instanceof JsonPathAnalyzer.FullMatch f) {
-            return DSL.condition(
-                    "regexp_full_match(json_extract_string({0}, {1}), {2})",
-                    iterCol, inline(f.fieldJsonPath()), inline(f.pattern()));
-        } else if (filter instanceof JsonPathAnalyzer.PartialMatch f) {
-            return DSL.condition(
-                    "regexp_matches(json_extract_string({0}, {1}), {2})",
-                    iterCol, inline(f.fieldJsonPath()), inline(f.pattern()));
-        } else if (filter instanceof JsonPathAnalyzer.AndFilter f) {
-            return compileFilterCondition(f.left(), columnName).and(compileFilterCondition(f.right(), columnName));
-        } else if (filter instanceof JsonPathAnalyzer.OrFilter f) {
-            return compileFilterCondition(f.left(), columnName).or(compileFilterCondition(f.right(), columnName));
-        } else if (filter instanceof JsonPathAnalyzer.NotFilter f) {
-            return compileFilterCondition(f.condition(), columnName).not();
-        }
-        throw new UnsupportedOperationException(
-                "Unknown filter condition type: %s".formatted(filter.getClass().getName()));
+        return switch (filter) {
+            case JsonPathAnalyzer.EqualStr(var path, var value) ->
+                DSL.condition("json_extract_string({0}, {1}) = {2}", iterCol, inline(path), inline(value));
+            case JsonPathAnalyzer.EqualNum(var path, var value) ->
+                DSL.condition(
+                        "cast(json_extract_string({0}, {1}) as double) = {2}",
+                        iterCol, inline(path), inline(value.doubleValue()));
+            case JsonPathAnalyzer.EqualBool(var path, var value) ->
+                DSL.condition(
+                        "cast(json_extract_string({0}, {1}) as boolean) = {2}", iterCol, inline(path), inline(value));
+            case JsonPathAnalyzer.GreaterThanNum(var path, var value) ->
+                DSL.condition(
+                        "cast(json_extract_string({0}, {1}) as double) > {2}",
+                        iterCol, inline(path), inline(value.doubleValue()));
+            case JsonPathAnalyzer.LessThanNum(var path, var value) ->
+                DSL.condition(
+                        "cast(json_extract_string({0}, {1}) as double) < {2}",
+                        iterCol, inline(path), inline(value.doubleValue()));
+            case JsonPathAnalyzer.Exists(var path) ->
+                DSL.condition("json_extract({0}, {1}) is not null", iterCol, inline(path));
+            case JsonPathAnalyzer.MatchRegex(var path, var pattern) ->
+                DSL.condition(
+                        "regexp_matches(json_extract_string({0}, {1}), {2})", iterCol, inline(path), inline(pattern));
+            case JsonPathAnalyzer.LengthCompare lengthCompare -> compileLengthCompare(lengthCompare, iterCol);
+            case JsonPathAnalyzer.FullMatch(var path, var pattern) ->
+                DSL.condition(
+                        "regexp_full_match(json_extract_string({0}, {1}), {2})",
+                        iterCol, inline(path), inline(pattern));
+            case JsonPathAnalyzer.PartialMatch(var path, var pattern) ->
+                DSL.condition(
+                        "regexp_matches(json_extract_string({0}, {1}), {2})", iterCol, inline(path), inline(pattern));
+            case JsonPathAnalyzer.AndFilter(var left, var right) ->
+                compileFilterCondition(left, columnName).and(compileFilterCondition(right, columnName));
+            case JsonPathAnalyzer.OrFilter(var left, var right) ->
+                compileFilterCondition(left, columnName).or(compileFilterCondition(right, columnName));
+            case JsonPathAnalyzer.NotFilter(var condition) ->
+                compileFilterCondition(condition, columnName).not();
+        };
     }
 
     /**

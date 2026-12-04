@@ -80,7 +80,7 @@ public final class FunctionExecutionSupport {
             throw new FunctionEvaluationException("%s did not produce a value".formatted(mapType));
         }
 
-        var raw = values.get(0);
+        var raw = values.getFirst();
         if (raw instanceof IRI iri) {
             return iri;
         }
@@ -132,7 +132,7 @@ public final class FunctionExecutionSupport {
                                 .toList());
             } else {
                 // Single value: coerce to expected type
-                var stringValue = toStringValue(values.get(0));
+                var stringValue = toStringValue(values.getFirst());
                 if (paramDesc.isPresent()) {
                     parameterValues.put(
                             effectiveKey,

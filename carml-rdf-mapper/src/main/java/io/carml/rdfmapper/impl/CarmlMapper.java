@@ -315,7 +315,7 @@ public class CarmlMapper implements Mapper, MappingCache {
     //     var parameterType = GenericsResolver.resolve(setter.getDeclaringClass())
     //             .method(setter)
     //             .resolveParametersTypes()
-    //             .get(0);
+    //             .getFirst();
     //
     //     // if property type is X<E>, where X <= Iterable, use E as property type from now on
     //     // XXX not sure if proper place
@@ -334,7 +334,7 @@ public class CarmlMapper implements Mapper, MappingCache {
     //                 var superParameterType = GenericsResolver.resolve(superClass)
     //                         .method(superSetter)
     //                         .resolveParametersTypes()
-    //                         .get(0);
+    //                         .getFirst();
     //                 if (superParameterType instanceof ParameterizedType superParameterizedType) {
     //                     Class<?> rawType = (Class<?>) superParameterizedType.getRawType();
     //                     if (Iterable.class.isAssignableFrom(rawType)) {
@@ -542,7 +542,7 @@ public class CarmlMapper implements Mapper, MappingCache {
         // iterable property - set collection value
         if (iterableProperty) {
             var values = model.filter(resource, predicate, null).objects();
-            if (values.size() == 1 && List.copyOf(values).get(0) instanceof Resource potentialHead) {
+            if (values.size() == 1 && List.copyOf(values).getFirst() instanceof Resource potentialHead) {
                 var collectionType =
                         Statements.getCollectionTypeFor(potentialHead, model.filter(potentialHead, null, null));
                 if (collectionType.isPresent()) {
