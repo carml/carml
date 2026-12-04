@@ -21,7 +21,7 @@ use the CLI, [carml-jar](https://github.com/carml/carml-jar).
 Quick start
 -----------
 
-CARML needs Java 21 or newer. Add the engine and a resolver for each source format you map:
+CARML needs Java 25 or newer. Add the engine and a resolver for each source format you map:
 
 ```xml
 <dependency>
@@ -106,7 +106,7 @@ Questions about RML itself are best asked at [RML questions](https://github.com/
 Building
 --------
 
-Building CARML needs Java 21 or newer. The repository has a `.sdkmanrc` for SDKMAN users.
+Building CARML needs Java 25 or newer. The repository has a `.sdkmanrc` for SDKMAN users.
 
 ```console
 mvn clean install

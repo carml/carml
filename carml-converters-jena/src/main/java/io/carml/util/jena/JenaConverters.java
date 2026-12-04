@@ -48,8 +48,8 @@ public final class JenaConverters {
                             literalValue.stringValue(),
                             TYPE_MAPPER.getSafeTypeByName(
                                     literalValue.getDatatype().stringValue())));
-        } else if (value.isTriple()) {
-            var triple = (org.eclipse.rdf4j.model.Triple) value;
+        } else if (value.isTripleTerm()) {
+            var triple = (org.eclipse.rdf4j.model.TripleTerm) value;
             return createTripleTerm(
                     toNode(triple.getSubject()), toNode(triple.getPredicate()), toNode(triple.getObject()));
         }

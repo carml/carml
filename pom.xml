@@ -71,10 +71,10 @@
   </modules>
 
 	<properties>
-		<maven.compiler.release>21</maven.compiler.release>
+		<maven.compiler.release>25</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-		<rdf4j.version>5.3.2</rdf4j.version>
+		<rdf4j.version>6.1.0</rdf4j.version>
 		<commons-lang3.version>3.22.0</commons-lang3.version>
 		<commons-io.version>2.22.0</commons-io.version>
 		<slf4j.version>2.0.20</slf4j.version>
@@ -258,7 +258,7 @@
 
 			<dependency>
 				<groupId>org.apache.arrow</groupId>
-				<artifactId>arrow-memory-netty</artifactId>
+				<artifactId>arrow-memory-unsafe</artifactId>
 				<version>${arrow.version}</version>
 			</dependency>
 
@@ -597,6 +597,8 @@
 					<artifactId>maven-compiler-plugin</artifactId>
 					<version>3.15.0</version>
 					<configuration>
+						<!-- JDK 23 and later run classpath annotation processors only on request -->
+						<proc>full</proc>
 						<showWarnings>true</showWarnings>
 						<showDeprecation>true</showDeprecation>
 						<failOnWarning>true</failOnWarning>
@@ -663,8 +665,8 @@
 										<version>3.3.9</version>
 									</requireMavenVersion>
 									<requireJavaVersion>
-										<version>[21,)</version>
-										<message>CARML requires JDK 21 or newer.</message>
+										<version>[25,)</version>
+										<message>CARML requires JDK 25 or newer.</message>
 									</requireJavaVersion>
 								</rules>
 							</configuration>

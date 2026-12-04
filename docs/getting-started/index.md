@@ -11,11 +11,11 @@ Both run the same engine, so the concepts and guides apply to either.
 
 | Use | Requirement |
 |-----|-------------|
-| CARML as a library | Java 21 or newer |
-| The CLI | Java 21 or newer |
-| Building CARML from source | Java 21 or newer |
+| CARML as a library | Java 25 or newer |
+| The CLI | Java 25 or newer |
+| Building CARML from source | Java 25 or newer |
 
-The library and the CLI are compiled for Java 21. The CLI uses virtual threads.
+The library and the CLI are compiled for Java 25. The CLI uses virtual threads.
 
 ## Next steps
 

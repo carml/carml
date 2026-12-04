@@ -126,15 +126,6 @@ class RioSerializerRoundTripTest {
     @EnumSource(
             value = SerializerMode.class,
             names = {"STREAMING", "PRETTY"})
-    void roundTrip_turtleStar_isIsomorphic(SerializerMode mode) {
-        var parsed = tripleFormatsStreamingAndParseBack("ttls", RDFFormat.TURTLESTAR, mode);
-        assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
-    }
-
-    @ParameterizedTest
-    @EnumSource(
-            value = SerializerMode.class,
-            names = {"STREAMING", "PRETTY"})
     void roundTrip_trix_isIsomorphic(SerializerMode mode) {
         var parsed = tripleFormatsStreamingAndParseBack("trix", RDFFormat.TRIX, mode);
         assertThat(Models.isomorphic(parsed, sampleTriples())).isTrue();
@@ -200,15 +191,6 @@ class RioSerializerRoundTripTest {
             names = {"STREAMING", "PRETTY"})
     void roundTrip_trig_isIsomorphic(SerializerMode mode) {
         var parsed = quadFormatsStreamingAndParseBack("trig", RDFFormat.TRIG, mode);
-        assertThat(Models.isomorphic(parsed, sampleQuads())).isTrue();
-    }
-
-    @ParameterizedTest
-    @EnumSource(
-            value = SerializerMode.class,
-            names = {"STREAMING", "PRETTY"})
-    void roundTrip_trigStar_isIsomorphic(SerializerMode mode) {
-        var parsed = quadFormatsStreamingAndParseBack("trigs", RDFFormat.TRIGSTAR, mode);
         assertThat(Models.isomorphic(parsed, sampleQuads())).isTrue();
     }
 

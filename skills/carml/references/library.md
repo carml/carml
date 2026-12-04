@@ -5,7 +5,7 @@ Contents: [dependencies](#dependencies), [run a mapping](#run-a-mapping), [takin
 [logical targets](#logical-targets), [evaluators and large inputs](#evaluators-and-large-inputs),
 [direct serialization](#direct-serialization), [Jena](#jena), [metrics](#metrics).
 
-The library needs Java 21. All artifacts are in the `io.carml` group and share one version.
+The library needs Java 25. All artifacts are in the `io.carml` group and share one version.
 
 ## Dependencies
 

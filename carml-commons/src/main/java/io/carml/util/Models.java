@@ -35,6 +35,8 @@ public final class Models {
     public static Model parse(@NonNull InputStream inputStream, @NonNull RDFFormat format) {
         var settings = new ParserConfig();
         settings.set(BasicParserSettings.PRESERVE_BNODE_IDS, true);
+        // Keep language tags as written. RDF4J 6 rewrites their case by default.
+        settings.set(BasicParserSettings.NORMALIZE_LANGUAGE_TAGS, false);
         return parse(inputStream, format, settings);
     }
 

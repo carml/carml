@@ -28,12 +28,8 @@ class RioSerializerProviderTest {
                 Arguments.of("ttl", SerializerMode.STREAMING),
                 Arguments.of("ttl", SerializerMode.PRETTY),
                 Arguments.of("turtle", SerializerMode.PRETTY),
-                Arguments.of("ttls", SerializerMode.STREAMING),
-                Arguments.of("ttls", SerializerMode.PRETTY),
                 Arguments.of("trig", SerializerMode.STREAMING),
                 Arguments.of("trig", SerializerMode.PRETTY),
-                Arguments.of("trigs", SerializerMode.STREAMING),
-                Arguments.of("trigs", SerializerMode.PRETTY),
                 Arguments.of("rdf", SerializerMode.PRETTY),
                 Arguments.of("rdfxml", SerializerMode.PRETTY),
                 Arguments.of("jsonld", SerializerMode.PRETTY),
@@ -57,22 +53,7 @@ class RioSerializerProviderTest {
 
     @ParameterizedTest(name = "supports({0}, BYTE_LEVEL) = false")
     @ValueSource(
-            strings = {
-                "nt",
-                "nq",
-                "ttl",
-                "ttls",
-                "trig",
-                "trigs",
-                "rdf",
-                "rdfxml",
-                "jsonld",
-                "ndjsonld",
-                "n3",
-                "trix",
-                "brf",
-                "rj"
-            })
+            strings = {"nt", "nq", "ttl", "trig", "rdf", "rdfxml", "jsonld", "ndjsonld", "n3", "trix", "brf", "rj"})
     void supports_byteLevelMode_returnsFalse(String format) {
         assertThat(provider.supports(format, SerializerMode.BYTE_LEVEL)).isFalse();
     }
@@ -106,9 +87,7 @@ class RioSerializerProviderTest {
                 Arguments.of("nquads"),
                 Arguments.of("ttl"),
                 Arguments.of("turtle"),
-                Arguments.of("ttls"),
                 Arguments.of("trig"),
-                Arguments.of("trigs"),
                 Arguments.of("rdf"),
                 Arguments.of("rdfxml"),
                 Arguments.of("jsonld"),
