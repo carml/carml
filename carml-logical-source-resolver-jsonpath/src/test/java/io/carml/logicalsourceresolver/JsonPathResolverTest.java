@@ -14,14 +14,18 @@ import io.carml.model.impl.CarmlLogicalSource;
 import io.carml.util.TypeRef;
 import io.carml.vocab.Rdf.Rml;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.commons.io.IOUtils;
 import org.eclipse.rdf4j.model.vocabulary.XSD;
@@ -767,6 +771,140 @@ class JsonPathResolverTest {
 
         var exception = assertThrows(LogicalSourceResolverException.class, () -> parser.apply("{malformed"));
         assertThat(exception.getMessage()).isEqualTo("Error parsing inline JSON text for iterable field evaluation");
+    }
+
+    @Test
+    void givenNdjsonAndRootIterator_whenGetRecordResolver_thenReturnRecordPerLine() {
+        // Given: records that cross read buffer boundaries, CRLF, a blank line, no trailing newline
+        var lines = IntStream.rangeClosed(1, 50)
+                .mapToObj(i -> "{\"id\":%d,\"name\":\"record %d\"}".formatted(i, i))
+                .toList();
+        var ndjson = String.join("\r\n", lines.subList(0, 25)) + "\n\n" + String.join("\n", lines.subList(25, 50));
+
+        // When
+        var records =
+                resolveRecords(JsonPathResolver.factory(200), ndjson, StandardCharsets.UTF_8, jsonSource("root", "$"));
+
+        // Then
+        assertThat(records)
+                .containsExactlyElementsOf(
+                        lines.stream().map(line -> "root=" + line).toList());
+    }
+
+    @Test
+    void givenNdjsonAndRootAndChildIterators_whenGetRecordResolver_thenReturnRecordsOfEachLine() {
+        var ndjson = "{\"a\":1}\n{\"a\":2}\n{\"a\":3}\n";
+
+        var records = resolveRecords(
+                jsonPathResolverFactory,
+                ndjson,
+                StandardCharsets.UTF_8,
+                jsonSource("root", "$"),
+                jsonSource("child", "$.a"));
+
+        assertThat(records)
+                .containsExactlyInAnyOrder(
+                        "root={\"a\":1}", "root={\"a\":2}", "root={\"a\":3}", "child=1", "child=2", "child=3");
+    }
+
+    @Test
+    void givenNdjsonOfArraysAndRootIterator_whenGetRecordResolver_thenReturnArrayPerLine() {
+        var records = resolveRecords(
+                jsonPathResolverFactory, "[1,2]\n[3]\n", StandardCharsets.UTF_8, jsonSource("root", "$"));
+
+        assertThat(records).containsExactly("root=[1,2]", "root=[3]");
+    }
+
+    @Test
+    void givenNdjsonWithScalarLinesAndRootIterator_whenGetRecordResolver_thenReturnEachObjectOnce() {
+        var records = resolveRecords(
+                jsonPathResolverFactory,
+                "\"x\"\n{\"a\":1}\n5\n{\"a\":2}\n",
+                StandardCharsets.UTF_8,
+                jsonSource("root", "$"));
+
+        assertThat(records).containsExactly("root={\"a\":1}", "root={\"a\":2}");
+    }
+
+    @Test
+    void givenArrayDocumentAndRootIterator_whenGetRecordResolver_thenReturnArrayAsOneRecord() {
+        var records = resolveRecords(
+                jsonPathResolverFactory, "[{\"a\":1},{\"a\":2}]", StandardCharsets.UTF_8, jsonSource("root", "$"));
+
+        assertThat(records).containsExactly("root=[{\"a\":1},{\"a\":2}]");
+    }
+
+    @Test
+    void givenEmptyInputAndRootIterator_whenGetRecordResolver_thenReturnNoRecords() {
+        assertThat(resolveRecords(jsonPathResolverFactory, "", StandardCharsets.UTF_8, jsonSource("root", "$")))
+                .isEmpty();
+        assertThat(resolveRecords(jsonPathResolverFactory, "", StandardCharsets.UTF_16, jsonSource("root", "$")))
+                .isEmpty();
+    }
+
+    @Test
+    void givenUtf16NdjsonAndRootAndChildIterators_whenGetRecordResolver_thenReturnRecordsOfEachLine() {
+        var ndjson = "{\"a\":1}\n{\"a\":2}\n{\"a\":3}";
+
+        var records = resolveRecords(
+                jsonPathResolverFactory,
+                ndjson,
+                StandardCharsets.UTF_16,
+                jsonSource("root", "$"),
+                jsonSource("child", "$.a"));
+
+        assertThat(records)
+                .containsExactlyInAnyOrder(
+                        "root={\"a\":1}", "root={\"a\":2}", "root={\"a\":3}", "child=1", "child=2", "child=3");
+    }
+
+    @ParameterizedTest
+    @MethodSource("charsets")
+    void givenNdjsonWithMalformedLine_whenGetRecordResolver_thenFluxEmitsError(Charset charset) {
+        var logicalSource = jsonSource("root", "$");
+        var records = recordFlux(jsonPathResolverFactory, "{\"a\":1}\n{\"a\":\n", charset, logicalSource);
+
+        StepVerifier.create(records).expectNextCount(1).verifyError();
+    }
+
+    static Stream<Charset> charsets() {
+        return Stream.of(StandardCharsets.UTF_8, StandardCharsets.UTF_16);
+    }
+
+    private static LogicalSource jsonSource(String id, String iterator) {
+        return CarmlLogicalSource.builder()
+                .id(id)
+                .source(CarmlFilePath.builder().path("records.json").build())
+                .iterator(iterator)
+                .referenceFormulation(JSON_PATH)
+                .build();
+    }
+
+    private static List<String> resolveRecords(
+            LogicalSourceResolverFactory<JsonNode> factory,
+            String json,
+            Charset charset,
+            LogicalSource... logicalSources) {
+        return recordFlux(factory, json, charset, logicalSources)
+                .map(lsRecord -> lsRecord.getLogicalSource().getId() + "=" + lsRecord.getSourceRecord())
+                .collectList()
+                .block();
+    }
+
+    private static Flux<LogicalSourceRecord<JsonNode>> recordFlux(
+            LogicalSourceResolverFactory<JsonNode> factory,
+            String json,
+            Charset charset,
+            LogicalSource... logicalSources) {
+        var source = CarmlFilePath.builder()
+                .path("records.json")
+                .encoding(charset == StandardCharsets.UTF_16 ? Rml.UTF_16 : null)
+                .build();
+        var resolvedSource =
+                ResolvedSource.of(new ByteArrayInputStream(json.getBytes(charset)), new TypeRef<InputStream>() {});
+        return factory.apply(source)
+                .getLogicalSourceRecords(Set.of(logicalSources))
+                .apply(resolvedSource);
     }
 
     private DatatypeMapper createDatatypeMapper(JsonNode jsonNode) {

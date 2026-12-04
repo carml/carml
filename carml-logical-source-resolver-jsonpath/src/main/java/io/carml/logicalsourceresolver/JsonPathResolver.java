@@ -4,6 +4,7 @@ import static io.carml.util.LogUtil.exception;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.stream.Collectors.toUnmodifiableMap;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.auto.service.AutoService;
@@ -41,6 +42,7 @@ import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.vocabulary.XSD;
 import org.jsfr.json.JsonSurfer;
 import org.jsfr.json.JsonSurferJackson;
+import org.jsfr.json.MultiValueSurfingContext;
 import org.jsfr.json.NonBlockingParser;
 import org.jsfr.json.SurfingConfiguration;
 import reactor.core.publisher.Flux;
@@ -152,15 +154,14 @@ public class JsonPathResolver implements LogicalSourceResolver<JsonNode> {
         });
     }
 
+    /** Reads each top-level JSON value, for example each line of NDJSON, and applies the iterators to it. */
     private Flux<LogicalSourceRecord<JsonNode>> getObjectFlux(
             InputStream inputStream, Charset charset, Map<LogicalSource, String> iteratorByLogicalSource) {
-        try (var reader = new InputStreamReader(inputStream, charset)) {
-            var jsonNode = OBJECT_MAPPER.readTree(reader);
-            return Flux.fromIterable(iteratorByLogicalSource.entrySet())
-                    .flatMap(entry -> readIterator(jsonNode, entry.getKey(), entry.getValue()));
-        } catch (IOException e) {
-            throw new LogicalSourceResolverException("Error reading input stream.", e);
-        }
+        return Flux.using(
+                        () -> createParser(inputStream, charset),
+                        JsonPathResolver::readTopLevelValues,
+                        JsonPathResolver::closeParser)
+                .concatMap(jsonNode -> getObjectFlux(jsonNode, iteratorByLogicalSource));
     }
 
     private Flux<LogicalSourceRecord<JsonNode>> getObjectFlux(
@@ -172,7 +173,7 @@ public class JsonPathResolver implements LogicalSourceResolver<JsonNode> {
                     bridgeAndListen(iteratorByLogicalSource, configBuilder, emitter);
 
                     var config = configBuilder.build();
-                    var parser = jsonSurfer.createNonBlockingParser(config);
+                    var parser = MultiValueSurfingContext.createNonBlockingParser(config);
 
                     return new JsonPausableSource(inputStream, parser, emitter, bufferSize);
                 })
@@ -190,6 +191,44 @@ public class JsonPathResolver implements LogicalSourceResolver<JsonNode> {
             JsonNode jsonNode, Map<LogicalSource, String> iteratorByLogicalSource) {
         return Flux.fromIterable(iteratorByLogicalSource.entrySet())
                 .flatMap(entry -> readIterator(jsonNode, entry.getKey(), entry.getValue()));
+    }
+
+    private static JsonParser createParser(InputStream inputStream, Charset charset) {
+        var reader = new InputStreamReader(inputStream, charset);
+        try {
+            return OBJECT_MAPPER.createParser(reader);
+        } catch (IOException ioException) {
+            try {
+                reader.close();
+            } catch (IOException closeException) {
+                ioException.addSuppressed(closeException);
+            }
+            throw new LogicalSourceResolverException("Error reading input stream.", ioException);
+        }
+    }
+
+    private static Flux<JsonNode> readTopLevelValues(JsonParser parser) {
+        return Flux.generate(sink -> {
+            try {
+                JsonNode jsonNode = OBJECT_MAPPER.readTree(parser);
+                if (jsonNode == null) {
+                    sink.complete();
+                } else {
+                    sink.next(jsonNode);
+                }
+            } catch (IOException ioException) {
+                sink.error(new LogicalSourceResolverException("Error reading input stream.", ioException));
+            }
+        });
+    }
+
+    private static void closeParser(JsonParser parser) {
+        try {
+            parser.close();
+        } catch (IOException ioException) {
+            // A cleanup error after a cancel has no subscriber to go to, so log it
+            LOG.debug("Error closing JSON input stream", ioException);
+        }
     }
 
     private static Flux<LogicalSourceRecord<JsonNode>> readIterator(

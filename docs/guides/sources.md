@@ -52,6 +52,8 @@ rml:logicalSource [ a rml:LogicalSource ;
     rml:iterator "$.people[*]" ] .
 ```
 
+For a newline-delimited JSON (NDJSON) file with one object on each line, use iterator `$`. Each line is one record.
+
 ## XML
 
 ```turtle

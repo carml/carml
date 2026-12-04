@@ -74,6 +74,8 @@ an iterator.
 | SQL | `rml:SQL2008Query` | the SQL query | column names of the result |
 | SQL | `rml:SQL2008Table` | the table name | column names |
 
+For a newline-delimited JSON (NDJSON) file with one object on each line, use iterator `$`. Each line is one record.
+
 ### Where the data is
 
 | `rml:source` | Reads from |
