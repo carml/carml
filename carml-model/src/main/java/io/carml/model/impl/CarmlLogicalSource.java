@@ -1,84 +1,163 @@
 package io.carml.model.impl;
 
+import io.carml.model.DatabaseSource;
 import io.carml.model.LogicalSource;
+import io.carml.model.ReferenceFormulation;
 import io.carml.model.Resource;
+import io.carml.model.Source;
 import io.carml.rdfmapper.annotations.RdfProperty;
+import io.carml.rdfmapper.annotations.RdfTypeDecider;
+import io.carml.vocab.OldRml;
 import io.carml.vocab.Rdf;
 import io.carml.vocab.Rml;
+import io.carml.vocab.Rr;
 import java.util.Set;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-import org.apache.commons.lang3.builder.MultilineRecursiveToStringStyle;
-import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.util.ModelBuilder;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @NoArgsConstructor
+@Setter
+@ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = false)
 public class CarmlLogicalSource extends CarmlResource implements LogicalSource {
 
-  @Setter
-  private Object source;
+    private Source source;
 
-  @Setter
-  private String iterator;
+    private String iterator;
 
-  @Setter
-  private IRI referenceFormulation;
+    private ReferenceFormulation referenceFormulation;
 
-  @RdfProperty(value = Rml.source, handler = LogicalSourceSourcePropertyHandler.class)
-  @Override
-  public Object getSource() {
-    return source;
-  }
+    private String tableName;
 
-  @RdfProperty(Rml.iterator)
-  @Override
-  public String getIterator() {
-    return iterator;
-  }
+    private String sqlQuery;
 
-  @RdfProperty(Rml.referenceFormulation)
-  @Override
-  public IRI getReferenceFormulation() {
-    return referenceFormulation;
-  }
+    private IRI sqlVersion;
 
-  @Override
-  public String toString() {
-    return new ReflectionToStringBuilder(this, new MultilineRecursiveToStringStyle()).toString();
-  }
+    @RdfProperty(value = Rml.source, handler = LogicalSourceSourcePropertyHandler.class)
+    @RdfProperty(value = OldRml.source, handler = LogicalSourceSourcePropertyHandler.class)
+    @Override
+    public Source getSource() {
+        if (source == null && hasTableNameOrSqlQuery()) {
+            return CarmlDatabaseSource.builder()
+                    .query(tableName != null ? String.format("SELECT * FROM %s", tableName) : sqlQuery)
+                    .build();
+        }
 
-  @Override
-  public Set<Resource> getReferencedResources() {
-    if (source instanceof Resource) {
-      return Set.of((Resource) source);
-    } else {
-      return Set.of();
+        return source;
     }
-  }
 
-  @Override
-  public void addTriples(ModelBuilder modelBuilder) {
-    modelBuilder.subject(getAsResource())
-        .add(RDF.TYPE, Rdf.Rml.LogicalSource);
-    if (source != null) {
-      if (source instanceof Resource) {
-        modelBuilder.add(Rml.source, ((Resource) source).getAsResource());
-      } else {
-        modelBuilder.add(Rml.source, source);
-      }
+    private boolean hasTableNameOrSqlQuery() {
+        return tableName != null || sqlQuery != null;
     }
-    if (iterator != null) {
-      modelBuilder.add(Rml.iterator, iterator);
-    }
-    if (referenceFormulation != null) {
-      modelBuilder.add(Rml.referenceFormulation, referenceFormulation);
-    }
-  }
 
+    @RdfProperty(Rml.iterator)
+    @RdfProperty(OldRml.iterator)
+    @Override
+    public String getIterator() {
+        return iterator;
+    }
+
+    @RdfProperty(Rml.referenceFormulation)
+    @RdfProperty(OldRml.referenceFormulation)
+    @RdfTypeDecider(LogicalSourceReferenceFormulationTypeDecider.class)
+    @Override
+    public ReferenceFormulation getReferenceFormulation() {
+        if (source instanceof DatabaseSource || hasTableNameOrSqlQuery()) {
+            // handle legacy R2RML cases where the referenceFormulation is not set
+            return CarmlReferenceFormulation.builder()
+                    .id(Rdf.Ql.Rdb.stringValue())
+                    .build();
+        }
+
+        return referenceFormulation;
+    }
+
+    @RdfProperty(Rr.tableName)
+    @Override
+    public String getTableName() {
+        if (referenceFormulation != null && referenceFormulation.equals(Rdf.Rml.SQL2008Table)) {
+            return iterator;
+        }
+
+        return tableName;
+    }
+
+    @RdfProperty(Rr.sqlQuery)
+    @RdfProperty(OldRml.query)
+    @Override
+    public String getSqlQuery() {
+        return sqlQuery;
+    }
+
+    @RdfProperty(Rr.sqlVersion)
+    @Override
+    public IRI getSqlVersion() {
+        return sqlVersion;
+    }
+
+    @Override
+    public String getQuery() {
+        var query = resolveQuery();
+        return query != null ? trimTrailingSemiColon(query) : null;
+    }
+
+    private String resolveQuery() {
+        if (referenceFormulation != null && referenceFormulation.getAsResource().equals(Rdf.Rml.SQL2008Query)) {
+            return iterator;
+        }
+
+        if (sqlQuery != null) {
+            return sqlQuery;
+        }
+
+        if (referenceFormulation == null) {
+            return null;
+        }
+
+        if (source instanceof DatabaseSource databaseSource
+                && !referenceFormulation.getAsResource().equals(Rdf.Rml.SQL2008Table)) {
+            return databaseSource.getQuery();
+        }
+
+        if (referenceFormulation.getAsResource().equals(Rdf.Rml.SQL2008Table)) {
+            return "SELECT * FROM %s".formatted(iterator);
+        }
+
+        return null;
+    }
+
+    private String trimTrailingSemiColon(String in) {
+        if (in.endsWith(";")) {
+            return in.substring(0, in.length() - 1);
+        }
+        return in;
+    }
+
+    public Set<Resource> getReferencedResources() {
+        if (source != null) {
+            return Set.of(source);
+        }
+        return Set.of();
+    }
+
+    @Override
+    public void addTriples(ModelBuilder modelBuilder) {
+        modelBuilder.subject(getAsResource()).add(RDF.TYPE, Rdf.Rml.LogicalSource);
+        if (source != null) {
+            modelBuilder.add(Rdf.Rml.source, source.getAsResource());
+        }
+        if (iterator != null) {
+            modelBuilder.add(Rdf.Rml.iterator, iterator);
+        }
+        if (referenceFormulation != null) {
+            modelBuilder.add(Rdf.Rml.referenceFormulation, referenceFormulation.getAsResource());
+        }
+    }
 }

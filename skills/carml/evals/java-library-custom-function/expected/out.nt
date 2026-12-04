@@ -1,0 +1,6 @@
+<http://geo.example/city/den-haag> <http://geo.example/ns#name> "Den Haag" .
+<http://geo.example/city/den-haag> <http://geo.example/ns#population> "548320"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://geo.example/city/new-york> <http://geo.example/ns#name> "New York" .
+<http://geo.example/city/new-york> <http://geo.example/ns#population> "8336817"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<http://geo.example/city/rio-de-janeiro> <http://geo.example/ns#name> "Rio de Janeiro" .
+<http://geo.example/city/rio-de-janeiro> <http://geo.example/ns#population> "6748000"^^<http://www.w3.org/2001/XMLSchema#integer> .

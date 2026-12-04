@@ -1,7 +1,6 @@
 package io.carml.model.impl;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carml.model.Resource;
 import io.carml.model.TriplesMap;
@@ -16,31 +15,82 @@ import org.junit.jupiter.api.Test;
 
 class TriplesMapRdfSerializeTest {
 
-  private RmlMappingLoader mappingLoader;
+    private RmlMappingLoader mappingLoader;
 
-  @BeforeEach
-  public void init() {
-    mappingLoader = RmlMappingLoader.build();
-  }
+    @BeforeEach
+    void init() {
+        mappingLoader = RmlMappingLoader.build();
+    }
 
-  @Test
-  void triplesMapAsRdfRoundTripTest() {
-    InputStream mappingSource = TriplesMapRdfSerializeTest.class.getResourceAsStream("Mapping.rml.ttl");
-    Set<TriplesMap> mapping = mappingLoader.load(RDFFormat.TURTLE, mappingSource);
+    @Test
+    void triplesMapAsRdfRoundTripTest() {
+        InputStream mappingSource = TriplesMapRdfSerializeTest.class.getResourceAsStream("Mapping.rml.ttl");
+        Set<TriplesMap> mapping = mappingLoader.load(RDFFormat.TURTLE, mappingSource);
 
-    Model model = mapping.stream()
-        .map(Resource::asRdf)
-        .flatMap(Model::stream)
-        .collect(ModelCollector.toModel());
+        Model model =
+                mapping.stream().map(Resource::asRdf).flatMap(Model::stream).collect(ModelCollector.toModel());
 
-    Set<TriplesMap> mappingReloaded = mappingLoader.load(model);
+        Set<TriplesMap> mappingReloaded = mappingLoader.load(model);
 
-    Model modelReloaded = mappingReloaded.stream()
-        .map(Resource::asRdf)
-        .flatMap(Model::stream)
-        .collect(ModelCollector.toModel());
+        Model modelReloaded = mappingReloaded.stream()
+                .map(Resource::asRdf)
+                .flatMap(Model::stream)
+                .collect(ModelCollector.toModel());
 
-    assertThat(model, is(modelReloaded));
-  }
+        assertThat(model).isEqualTo(modelReloaded);
+    }
 
+    @Test
+    void expandedMappingRoundTripTest() {
+        InputStream mappingSource = TriplesMapRdfSerializeTest.class.getResourceAsStream("ExpandedMapping.rml.ttl");
+        Set<TriplesMap> mapping = mappingLoader.load(RDFFormat.TURTLE, mappingSource);
+
+        Model model =
+                mapping.stream().map(Resource::asRdf).flatMap(Model::stream).collect(ModelCollector.toModel());
+
+        Set<TriplesMap> mappingReloaded = mappingLoader.load(model);
+
+        Model modelReloaded = mappingReloaded.stream()
+                .map(Resource::asRdf)
+                .flatMap(Model::stream)
+                .collect(ModelCollector.toModel());
+
+        assertThat(model).isEqualTo(modelReloaded);
+    }
+
+    @Test
+    void logicalViewMappingRoundTripTest() {
+        InputStream mappingSource = TriplesMapRdfSerializeTest.class.getResourceAsStream("LogicalViewMapping.rml.ttl");
+        Set<TriplesMap> mapping = mappingLoader.load(RDFFormat.TURTLE, mappingSource);
+
+        Model model =
+                mapping.stream().map(Resource::asRdf).flatMap(Model::stream).collect(ModelCollector.toModel());
+
+        Set<TriplesMap> mappingReloaded = mappingLoader.load(model);
+
+        Model modelReloaded = mappingReloaded.stream()
+                .map(Resource::asRdf)
+                .flatMap(Model::stream)
+                .collect(ModelCollector.toModel());
+
+        assertThat(model).isEqualTo(modelReloaded);
+    }
+
+    @Test
+    void fnmlMappingRoundTripTest() {
+        InputStream mappingSource = TriplesMapRdfSerializeTest.class.getResourceAsStream("FnmlMapping.rml.ttl");
+        Set<TriplesMap> mapping = mappingLoader.load(RDFFormat.TURTLE, mappingSource);
+
+        Model model =
+                mapping.stream().map(Resource::asRdf).flatMap(Model::stream).collect(ModelCollector.toModel());
+
+        Set<TriplesMap> mappingReloaded = mappingLoader.load(model);
+
+        Model modelReloaded = mappingReloaded.stream()
+                .map(Resource::asRdf)
+                .flatMap(Model::stream)
+                .collect(ModelCollector.toModel());
+
+        assertThat(model).isEqualTo(modelReloaded);
+    }
 }

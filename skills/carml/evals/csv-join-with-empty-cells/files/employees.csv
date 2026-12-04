@@ -1,0 +1,5 @@
+emp_id,full_name,dept_code,salary,email
+e1,Ada Lovelace,RND,5200,ada@example.com
+e2,Grace Hopper,OPS,,grace@example.com
+e3,Linus Torvalds,RND,4800,
+e4,Margaret Hamilton,XXX,6100,mh@example.com

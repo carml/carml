@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: fast-csv-run
+expected_outcome: |
+  out.nt holds exactly the 26 expected triples, and the mapping and the command in RUN.md let the
+  in-process database write the file itself (direct serialization), so the nightly run skips the
+  mapping engine.
+context:
+  scaffold_script: place-files.sh

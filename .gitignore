@@ -7,7 +7,8 @@
 .factorypath
 
 # maven
-**/target
+**/target/
+!**/src/**/target/
 
 # Intellij
 .idea/
@@ -17,3 +18,8 @@
 bin/
 
 rml-implementation-report/
+
+# mkdocs documentation site build output
+/site/
+.cache/
+.venv/

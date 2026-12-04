@@ -1,62 +1,73 @@
 package io.carml.model.impl;
 
+import com.google.common.collect.ImmutableSet;
+import io.carml.model.ChildMap;
 import io.carml.model.Join;
+import io.carml.model.ParentMap;
 import io.carml.model.Resource;
 import io.carml.rdfmapper.annotations.RdfProperty;
+import io.carml.rdfmapper.annotations.RdfType;
 import io.carml.vocab.Rdf;
-import io.carml.vocab.Rr;
+import io.carml.vocab.Rml;
 import java.util.Set;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-import org.apache.commons.lang3.builder.MultilineRecursiveToStringStyle;
-import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
 import org.eclipse.rdf4j.model.util.ModelBuilder;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @NoArgsConstructor
+@Setter
+@ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = false)
 public class CarmlJoin extends CarmlResource implements Join {
 
-  @Setter
-  private String child;
+    private ChildMap childMap;
 
-  @Setter
-  private String parent;
+    private ParentMap parentMap;
 
-  @RdfProperty(Rr.child)
-  @Override
-  public String getChild() {
-    return child;
-  }
-
-  @RdfProperty(Rr.parent)
-  @Override
-  public String getParent() {
-    return parent;
-  }
-
-  @Override
-  public String toString() {
-    return new ReflectionToStringBuilder(this, new MultilineRecursiveToStringStyle()).toString();
-  }
-
-  @Override
-  public Set<Resource> getReferencedResources() {
-    return Set.of();
-  }
-
-  @Override
-  public void addTriples(ModelBuilder modelBuilder) {
-    modelBuilder.subject(getAsResource())
-        .add(RDF.TYPE, Rdf.Rr.Join);
-    if (child != null) {
-      modelBuilder.add(Rr.child, child);
+    // TODO backwards comp?
+    @RdfProperty(Rml.childMap)
+    @RdfType(CarmlChildMap.class)
+    @Override
+    public ChildMap getChildMap() {
+        return childMap;
     }
-    if (parent != null) {
-      modelBuilder.add(Rr.parent, parent);
+
+    // TODO backwards comp?
+    @RdfProperty(Rml.parentMap)
+    @RdfType(CarmlParentMap.class)
+    @Override
+    public ParentMap getParentMap() {
+        return parentMap;
     }
-  }
+
+    @Override
+    public Set<Resource> getReferencedResources() {
+        var builder = ImmutableSet.<Resource>builder();
+
+        if (childMap != null) {
+            builder.add(childMap);
+        }
+        if (parentMap != null) {
+            builder.add(parentMap);
+        }
+
+        return builder.build();
+    }
+
+    @Override
+    public void addTriples(ModelBuilder modelBuilder) {
+        modelBuilder.subject(getAsResource()).add(RDF.TYPE, Rdf.Rml.Join);
+
+        if (childMap != null) {
+            modelBuilder.add(Rml.childMap, childMap.getAsResource());
+        }
+        if (parentMap != null) {
+            modelBuilder.add(Rml.parentMap, parentMap.getAsResource());
+        }
+    }
 }

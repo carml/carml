@@ -9,56 +9,50 @@ import java.util.Objects;
 import java.util.Set;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-import org.apache.commons.lang3.builder.MultilineRecursiveToStringStyle;
-import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
 import org.eclipse.rdf4j.model.util.ModelBuilder;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @NoArgsConstructor
-public class CarmlStream extends CarmlResource implements NameableStream {
+@Setter
+@ToString(callSuper = true)
+public class CarmlStream extends CarmlSource implements NameableStream {
 
-  @Setter
-  private String streamName;
+    private String streamName;
 
-  @RdfProperty(Carml.streamName)
-  @Override
-  public String getStreamName() {
-    return streamName;
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(streamName);
-  }
-
-  @Override
-  public boolean equals(Object obj) {
-    if (obj instanceof NameableStream) {
-      NameableStream other = (NameableStream) obj;
-      return Objects.equals(streamName, other.getStreamName());
+    @RdfProperty(Carml.streamName)
+    @Override
+    public String getStreamName() {
+        return streamName;
     }
-    return false;
-  }
 
-  @Override
-  public Set<Resource> getReferencedResources() {
-    return Set.of();
-  }
-
-  @Override
-  public void addTriples(ModelBuilder modelBuilder) {
-    modelBuilder.subject(getAsResource())
-        .add(RDF.TYPE, Rdf.Carml.Stream);
-
-    if (streamName != null) {
-      modelBuilder.add(Carml.streamName, streamName);
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), streamName);
     }
-  }
 
-  @Override
-  public String toString() {
-    return new ReflectionToStringBuilder(this, new MultilineRecursiveToStringStyle()).toString();
-  }
+    @Override
+    public boolean equals(Object obj) {
+        if (obj instanceof NameableStream other) {
+            return super.equalsSource(other) && Objects.equals(streamName, other.getStreamName());
+        }
+        return false;
+    }
+
+    @Override
+    public Set<Resource> getReferencedResources() {
+        return Set.of();
+    }
+
+    @Override
+    public void addTriples(ModelBuilder modelBuilder) {
+        modelBuilder.subject(getAsResource()).add(RDF.TYPE, Rdf.Carml.Stream);
+        super.addTriplesBase(modelBuilder);
+
+        if (streamName != null) {
+            modelBuilder.add(Carml.streamName, streamName);
+        }
+    }
 }

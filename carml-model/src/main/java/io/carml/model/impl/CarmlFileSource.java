@@ -9,56 +9,50 @@ import java.util.Objects;
 import java.util.Set;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-import org.apache.commons.lang3.builder.MultilineRecursiveToStringStyle;
-import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
 import org.eclipse.rdf4j.model.util.ModelBuilder;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @NoArgsConstructor
-public class CarmlFileSource extends CarmlResource implements FileSource {
+@Setter
+@ToString(callSuper = true)
+public class CarmlFileSource extends CarmlSource implements FileSource {
 
-  @Setter
-  private String url;
+    private String url;
 
-  @RdfProperty(Carml.url)
-  @Override
-  public String getUrl() {
-    return this.url;
-  }
-
-  @Override
-  public String toString() {
-    return new ReflectionToStringBuilder(this, new MultilineRecursiveToStringStyle()).toString();
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(url);
-  }
-
-  @Override
-  public boolean equals(Object obj) {
-    if (obj instanceof FileSource) {
-      FileSource other = (FileSource) obj;
-      return Objects.equals(url, other.getUrl());
+    @RdfProperty(Carml.url)
+    @Override
+    public String getUrl() {
+        return this.url;
     }
-    return false;
-  }
 
-  @Override
-  public Set<Resource> getReferencedResources() {
-    return Set.of();
-  }
-
-  @Override
-  public void addTriples(ModelBuilder modelBuilder) {
-    modelBuilder.subject(getAsResource())
-        .add(RDF.TYPE, Rdf.Carml.FileSource);
-
-    if (url != null) {
-      modelBuilder.add(Carml.url, url);
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), url);
     }
-  }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (obj instanceof FileSource other) {
+            return super.equalsSource(other) && Objects.equals(url, other.getUrl());
+        }
+        return false;
+    }
+
+    @Override
+    public Set<Resource> getReferencedResources() {
+        return Set.of();
+    }
+
+    @Override
+    public void addTriples(ModelBuilder modelBuilder) {
+        modelBuilder.subject(getAsResource()).add(RDF.TYPE, Rdf.Carml.FileSource);
+        super.addTriplesBase(modelBuilder);
+
+        if (url != null) {
+            modelBuilder.add(Carml.url, url);
+        }
+    }
 }

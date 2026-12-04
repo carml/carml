@@ -15,7 +15,7 @@
   rr:predicateObjectMap [
     rr:predicate skos:prefLabel ;
     rr:objectMap [
-        rml:reference "@.title" ;
+        rml:reference "@.value" ;
         rml:datatypeMap [
           rr:template "http://www.w3.org/2001/XMLSchema#{@.datatype}" ;
         ] ;

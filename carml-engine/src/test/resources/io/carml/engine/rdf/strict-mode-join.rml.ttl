@@ -1,0 +1,24 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix ex: <http://example.com/> .
+@prefix carml: <http://carml.taxonic.com/carml/> .
+
+ex:LogicalSource a rml:LogicalSource ;
+  rml:source [
+    a carml:Stream ;
+  ] ;
+  rml:iterator "$.students[*]" ;
+  rml:referenceFormulation rml:JSONPath ;
+.
+
+ex:PersonMap a rml:TriplesMap ;
+  rml:logicalSource ex:LogicalSource ;
+  rml:subjectMap [ rml:template "http://example.com/{$.Name}" ] ;
+  rml:predicateObjectMap [
+    rml:predicate foaf:knows ;
+    rml:objectMap [
+      rml:parentTriplesMap ex:PersonMap ;
+      rml:joinCondition [ rml:child "$.Friend" ; rml:parent "$.Name" ] ;
+    ] ;
+  ] ;
+.

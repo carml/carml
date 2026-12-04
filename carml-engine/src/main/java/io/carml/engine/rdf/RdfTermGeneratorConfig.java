@@ -1,30 +1,35 @@
 package io.carml.engine.rdf;
 
-import io.carml.engine.function.Functions;
+import io.carml.functions.FunctionRegistry;
 import java.text.Normalizer;
+import java.util.Set;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.Builder.Default;
 import lombok.Getter;
 import lombok.NonNull;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.ValueFactory;
 
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
-@Builder
+@Builder(toBuilder = true)
 @Getter
 public class RdfTermGeneratorConfig {
 
-  @NonNull
-  private IRI baseIri;
+    @NonNull
+    private IRI baseIri;
 
-  @NonNull
-  ValueFactory valueFactory;
+    @NonNull
+    private ValueFactory valueFactory;
 
-  @NonNull
-  private final Normalizer.Form normalizationForm;
+    @NonNull
+    private final Normalizer.Form normalizationForm;
 
-  private final boolean iriUpperCasePercentEncoding;
+    private final boolean iriUpperCasePercentEncoding;
 
-  private final Functions functions;
+    private final FunctionRegistry functionRegistry;
+
+    @Default
+    private final Set<String> iriSafeFieldNames = Set.of();
 }

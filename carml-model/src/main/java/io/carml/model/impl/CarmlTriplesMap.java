@@ -1,93 +1,122 @@
 package io.carml.model.impl;
 
 import com.google.common.collect.ImmutableSet;
-import io.carml.model.LogicalSource;
+import io.carml.model.AbstractLogicalSource;
+import io.carml.model.LogicalTable;
 import io.carml.model.PredicateObjectMap;
 import io.carml.model.Resource;
 import io.carml.model.SubjectMap;
 import io.carml.model.TriplesMap;
 import io.carml.rdfmapper.annotations.RdfProperty;
 import io.carml.rdfmapper.annotations.RdfType;
+import io.carml.rdfmapper.annotations.RdfTypeDecider;
+import io.carml.vocab.OldRml;
 import io.carml.vocab.Rdf;
 import io.carml.vocab.Rml;
 import io.carml.vocab.Rr;
 import java.util.Set;
+import java.util.StringJoiner;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.Singular;
 import lombok.experimental.SuperBuilder;
-import org.apache.commons.lang3.builder.MultilineRecursiveToStringStyle;
-import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
-import org.apache.commons.lang3.builder.ToStringStyle;
+import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.util.ModelBuilder;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @NoArgsConstructor
+@Setter
 @EqualsAndHashCode(callSuper = false)
 public class CarmlTriplesMap extends CarmlResource implements TriplesMap {
 
-  @Setter
-  private LogicalSource logicalSource;
+    private AbstractLogicalSource logicalSource;
 
-  @Singular
-  @Setter
-  private Set<SubjectMap> subjectMaps;
+    private LogicalTable logicalTable;
 
-  @Singular
-  @Setter
-  private Set<PredicateObjectMap> predicateObjectMaps;
+    private IRI baseIri;
 
-  @RdfProperty(Rml.logicalSource)
-  @RdfType(CarmlLogicalSource.class)
-  @Override
-  public LogicalSource getLogicalSource() {
-    return logicalSource;
-  }
+    @Singular
+    private Set<SubjectMap> subjectMaps;
 
-  @RdfProperty(Rr.subjectMap)
-  @RdfType(CarmlSubjectMap.class)
-  @Override
-  public Set<SubjectMap> getSubjectMaps() {
-    return subjectMaps;
-  }
+    @Singular
+    private Set<PredicateObjectMap> predicateObjectMaps;
 
-  @RdfProperty(Rr.predicateObjectMap)
-  @RdfType(CarmlPredicateObjectMap.class)
-  @Override
-  public Set<PredicateObjectMap> getPredicateObjectMaps() {
-    return predicateObjectMaps;
-  }
-
-  @SuppressWarnings("java:S1149")
-  @Override
-  public String toString() {
-    ToStringStyle style = new MultilineRecursiveToStringStyle();
-    StringBuffer buffer = new StringBuffer();
-    buffer.append(String.format("%s %s:%n ", getClass().getSimpleName(), getResourceName()));
-    return new ReflectionToStringBuilder(this, style, buffer).toString();
-  }
-
-  @Override
-  public Set<Resource> getReferencedResources() {
-    ImmutableSet.Builder<Resource> builder = ImmutableSet.<Resource>builder();
-    if (logicalSource != null) {
-      builder.add(logicalSource);
+    @RdfProperty(Rml.baseIRI)
+    @Override
+    public IRI getBaseIri() {
+        return baseIri;
     }
-    return builder.addAll(subjectMaps)
-        .addAll(predicateObjectMaps)
-        .build();
-  }
 
-  @Override
-  public void addTriples(ModelBuilder modelBuilder) {
-    modelBuilder.subject(getAsResource())
-        .add(RDF.TYPE, Rdf.Rr.TriplesMap);
-    if (logicalSource != null) {
-      modelBuilder.add(Rml.logicalSource, logicalSource.getAsResource());
+    @RdfProperty(Rml.logicalSource)
+    @RdfProperty(OldRml.logicalSource)
+    @RdfTypeDecider(LogicalSourceTypeDecider.class)
+    @Override
+    public AbstractLogicalSource getLogicalSource() {
+        return logicalTable != null ? logicalTable : logicalSource;
     }
-    subjectMaps.forEach(sm -> modelBuilder.add(Rr.subjectMap, sm.getAsResource()));
-    predicateObjectMaps.forEach(pom -> modelBuilder.add(Rr.predicateObjectMap, pom.getAsResource()));
-  }
+
+    @RdfProperty(Rr.logicalTable)
+    @RdfType(CarmlLogicalTable.class)
+    @Override
+    public LogicalTable getLogicalTable() {
+        return logicalTable;
+    }
+
+    @RdfProperty(Rml.subjectMap)
+    @RdfProperty(Rr.subjectMap)
+    @RdfType(CarmlSubjectMap.class)
+    @Override
+    public Set<SubjectMap> getSubjectMaps() {
+        return subjectMaps;
+    }
+
+    @RdfProperty(Rml.predicateObjectMap)
+    @RdfProperty(Rr.predicateObjectMap)
+    @RdfType(CarmlPredicateObjectMap.class)
+    @Override
+    public Set<PredicateObjectMap> getPredicateObjectMaps() {
+        return predicateObjectMaps;
+    }
+
+    @Override
+    public String toString() {
+        return new StringJoiner(String.format(",%s", System.lineSeparator()), "CarmlTriplesMap(", ")")
+                .add(String.format("super=%s", super.toString()))
+                .add(String.format("baseIri=%s", baseIri))
+                .add(String.format("logicalSource=%s", logicalSource))
+                .add(String.format("logicalTable=%s", logicalTable))
+                .add(String.format("subjectMaps=%s", subjectMaps))
+                .add(String.format("predicateObjectMaps=%s", predicateObjectMaps))
+                .toString();
+    }
+
+    @Override
+    public Set<Resource> getReferencedResources() {
+        var builder = ImmutableSet.<Resource>builder();
+        if (logicalSource != null) {
+            builder.add(logicalSource);
+        }
+        if (logicalTable != null) {
+            builder.add(logicalTable);
+        }
+        return builder.addAll(subjectMaps).addAll(predicateObjectMaps).build();
+    }
+
+    @Override
+    public void addTriples(ModelBuilder modelBuilder) {
+        modelBuilder.subject(getAsResource()).add(RDF.TYPE, Rdf.Rml.TriplesMap);
+        if (baseIri != null) {
+            modelBuilder.add(Rdf.Rml.baseIRI, baseIri);
+        }
+        if (logicalSource != null) {
+            modelBuilder.add(Rdf.Rml.logicalSource, logicalSource.getAsResource());
+        }
+        if (logicalTable != null) {
+            modelBuilder.add(Rdf.Rr.logicalTable, logicalTable.getAsResource());
+        }
+        subjectMaps.forEach(sm -> modelBuilder.add(Rdf.Rml.subjectMap, sm.getAsResource()));
+        predicateObjectMaps.forEach(pom -> modelBuilder.add(Rdf.Rml.predicateObjectMap, pom.getAsResource()));
+    }
 }

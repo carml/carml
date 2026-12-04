@@ -1,110 +1,115 @@
 package io.carml.model.impl;
 
+import static org.eclipse.rdf4j.model.util.Values.bnode;
+import static org.eclipse.rdf4j.model.util.Values.iri;
+
 import io.carml.model.Resource;
 import io.carml.rdfmapper.annotations.RdfProperty;
 import io.carml.rdfmapper.annotations.RdfResourceName;
 import io.carml.util.RdfValues;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import lombok.Builder;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import org.eclipse.rdf4j.model.Model;
-import org.eclipse.rdf4j.model.ValueFactory;
-import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.eclipse.rdf4j.model.util.ModelBuilder;
 import org.eclipse.rdf4j.model.util.ModelCollector;
 import org.eclipse.rdf4j.model.vocabulary.RDFS;
 
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @NoArgsConstructor
+@Setter
+@ToString
+@EqualsAndHashCode
 public abstract class CarmlResource implements Resource {
 
-  private static final ValueFactory VF = SimpleValueFactory.getInstance();
+    private String id;
 
-  @Setter
-  String id;
+    private String label;
 
-  @Setter
-  String label;
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @Setter(lombok.AccessLevel.NONE)
+    private org.eclipse.rdf4j.model.Resource cachedBNode;
 
-  @Builder.Default
-  private Map<Resource, Model> modelCache = new HashMap<>();
+    @ToString.Exclude
+    @Builder.Default
+    private Map<Resource, Model> modelCache = new HashMap<>();
 
-  CarmlResource(String id, String label) {
-    this.id = id;
-    this.label = label;
-  }
-
-  @Override
-  @RdfResourceName
-  public String getId() {
-    return id;
-  }
-
-  @Override
-  @RdfProperty("http://www.w3.org/2000/01/rdf-schema#label")
-  public String getLabel() {
-    return label;
-  }
-
-  @Override
-  public org.eclipse.rdf4j.model.Resource getAsResource() {
-
-    if (id == null) {
-      return VF.createBNode();
+    @Override
+    @RdfResourceName
+    public String getId() {
+        return id;
     }
 
-    if (RdfValues.isValidIri(id)) {
-      return VF.createIRI(id);
+    @Override
+    @RdfProperty("http://www.w3.org/2000/01/rdf-schema#label")
+    public String getLabel() {
+        return label;
     }
 
-    return VF.createBNode(id);
-  }
+    @Override
+    public org.eclipse.rdf4j.model.Resource getAsResource() {
 
-  private void cacheModel(Model model) {
-    modelCache = new HashMap<>();
-    modelCache.put(this, model);
-  }
+        if (id == null) {
+            if (cachedBNode == null) {
+                cachedBNode = bnode();
+            }
+            return cachedBNode;
+        }
 
-  @Override
-  public Model asRdf() {
+        if (RdfValues.isValidIri(id)) {
+            return iri(id);
+        }
 
-    if (modelCache.containsKey(this)) {
-      Model cachedModel = modelCache.get(this);
-      if (!cachedModel.isEmpty()) {
-        return cachedModel;
-      }
+        return bnode(id);
     }
 
-    var model = asRdfInternal(this, new HashSet<>());
-
-    cacheModel(model);
-
-    return model;
-  }
-
-  private Model asRdfInternal(Resource resource, Set<Resource> processed) {
-    processed.add(resource);
-    ModelBuilder builder = new ModelBuilder();
-    resource.addTriples(builder);
-    if (label != null) {
-      builder.add(RDFS.LABEL, label);
+    private void cacheModel(Model model) {
+        modelCache = new HashMap<>();
+        modelCache.put(this, model);
     }
-    Model model = builder.build();
 
-    Model nestedModel = resource.getReferencedResources()
-        .stream()
-        .filter(refResource -> !processed.contains(refResource))
-        .flatMap(refResource -> asRdfInternal(refResource, processed).stream())
-        .collect(ModelCollector.toModel());
+    @Override
+    public Model asRdf() {
 
-    model.addAll(nestedModel);
+        if (modelCache.containsKey(this)) {
+            Model cachedModel = modelCache.get(this);
+            if (!cachedModel.isEmpty()) {
+                return cachedModel;
+            }
+        }
 
-    return model;
-  }
+        var model = asRdfInternal(this, Collections.newSetFromMap(new IdentityHashMap<>()));
 
+        cacheModel(model);
+
+        return model;
+    }
+
+    private Model asRdfInternal(Resource resource, Set<Resource> processed) {
+        processed.add(resource);
+        ModelBuilder builder = new ModelBuilder();
+        resource.addTriples(builder);
+        if (label != null) {
+            builder.add(RDFS.LABEL, label);
+        }
+        Model model = builder.build();
+
+        Model nestedModel = resource.getReferencedResources().stream()
+                .filter(refResource -> !processed.contains(refResource))
+                .flatMap(refResource -> asRdfInternal(refResource, processed).stream())
+                .collect(ModelCollector.toModel());
+
+        model.addAll(nestedModel);
+
+        return model;
+    }
 }

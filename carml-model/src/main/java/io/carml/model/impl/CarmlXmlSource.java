@@ -12,57 +12,50 @@ import java.util.Set;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.Singular;
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-import org.apache.commons.lang3.builder.MultilineRecursiveToStringStyle;
-import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
 import org.eclipse.rdf4j.model.util.ModelBuilder;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @NoArgsConstructor
-public class CarmlXmlSource extends CarmlResource implements XmlSource {
+@Setter
+@ToString(callSuper = true)
+public class CarmlXmlSource extends CarmlSource implements XmlSource {
 
-  @Singular
-  @Setter
-  private Set<Namespace> declaredNamespaces;
+    @Singular
+    private Set<Namespace> declaredNamespaces;
 
-  @RdfProperty(Carml.declaresNamespace)
-  @RdfType(CarmlNamespace.class)
-  @Override
-  public Set<Namespace> getDeclaredNamespaces() {
-    return declaredNamespaces;
-  }
-
-  @Override
-  public String toString() {
-    return new ReflectionToStringBuilder(this, new MultilineRecursiveToStringStyle()).toString();
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(declaredNamespaces);
-  }
-
-  @Override
-  public boolean equals(Object obj) {
-    if (obj instanceof XmlSource) {
-      XmlSource other = (XmlSource) obj;
-      return Objects.equals(declaredNamespaces, other.getDeclaredNamespaces());
+    @RdfProperty(Carml.declaresNamespace)
+    @RdfType(CarmlNamespace.class)
+    @Override
+    public Set<Namespace> getDeclaredNamespaces() {
+        return declaredNamespaces;
     }
-    return false;
-  }
 
-  @Override
-  public Set<Resource> getReferencedResources() {
-    return Set.copyOf(declaredNamespaces);
-  }
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), declaredNamespaces);
+    }
 
-  @Override
-  public void addTriples(ModelBuilder modelBuilder) {
-    modelBuilder.subject(getAsResource())
-        .add(RDF.TYPE, Rdf.Carml.XmlDocument);
+    @Override
+    public boolean equals(Object obj) {
+        if (obj instanceof XmlSource other) {
+            return super.equalsSource(other) && Objects.equals(declaredNamespaces, other.getDeclaredNamespaces());
+        }
+        return false;
+    }
 
-    declaredNamespaces.forEach(ns -> modelBuilder.add(Carml.declaresNamespace, ns.getAsResource()));
-  }
+    @Override
+    public Set<Resource> getReferencedResources() {
+        return Set.copyOf(declaredNamespaces);
+    }
 
+    @Override
+    public void addTriples(ModelBuilder modelBuilder) {
+        modelBuilder.subject(getAsResource()).add(RDF.TYPE, Rdf.Carml.XmlDocument);
+        super.addTriplesBase(modelBuilder);
+
+        declaredNamespaces.forEach(ns -> modelBuilder.add(Carml.declaresNamespace, ns.getAsResource()));
+    }
 }

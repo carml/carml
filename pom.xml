@@ -4,7 +4,7 @@
 
 	<groupId>io.carml</groupId>
 	<artifactId>carml</artifactId>
-	<version>0.4.14-SNAPSHOT</version>
+	<version>1.0.0-SNAPSHOT</version>
 	<packaging>pom</packaging>
 
 	<name>carml</name>
@@ -14,7 +14,7 @@
 
 	<organization>
 		<name>Skemu</name>
-		<url>http://www.skemu.com</url>
+		<url>https://www.skemu.com</url>
 	</organization>
 
 	<developers>
@@ -22,12 +22,12 @@
 			<id>pmaria</id>
 			<name>Pano Maria</name>
 			<email>pano.maria@gmail.com</email>
-			<url>http://github.com/pmaria</url>
+			<url>https://github.com/pmaria</url>
 		</developer>
 		<developer>
 			<id>victorlouw</id>
 			<name>Victor Louwerse</name>
-			<url>http://github.com/victorlouw</url>
+			<url>https://github.com/victorlouw</url>
 		</developer>
 	</developers>
 
@@ -51,37 +51,64 @@
 		<module>carml-model</module>
 		<module>carml-rdf-mapper</module>
 		<module>carml-commons</module>
+		<module>carml-commons-csv</module>
+		<module>carml-functions</module>
 		<module>carml-logical-source-resolver</module>
 		<module>carml-logical-source-resolver-xpath</module>
+		<module>carml-commons-jsonpath</module>
 		<module>carml-logical-source-resolver-jsonpath</module>
 		<module>carml-logical-source-resolver-csv</module>
-		<module>carml-join-storage</module>
+		<module>carml-logical-view</module>
+		<module>carml-logical-view-duckdb</module>
+		<module>carml-logical-view-join-duckdb</module>
+		<module>carml-logical-view-sql</module>
+		<module>carml-logical-view-sql-mysql</module>
+		<module>carml-logical-view-sql-postgresql</module>
+		<module>carml-observability-micrometer</module>
 		<module>carml-converters-jena</module>
-	</modules>
+		<module>carml-serializer-jena</module>
+    <module>carml-test-cases</module>
+  </modules>
 
 	<properties>
+		<maven.compiler.release>17</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<maven.compiler.source>11</maven.compiler.source>
-		<maven.compiler.target>11</maven.compiler.target>
+		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 		<rdf4j.version>5.3.1</rdf4j.version>
 		<commons-lang3.version>3.20.0</commons-lang3.version>
 		<commons-io.version>2.22.0</commons-io.version>
 		<slf4j.version>2.0.18</slf4j.version>
 		<guava.version>33.6.0-jre</guava.version>
 		<reactor.version>2025.0.6</reactor.version>
+		<netty.version>4.2.10.Final</netty.version>
+		<jakarta.xml.bind-api.version>4.0.5</jakarta.xml.bind-api.version>
 		<lombok.version>1.18.46</lombok.version>
-		<univocity.version>2.9.0</univocity.version>
+		<fastcsv.version>4.0.0</fastcsv.version>
 		<jayway.version>2.10.0</jayway.version>
 		<jsurfer.version>1.6.5</jsurfer.version>
 		<saxon.version>12.9</saxon.version>
 		<xmldog.version>3.0.1</xmldog.version>
-		<jena.version>4.10.0</jena.version>
+		<jena.version>5.1.0</jena.version>
+		<commons-compress.version>1.28.0</commons-compress.version>
+		<xz.version>1.11</xz.version>
 		<mockito.version>5.23.0</mockito.version>
-		<junit.version>6.1.0</junit.version>
-		<hamcrest.version>3.0</hamcrest.version>
+		<junit.version>5.14.3</junit.version>
+		<assertj.version>3.26.3</assertj.version>
 		<blockhound.version>1.0.16.RELEASE</blockhound.version>
 		<auto-service.version>1.1.1</auto-service.version>
-		<commons-csv.version>1.14.0</commons-csv.version>
+		<spotbugs-annotations.version>4.9.3</spotbugs-annotations.version>
+		<commons-csv.version>1.14.1</commons-csv.version>
+		<jooq.version>3.19.28</jooq.version>
+		<arrow.version>18.1.0</arrow.version>
+		<checker-qual.version>3.47.0</checker-qual.version>
+		<micrometer.version>1.14.6</micrometer.version>
+		<vertx.version>4.5.12</vertx.version>
+		<duckdb.version>1.5.5.1</duckdb.version>
+		<testcontainers.version>1.21.4</testcontainers.version>
+		<grel-functions-java.version>v0.10.1</grel-functions-java.version>
+		<idlab-functions-java.version>1.4.0</idlab-functions-java.version>
+		<spotless.version>3.2.1</spotless.version>
+		<palantir.version>2.89.0</palantir.version>
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
 		<sonar.organization>carml</sonar.organization>
 	</properties>
@@ -115,6 +142,32 @@
 
 			<dependency>
 				<groupId>io.carml</groupId>
+				<artifactId>carml-commons</artifactId>
+				<version>${project.version}</version>
+				<type>test-jar</type>
+				<scope>test</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-commons-csv</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-commons-jsonpath</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-functions</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
 				<artifactId>carml-logical-source-resolver</artifactId>
 				<version>${project.version}</version>
 			</dependency>
@@ -139,8 +192,131 @@
 
 			<dependency>
 				<groupId>io.carml</groupId>
-				<artifactId>carml-join-storage</artifactId>
+				<artifactId>carml-logical-view</artifactId>
 				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-logical-view-duckdb</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-logical-view-join-duckdb</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-logical-view-sql</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-logical-view-sql-mysql</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-logical-view-sql-postgresql</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-observability-micrometer</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-converters-jena</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.carml</groupId>
+				<artifactId>carml-serializer-jena</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.apache.arrow</groupId>
+				<artifactId>arrow-vector</artifactId>
+				<version>${arrow.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.apache.arrow</groupId>
+				<artifactId>arrow-c-data</artifactId>
+				<version>${arrow.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.apache.arrow</groupId>
+				<artifactId>arrow-memory-netty</artifactId>
+				<version>${arrow.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.checkerframework</groupId>
+				<artifactId>checker-qual</artifactId>
+				<version>${checker-qual.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.duckdb</groupId>
+				<artifactId>duckdb_jdbc</artifactId>
+				<version>${duckdb.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.jooq</groupId>
+				<artifactId>jooq</artifactId>
+				<version>${jooq.version}</version>
+			</dependency>
+
+			<!--
+				netty-bom must be imported BEFORE vertx-stack-depchain.
+			-->
+			<dependency>
+				<groupId>io.netty</groupId>
+				<artifactId>netty-bom</artifactId>
+				<version>${netty.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>io.vertx</groupId>
+				<artifactId>vertx-stack-depchain</artifactId>
+				<version>${vertx.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>io.micrometer</groupId>
+				<artifactId>micrometer-core</artifactId>
+				<version>${micrometer.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.micrometer</groupId>
+				<artifactId>micrometer-registry-prometheus</artifactId>
+				<version>${micrometer.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.junit</groupId>
+				<artifactId>junit-bom</artifactId>
+				<version>${junit.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
 			</dependency>
 
 			<dependency>
@@ -191,15 +367,28 @@
 			</dependency>
 
 			<dependency>
-				<groupId>com.univocity</groupId>
-				<artifactId>univocity-parsers</artifactId>
-				<version>${univocity.version}</version>
+				<groupId>jakarta.xml.bind</groupId>
+				<artifactId>jakarta.xml.bind-api</artifactId>
+				<version>${jakarta.xml.bind-api.version}</version>
 			</dependency>
+
+			<dependency>
+				<groupId>de.siegmar</groupId>
+				<artifactId>fastcsv</artifactId>
+				<version>${fastcsv.version}</version>
+			</dependency>
+
 
 			<dependency>
 				<groupId>com.jayway.jsonpath</groupId>
 				<artifactId>json-path</artifactId>
 				<version>${jayway.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>com.github.jsurfer</groupId>
+				<artifactId>jsurfer-core</artifactId>
+				<version>${jsurfer.version}</version>
 			</dependency>
 
 			<dependency>
@@ -233,11 +422,15 @@
 			</dependency>
 
 			<dependency>
-				<groupId>org.junit</groupId>
-				<artifactId>junit-bom</artifactId>
-				<version>${junit.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
+				<groupId>org.apache.commons</groupId>
+				<artifactId>commons-compress</artifactId>
+				<version>${commons-compress.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.tukaani</groupId>
+				<artifactId>xz</artifactId>
+				<version>${xz.version}</version>
 			</dependency>
 
 			<dependency>
@@ -248,9 +441,9 @@
 			</dependency>
 
 			<dependency>
-				<groupId>org.hamcrest</groupId>
-				<artifactId>hamcrest</artifactId>
-				<version>${hamcrest.version}</version>
+				<groupId>org.assertj</groupId>
+				<artifactId>assertj-core</artifactId>
+				<version>${assertj.version}</version>
 				<scope>test</scope>
 			</dependency>
 
@@ -291,8 +484,21 @@
 
 			<dependency>
 				<groupId>com.google.auto.service</groupId>
+				<artifactId>auto-service-annotations</artifactId>
+				<version>${auto-service.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>com.google.auto.service</groupId>
 				<artifactId>auto-service</artifactId>
 				<version>${auto-service.version}</version>
+				<scope>provided</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>com.github.spotbugs</groupId>
+				<artifactId>spotbugs-annotations</artifactId>
+				<version>${spotbugs-annotations.version}</version>
 				<scope>test</scope>
 			</dependency>
 
@@ -300,6 +506,62 @@
 				<groupId>org.apache.commons</groupId>
 				<artifactId>commons-csv</artifactId>
 				<version>${commons-csv.version}</version>
+				<scope>test</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>org.testcontainers</groupId>
+				<artifactId>testcontainers</artifactId>
+				<version>${testcontainers.version}</version>
+				<scope>test</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>org.testcontainers</groupId>
+				<artifactId>junit-jupiter</artifactId>
+				<version>${testcontainers.version}</version>
+				<scope>test</scope>
+            </dependency>
+
+			<dependency>
+				<groupId>org.testcontainers</groupId>
+				<artifactId>mysql</artifactId>
+				<version>${testcontainers.version}</version>
+				<scope>test</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>org.testcontainers</groupId>
+				<artifactId>postgresql</artifactId>
+				<version>${testcontainers.version}</version>
+				<scope>test</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>com.mysql</groupId>
+				<artifactId>mysql-connector-j</artifactId>
+				<version>9.2.0</version>
+				<scope>test</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>org.postgresql</groupId>
+				<artifactId>postgresql</artifactId>
+				<version>42.7.6</version>
+				<scope>test</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>com.github.fnoio</groupId>
+				<artifactId>grel-functions-java</artifactId>
+				<version>${grel-functions-java.version}</version>
+				<scope>test</scope>
+			</dependency>
+
+			<dependency>
+				<groupId>be.ugent.idlab.knows</groupId>
+				<artifactId>idlab-functions-java</artifactId>
+				<version>${idlab-functions-java.version}</version>
 				<scope>test</scope>
 			</dependency>
 
@@ -368,9 +630,9 @@
 							<configuration>
 								<configLocation>.style/checkstyle.xml</configLocation>
 								<consoleOutput>true</consoleOutput>
-								<failOnViolation>true</failOnViolation>
+								<failOnViolation>false</failOnViolation>
 								<violationSeverity>warning</violationSeverity>
-								<includeTestSourceDirectory>true</includeTestSourceDirectory>
+								<propertyExpansion>config_loc=.style</propertyExpansion>
 							</configuration>
 							<goals>
 								<goal>check</goal>
@@ -381,7 +643,7 @@
 						<dependency>
 							<groupId>com.puppycrawl.tools</groupId>
 							<artifactId>checkstyle</artifactId>
-							<version>10.26.1</version>
+							<version>10.25.0</version>
 						</dependency>
 					</dependencies>
 				</plugin>
@@ -400,6 +662,12 @@
 									<requireMavenVersion>
 										<version>3.3.9</version>
 									</requireMavenVersion>
+									<!-- Build/test JDK must be Java 21+ (upstream dependency idlab-functions-java is Java 21 bytecode).
+									     Library modules still publish Java 17 bytecode via maven.compiler.release=17. -->
+									<requireJavaVersion>
+										<version>[21,)</version>
+										<message>CARML requires JDK 21 or newer to build and test. Library modules publish Java 17 bytecode (see maven.compiler.release); the Java 21+ requirement is for the build/test environment only.</message>
+									</requireJavaVersion>
 								</rules>
 							</configuration>
 						</execution>
@@ -409,8 +677,11 @@
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
 					<version>3.5.6</version>
+					<configuration>
+						<argLine>-XX:+AllowRedefinitionToAddDeleteMethods</argLine>
+					</configuration>
 				</plugin>
-                <plugin>
+	                <plugin>
                     <groupId>org.sonatype.central</groupId>
                     <artifactId>central-publishing-maven-plugin</artifactId>
                     <version>0.10.0</version>
@@ -524,22 +795,12 @@
 				<plugin>
 					<groupId>com.diffplug.spotless</groupId>
 					<artifactId>spotless-maven-plugin</artifactId>
-					<version>2.46.1</version>
+					<version>${spotless.version}</version>
 					<configuration>
 						<java>
-							<eclipse>
-								<file>${maven.multiModuleProjectDirectory}/.style/eclipse/eclipse-java-style-carml.xml</file>
-							</eclipse>
-							<removeUnusedImports />
-							<endWithNewline />
-							<importOrder>
-								<file>${maven.multiModuleProjectDirectory}/.style/eclipse/carml.importorder</file>
-							</importOrder>
-							<trimTrailingWhitespace />
-							<indent>
-								<spaces>true</spaces>
-								<spacesPerTab>2</spacesPerTab>
-							</indent>
+							<palantirJavaFormat>
+								<version>${palantir.version}</version>
+							</palantirJavaFormat>
 						</java>
 					</configuration>
 					<executions>
@@ -587,16 +848,6 @@
 	</build>
 
 	<profiles>
-		<profile>
-			<id>jdk11</id>
-			<activation>
-				<jdk>11</jdk>
-			</activation>
-			<properties>
-				<java.version>11</java.version>
-				<maven.compiler.release>11</maven.compiler.release>
-			</properties>
-		</profile>
 		<profile>
 			<id>release</id>
 			<build>

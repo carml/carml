@@ -1,17 +1,17 @@
 package io.carml.logicalsourceresolver;
 
 import io.carml.model.LogicalSource;
-import lombok.Data;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NonNull;
 
-@Data(staticConstructor = "of")
+@AllArgsConstructor(staticName = "of")
 @Getter
 public class LogicalSourceRecord<R> {
 
-  @NonNull
-  private LogicalSource logicalSource;
+    @NonNull
+    private LogicalSource logicalSource;
 
-  @NonNull
-  private R record;
+    @NonNull
+    private R sourceRecord;
 }

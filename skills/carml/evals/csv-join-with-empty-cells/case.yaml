@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: csv-join-with-empty-cells
+expected_outcome: |
+  mapping.ttl is a working RML mapping and out.nt holds exactly the 21 expected triples: no salary or
+  email triple for an empty cell, and no worksFor triple for the employee whose department code is
+  unknown.
+context:
+  scaffold_script: place-files.sh

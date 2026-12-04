@@ -1,0 +1,326 @@
+package io.carml.output;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.eclipse.rdf4j.model.Statement;
+import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
+import org.eclipse.rdf4j.model.vocabulary.RDF;
+import org.eclipse.rdf4j.model.vocabulary.RDFS;
+import org.eclipse.rdf4j.model.vocabulary.XSD;
+import org.eclipse.rdf4j.rio.RDFFormat;
+import org.eclipse.rdf4j.rio.Rio;
+import org.eclipse.rdf4j.rio.ntriples.NTriplesWriter;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import reactor.core.publisher.Flux;
+
+class FastNTriplesSerializerTest {
+
+    private static final SimpleValueFactory VF = SimpleValueFactory.getInstance();
+
+    private final FastNTriplesSerializer serializer = FastNTriplesSerializer.withDefaults();
+
+    @Test
+    void serializeStatement_basicIriTriple_producesCorrectNTriple() {
+        var statement = VF.createStatement(
+                VF.createIRI("http://example.org/subject"),
+                VF.createIRI("http://example.org/predicate"),
+                VF.createIRI("http://example.org/object"));
+
+        var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
+
+        assertThat(result)
+                .isEqualTo(
+                        "<http://example.org/subject> <http://example.org/predicate> <http://example.org/object> .\n");
+    }
+
+    static Stream<Arguments> termTypeCases() {
+        return Stream.of(
+                Arguments.of(
+                        "plain string literal",
+                        VF.createStatement(
+                                VF.createIRI("http://example.org/s"), RDFS.LABEL, VF.createLiteral("Hello World")),
+                        "<http://example.org/s> <http://www.w3.org/2000/01/rdf-schema#label> \"Hello World\" .\n"),
+                Arguments.of(
+                        "literal with language tag",
+                        VF.createStatement(
+                                VF.createIRI("http://example.org/s"), RDFS.LABEL, VF.createLiteral("Bonjour", "fr")),
+                        "<http://example.org/s> <http://www.w3.org/2000/01/rdf-schema#label> \"Bonjour\"@fr .\n"),
+                Arguments.of(
+                        "literal with datatype",
+                        VF.createStatement(
+                                VF.createIRI("http://example.org/s"),
+                                VF.createIRI("http://example.org/age"),
+                                VF.createLiteral("42", XSD.INTEGER)),
+                        "<http://example.org/s> <http://example.org/age> \"42\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n"),
+                Arguments.of(
+                        "blank node subject",
+                        VF.createStatement(VF.createBNode("node1"), RDF.TYPE, VF.createIRI("http://example.org/Thing")),
+                        "_:node1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://example.org/Thing> .\n"),
+                Arguments.of(
+                        "blank node object",
+                        VF.createStatement(
+                                VF.createIRI("http://example.org/s"),
+                                VF.createIRI("http://example.org/rel"),
+                                VF.createBNode("node2")),
+                        "<http://example.org/s> <http://example.org/rel> _:node2 .\n"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("termTypeCases")
+    void serializeStatement_termTypes(String name, Statement statement, String expected) {
+        var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
+        assertThat(result).isEqualTo(expected);
+    }
+
+    static Stream<Arguments> escapeCases() {
+        return Stream.of(
+                Arguments.of("newline", "line1\nline2", "line1\\nline2"),
+                Arguments.of("tab", "col1\tcol2", "col1\\tcol2"),
+                Arguments.of("carriage return", "line1\rline2", "line1\\rline2"),
+                Arguments.of("double quote", "say \"hello\"", "say \\\"hello\\\""),
+                Arguments.of("backslash", "path\\to\\file", "path\\\\to\\\\file"));
+    }
+
+    @ParameterizedTest(name = "escape {0}")
+    @MethodSource("escapeCases")
+    void serializeStatement_literalEscaping(String description, String input, String expectedLiteral) {
+        var statement = VF.createStatement(VF.createIRI("http://example.org/s"), RDFS.LABEL, VF.createLiteral(input));
+        var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
+        var expected = "<http://example.org/s> <http://www.w3.org/2000/01/rdf-schema#label> \"" + expectedLiteral
+                + "\" ." + "\n";
+        assertThat(result).isEqualTo(expected);
+    }
+
+    static Stream<Arguments> unicodeEscapeCases() {
+        return Stream.of(
+                Arguments.of("non-ASCII BMP (U+00E9)", "café", "caf\\u00E9"),
+                Arguments.of("supplementary (U+1F600)", "smile\uD83D\uDE00end", "smile\\U0001F600end"),
+                Arguments.of("control char (U+0001)", "before\u0001after", "before\\u0001after"));
+    }
+
+    @ParameterizedTest(name = "unicode escape {0}")
+    @MethodSource("unicodeEscapeCases")
+    void serializeStatement_unicodeEscaping(String description, String input, String expectedLiteral) {
+        var statement = VF.createStatement(VF.createIRI("http://example.org/s"), RDFS.LABEL, VF.createLiteral(input));
+        var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
+        assertThat(result).contains("\"" + expectedLiteral + "\"");
+    }
+
+    @Test
+    void serialize_emptyFlux_producesEmptyOutput() {
+        var output = new ByteArrayOutputStream();
+
+        var count = serializer.serialize(Flux.empty(), output);
+
+        assertThat(count).isZero();
+        assertThat(output.size()).isZero();
+    }
+
+    @Test
+    void serialize_singleStatement_producesOneLine() {
+        var output = new ByteArrayOutputStream();
+        var statement = VF.createStatement(
+                VF.createIRI("http://example.org/s"), RDF.TYPE, VF.createIRI("http://example.org/Thing"));
+
+        var count = serializer.serialize(Flux.just(statement), output);
+
+        assertThat(count).isEqualTo(1L);
+        var result = output.toString(StandardCharsets.UTF_8);
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://example.org/Thing> .\n");
+    }
+
+    @Test
+    void serialize_multipleStatements_producesMultipleLines() {
+        var output = new ByteArrayOutputStream();
+        var stmt1 = VF.createStatement(
+                VF.createIRI("http://example.org/s1"), RDF.TYPE, VF.createIRI("http://example.org/Thing"));
+        var stmt2 = VF.createStatement(VF.createIRI("http://example.org/s2"), RDFS.LABEL, VF.createLiteral("label"));
+
+        var count = serializer.serialize(Flux.just(stmt1, stmt2), output);
+
+        assertThat(count).isEqualTo(2L);
+        var lines = output.toString(StandardCharsets.UTF_8).split("\n");
+        assertThat(lines).hasSize(2);
+    }
+
+    @Test
+    void serialize_iriCacheHit_producesConsistentOutput() {
+        var output = new ByteArrayOutputStream();
+        var sharedPredicate = VF.createIRI("http://example.org/shared-predicate");
+        var stmt1 = VF.createStatement(VF.createIRI("http://example.org/s1"), sharedPredicate, VF.createLiteral("a"));
+        var stmt2 = VF.createStatement(VF.createIRI("http://example.org/s2"), sharedPredicate, VF.createLiteral("b"));
+
+        var count = serializer.serialize(Flux.just(stmt1, stmt2), output);
+
+        assertThat(count).isEqualTo(2L);
+        var result = output.toString(StandardCharsets.UTF_8);
+        // Both lines must contain the same predicate serialization
+        assertThat(result).contains("<http://example.org/shared-predicate>");
+        var occurrences = result.split("<http://example.org/shared-predicate>").length - 1;
+        assertThat(occurrences).isEqualTo(2);
+    }
+
+    @Test
+    void serialize_largeBatch_processesAllStatements() {
+        var output = new ByteArrayOutputStream();
+        var statementCount = 10_000;
+
+        Flux<Statement> statements = Flux.fromStream(IntStream.range(0, statementCount)
+                .mapToObj(i -> VF.createStatement(
+                        VF.createIRI("http://example.org/s%d".formatted(i)),
+                        RDF.TYPE,
+                        VF.createIRI("http://example.org/Thing"))));
+
+        var count = serializer.serialize(statements, output);
+
+        assertThat(count).isEqualTo(statementCount);
+        var result = output.toString(StandardCharsets.UTF_8);
+        var lines = result.split("\n");
+        assertThat(lines).hasSize(statementCount);
+    }
+
+    @Test
+    void builder_invalidCacheMaxSize_throwsException() {
+        try {
+            FastNTriplesSerializer.builder().cacheMaxSize(-1);
+        } catch (IllegalArgumentException expected) {
+            assertThat(expected.getMessage()).isEqualTo("Cache max size must be positive, got -1");
+        }
+    }
+
+    @Test
+    void lruTermCache_withSmallCache_stillProducesCorrectOutput() {
+        // Cache max size 2: only 2 IRIs can be cached at once. With 3 distinct predicates,
+        // the cache must evict and re-encode, but the output must still be correct.
+        var smallCacheSerializer =
+                FastNTriplesSerializer.builder().cacheMaxSize(2).build();
+        var output = new ByteArrayOutputStream();
+
+        var pred1 = VF.createIRI("http://example.org/pred1");
+        var pred2 = VF.createIRI("http://example.org/pred2");
+        var pred3 = VF.createIRI("http://example.org/pred3");
+        var subject = VF.createIRI("http://example.org/s");
+
+        var stmts = List.of(
+                VF.createStatement(subject, pred1, VF.createLiteral("a")),
+                VF.createStatement(subject, pred2, VF.createLiteral("b")),
+                VF.createStatement(subject, pred3, VF.createLiteral("c")),
+                // Re-use pred1 after eviction
+                VF.createStatement(subject, pred1, VF.createLiteral("d")));
+
+        smallCacheSerializer.serialize(Flux.fromIterable(stmts), output);
+
+        var result = output.toString(StandardCharsets.UTF_8);
+        var lines = result.split("\n");
+        assertThat(lines).hasSize(4);
+        assertThat(lines[0]).contains("<http://example.org/pred1>");
+        assertThat(lines[1]).contains("<http://example.org/pred2>");
+        assertThat(lines[2]).contains("<http://example.org/pred3>");
+        assertThat(lines[3]).contains("<http://example.org/pred1>");
+    }
+
+    @Test
+    void serializeStatement_rdfTypePredicate_producesCorrectOutput() {
+        var statement = VF.createStatement(
+                VF.createIRI("http://example.org/s"), RDF.TYPE, VF.createIRI("http://xmlns.com/foaf/0.1/Person"));
+
+        var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
+
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                        + " <http://xmlns.com/foaf/0.1/Person> .\n");
+    }
+
+    @Test
+    void serializeStatement_literalWithMultipleEscapes_escapesAll() {
+        var statement = VF.createStatement(
+                VF.createIRI("http://example.org/s"),
+                RDFS.LABEL,
+                VF.createLiteral("tab\there\nnewline\r\"quoted\"\\backslash"));
+
+        var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
+
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://www.w3.org/2000/01/rdf-schema#label>"
+                        + " \"tab\\there\\nnewline\\r\\\"quoted\\\"\\\\backslash\" .\n");
+    }
+
+    @Test
+    void serializeStatement_booleanLiteral_includesDatatype() {
+        var statement = VF.createStatement(
+                VF.createIRI("http://example.org/s"),
+                VF.createIRI("http://example.org/active"),
+                VF.createLiteral("true", XSD.BOOLEAN));
+
+        var result = new String(serializer.serializeStatement(statement), StandardCharsets.UTF_8);
+
+        assertThat(result)
+                .isEqualTo("<http://example.org/s> <http://example.org/active>"
+                        + " \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .\n");
+    }
+
+    @Test
+    void serializeStatement_outputIsSemanticallyEquivalentToRioNTriplesWriter() throws Exception {
+        var statements = List.of(
+                VF.createStatement(VF.createIRI("http://e.org/s"), RDFS.LABEL, VF.createLiteral("plain")),
+                VF.createStatement(VF.createIRI("http://e.org/s"), RDFS.LABEL, VF.createLiteral("tab\there")),
+                VF.createStatement(VF.createIRI("http://e.org/s"), RDFS.LABEL, VF.createLiteral("\u007F")),
+                VF.createStatement(VF.createIRI("http://e.org/s"), RDFS.LABEL, VF.createLiteral("café")),
+                VF.createStatement(VF.createIRI("http://e.org/s"), RDFS.LABEL, VF.createLiteral("\uD83D\uDE00")));
+
+        var rioOut = new ByteArrayOutputStream();
+        var rioWriter = new NTriplesWriter(rioOut);
+        rioWriter.startRDF();
+        statements.forEach(rioWriter::handleStatement);
+        rioWriter.endRDF();
+
+        var fastOut = new ByteArrayOutputStream();
+        FastNTriplesSerializer.withDefaults().serialize(Flux.fromIterable(statements), fastOut);
+
+        // Rio writes non-ASCII as raw UTF-8, FastNTriplesSerializer uses unicode escapes.
+        // Both are valid N-Triples. Parse both outputs back into models and compare semantically.
+        var rioModel = Rio.parse(new java.io.ByteArrayInputStream(rioOut.toByteArray()), RDFFormat.NTRIPLES);
+        var fastModel = Rio.parse(new java.io.ByteArrayInputStream(fastOut.toByteArray()), RDFFormat.NTRIPLES);
+
+        assertThat(fastModel).isEqualTo(rioModel);
+    }
+
+    @Test
+    void writeEscapedLiteralBytes_delControlChar_escapesWithUnicodeEscape() {
+        var stmt = VF.createStatement(
+                VF.createIRI("http://example.org/s"),
+                VF.createIRI("http://example.org/p"),
+                VF.createLiteral("before\u007Fafter"));
+
+        var result = new String(serializer.serializeStatement(stmt), StandardCharsets.UTF_8);
+
+        assertThat(result).contains("before\\u007Fafter");
+    }
+
+    @Test
+    void serialize_multipleFullBatches_preservesStatementOrder() {
+        var output = new ByteArrayOutputStream();
+        var stmts = IntStream.range(0, 5)
+                .mapToObj(i -> VF.createStatement(
+                        VF.createIRI("http://example.org/s" + i), RDF.TYPE, VF.createIRI("http://example.org/T")))
+                .toList();
+
+        serializer.serialize(Flux.fromIterable(stmts), output);
+
+        var lines = output.toString(StandardCharsets.UTF_8).split("\n");
+        assertThat(lines).hasSize(5);
+        for (int i = 0; i < 5; i++) {
+            assertThat(lines[i]).contains("http://example.org/s" + i);
+        }
+    }
+}

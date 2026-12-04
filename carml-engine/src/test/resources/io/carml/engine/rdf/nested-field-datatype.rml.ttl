@@ -1,0 +1,22 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix carml: <http://carml.taxonic.com/carml/> .
+@prefix ex: <http://example.com/ns#> .
+
+<#Orders> a rml:LogicalSource ;
+  rml:source [ a carml:Stream ] ;
+  rml:referenceFormulation rml:JSONPath ;
+  rml:iterator "$.orders[*]" .
+
+<#OrderLines> a rml:LogicalView ;
+  rml:viewOn <#Orders> ;
+  rml:field [ a rml:ExpressionField ; rml:fieldName "id" ; rml:reference "$.id" ] ;
+  rml:field [ a rml:ExpressionField ; rml:fieldName "total" ; rml:reference "$.total" ] ;
+  rml:field [ a rml:IterableField ; rml:fieldName "line" ; rml:iterator "$.lines[*]" ;
+      rml:field [ a rml:ExpressionField ; rml:fieldName "sku" ; rml:reference "$.sku" ] ;
+      rml:field [ a rml:ExpressionField ; rml:fieldName "qty" ; rml:reference "$.qty" ] ] .
+
+<#Lines> a rml:TriplesMap ;
+  rml:logicalSource <#OrderLines> ;
+  rml:subjectMap [ rml:template "http://example.com/order/{id}/line/{line.sku}" ] ;
+  rml:predicateObjectMap [ rml:predicate ex:total ; rml:objectMap [ rml:reference "total" ] ] ;
+  rml:predicateObjectMap [ rml:predicate ex:qty ; rml:objectMap [ rml:reference "line.qty" ] ] .

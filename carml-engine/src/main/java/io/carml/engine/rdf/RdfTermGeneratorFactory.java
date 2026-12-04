@@ -1,487 +1,506 @@
 package io.carml.engine.rdf;
 
-import static io.carml.engine.rdf.RdfPredicateObjectMapper.createObjectMapGenerators;
-import static io.carml.engine.rdf.RdfPredicateObjectMapper.createPredicateGenerators;
-import static io.carml.util.Models.streamCartesianProductStatements;
+import static io.carml.model.TermType.BLANK_NODE;
+import static io.carml.model.TermType.LITERAL;
+import static io.carml.util.LogUtil.exception;
 
-import io.carml.engine.ExpressionEvaluation;
-import io.carml.engine.GetTemplateValue;
+import io.carml.engine.MappedValue;
+import io.carml.engine.StreamingTermGenerator;
 import io.carml.engine.TermGenerator;
 import io.carml.engine.TermGeneratorFactory;
 import io.carml.engine.TermGeneratorFactoryException;
-import io.carml.engine.function.ExecuteFunction;
-import io.carml.engine.template.Template;
-import io.carml.engine.template.TemplateParser;
+import io.carml.engine.rdf.cc.RdfListOrContainerGenerator;
+import io.carml.logicalsourceresolver.DatatypeMapper;
+import io.carml.logicalsourceresolver.ExpressionEvaluation;
 import io.carml.model.DatatypeMap;
 import io.carml.model.ExpressionMap;
+import io.carml.model.GatherMap;
 import io.carml.model.GraphMap;
 import io.carml.model.LanguageMap;
 import io.carml.model.ObjectMap;
 import io.carml.model.PredicateMap;
-import io.carml.model.PredicateObjectMap;
+import io.carml.model.RefObjectMap;
 import io.carml.model.SubjectMap;
 import io.carml.model.TermMap;
 import io.carml.model.TermType;
-import io.carml.model.TriplesMap;
+import io.carml.util.CanonicalRdfLexicalForm;
 import io.carml.util.IriSafeMaker;
 import io.carml.util.RdfValues;
-import io.carml.vocab.Rdf;
-import java.text.Normalizer;
-import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.function.Supplier;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
-import org.eclipse.rdf4j.common.net.ParsedIRI;
-import org.eclipse.rdf4j.model.BNode;
+import lombok.extern.slf4j.Slf4j;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Literal;
-import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.Resource;
-import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.ValueFactory;
-import org.eclipse.rdf4j.model.util.Literals;
-import org.eclipse.rdf4j.model.util.ModelCollector;
-import org.eclipse.rdf4j.model.util.Models;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
+import org.eclipse.rdf4j.model.vocabulary.XSD;
 
-@SuppressWarnings("java:S1135")
-@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Slf4j
 public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
 
-  // TODO cache results of evaluated expressions?
+    private static final ValueFactory SIMPLE_VALUE_FACTORY = SimpleValueFactory.getInstance();
 
-  private static final Logger LOG = LoggerFactory.getLogger(RdfTermGeneratorFactory.class);
+    /** Bounded so source data cannot turn the language-tag memo into a leak. */
+    private static final int MAX_CACHED_LANGUAGE_TAGS = 256;
 
-  private final RdfTermGeneratorConfig rdfTermGeneratorConfig;
+    private final Map<String, Boolean> validLanguageTags = new ConcurrentHashMap<>();
 
-  private final ValueFactory valueFactory;
+    private final RdfTermGeneratorConfig rdfTermGeneratorConfig;
 
-  private final UnaryOperator<String> makeIriSafe;
+    private final ValueFactory valueFactory;
 
-  private final TemplateParser templateParser;
+    private final UnaryOperator<String> makeIriSafe;
 
-  public static RdfTermGeneratorFactory of(RdfTermGeneratorConfig rdfTermGeneratorConfig,
-      TemplateParser templateParser) {
-    return new RdfTermGeneratorFactory(rdfTermGeneratorConfig, rdfTermGeneratorConfig.getValueFactory(), IriSafeMaker
-        .create(rdfTermGeneratorConfig.getNormalizationForm(), rdfTermGeneratorConfig.isIriUpperCasePercentEncoding()),
-        templateParser);
-  }
+    private final UnaryOperator<String> makeUriSafe;
 
-  @Override
-  @SuppressWarnings("unchecked")
-  public TermGenerator<Resource> getSubjectGenerator(SubjectMap map) {
-    return (TermGenerator<Resource>) getGenerator(map, Set.of(TermType.BLANK_NODE, TermType.IRI), Set.of(IRI.class));
-  }
+    private final Map<RefObjectMap, String> refObjectMapPrefixes;
 
-  @Override
-  @SuppressWarnings("unchecked")
-  public TermGenerator<IRI> getPredicateGenerator(PredicateMap map) {
-    return (TermGenerator<IRI>) getGenerator(map, Set.of(TermType.IRI), Set.of(IRI.class));
-  }
-
-  @Override
-  @SuppressWarnings("unchecked")
-  public TermGenerator<Value> getObjectGenerator(ObjectMap map) {
-    return (TermGenerator<Value>) getGenerator(map, Set.of(TermType.IRI, TermType.BLANK_NODE, TermType.LITERAL),
-        Set.of(IRI.class, Literal.class));
-  }
-
-  @Override
-  @SuppressWarnings("unchecked")
-  public TermGenerator<Resource> getGraphGenerator(GraphMap map) {
-    return (TermGenerator<Resource>) getGenerator(map, Set.of(TermType.IRI), Set.of(IRI.class));
-  }
-
-  @SuppressWarnings("unchecked")
-  private TermGenerator<IRI> getDatatypeGenerator(DatatypeMap map) {
-    return (TermGenerator<IRI>) getGenerator(map, Set.of(TermType.IRI), Set.of(IRI.class));
-  }
-
-  @SuppressWarnings("unchecked")
-  private TermGenerator<Literal> getLanguageGenerator(LanguageMap map) {
-    return (TermGenerator<Literal>) getGenerator(map, Set.of(TermType.LITERAL), Set.of(Literal.class));
-  }
-
-  private TermGenerator<? extends Value> getGenerator(ExpressionMap map, Set<TermType> allowedTermTypes,
-      Set<Class<? extends Value>> allowedConstantTypes) {
-    List<TermGenerator<? extends Value>> generators = Stream.<Supplier<Optional<TermGenerator<? extends Value>>>>of(
-
-        // constant
-        () -> getConstantGenerator(map, allowedConstantTypes),
-
-        // reference
-        () -> getReferenceGenerator(map, allowedTermTypes),
-
-        // template
-        () -> getTemplateGenerator(map, allowedTermTypes),
-
-        // functionValue
-        () -> getFunctionValueGenerator(map, allowedTermTypes)
-
-    )
-        .map(Supplier::get)
-        .filter(Optional::isPresent)
-        .map(Optional::get)
-        .collect(Collectors.toList());
-
-    if (generators.isEmpty()) {
-      throw new TermGeneratorFactoryException(String
-          .format("No constant, reference, template or function value found for term map [%s]", map.getResourceName()));
-    }
-    if (generators.size() > 1) {
-      throw new TermGeneratorFactoryException(
-          String.format("%s value generators were created for term map [%s], where only 1 is expected.",
-              generators.size(), map.getResourceName()));
-    }
-    return generators.get(0);
-  }
-
-  private TermGenerator<Value> getGenerator(ExpressionMap termMap,
-      Function<ExpressionEvaluation, Optional<Object>> getValue, Set<TermType> allowedTermTypes, TermType termType) {
-
-    Function<Function<String, ? extends Value>, TermGenerator<Value>> createGenerator =
-        generateTerm -> expressionEvaluation -> generateValues(getValue, expressionEvaluation, generateTerm);
-
-    if (!allowedTermTypes.contains(termType)) {
-      throw new TermGeneratorFactoryException(
-          String.format("encountered disallowed term type [%s]%nin TermMap:%n%s%n%n allowed TermTypes: %s", termType,
-              termMap, allowedTermTypes));
+    private RdfTermGeneratorFactory(
+            RdfTermGeneratorConfig rdfTermGeneratorConfig,
+            ValueFactory valueFactory,
+            UnaryOperator<String> makeIriSafe,
+            UnaryOperator<String> makeUriSafe,
+            Map<RefObjectMap, String> refObjectMapPrefixes) {
+        this.rdfTermGeneratorConfig = rdfTermGeneratorConfig;
+        this.valueFactory = valueFactory;
+        this.makeIriSafe = makeIriSafe;
+        this.makeUriSafe = makeUriSafe;
+        this.refObjectMapPrefixes = refObjectMapPrefixes;
     }
 
-    switch (termType) {
+    public static RdfTermGeneratorFactory of(RdfTermGeneratorConfig rdfTermGeneratorConfig) {
+        return new RdfTermGeneratorFactory(
+                rdfTermGeneratorConfig,
+                rdfTermGeneratorConfig.getValueFactory(),
+                IriSafeMaker.create(
+                        rdfTermGeneratorConfig.getNormalizationForm(),
+                        rdfTermGeneratorConfig.isIriUpperCasePercentEncoding()),
+                IriSafeMaker.createUriSafe(rdfTermGeneratorConfig.getNormalizationForm()),
+                Map.of());
+    }
 
-      case IRI:
-        return createGenerator.apply(this::generateIriTerm);
+    /**
+     * Returns a new factory that includes the given RefObjectMap-to-prefix mappings. Used for
+     * LogicalView-based mappers where joined RefObjectMaps in gather maps need expression prefix
+     * resolution.
+     */
+    public RdfTermGeneratorFactory withRefObjectMapPrefixes(Map<RefObjectMap, String> prefixes) {
+        return new RdfTermGeneratorFactory(rdfTermGeneratorConfig, valueFactory, makeIriSafe, makeUriSafe, prefixes);
+    }
 
-      case BLANK_NODE:
-        return createGenerator.apply(this::generateBNodeTerm);
+    private void validateTermType(TermMap termMap, Set<TermType> allowedTermTypes) {
+        if (termMap.getTermType() != null && !allowedTermTypes.contains(termMap.getTermType())) {
+            throw new TermGeneratorFactoryException(String.format(
+                    "encountered term type %s, which is not allowed for term map%n%s",
+                    termMap.getTermType(), exception(termMap)));
+        }
+    }
 
-      case LITERAL:
-
-        if (termMap instanceof ObjectMap) {
-          var objectMap = (ObjectMap) termMap;
-
-          if (objectMap.getLanguageMap() != null) {
-            return getLanguageTaggedLiteralGenerator(objectMap, getValue);
-          }
-
-          if (objectMap.getDatatypeMap() != null) {
-            return getDatatypedLiteralGenerator(objectMap, getValue);
-          }
+    @Override
+    @SuppressWarnings("unchecked")
+    public TermGenerator<Resource> getSubjectGenerator(SubjectMap subjectMap) {
+        if (isBlankSubjectMap(subjectMap)) {
+            return (expressionEvaluation, datatypeMapper) -> List.of(RdfMappedValue.of(valueFactory.createBNode()));
         }
 
-        // f.createLiteral(label, datatype) // TODO infer datatype, see
-        // https://www.w3.org/TR/r2rml/#generated-rdf-term - f.e. xsd:integer for Integer instances
-        return createGenerator.apply(valueFactory::createLiteral);
-
-      default:
-        throw new TermGeneratorFactoryException(
-            String.format("unknown term type [%s]%nin TermMap:%s", termType, termMap));
-
-    }
-  }
-
-  private List<Value> generateValues(Function<ExpressionEvaluation, Optional<Object>> getValue,
-      ExpressionEvaluation expressionEvaluation, Function<String, ? extends Value> generateTerm) {
-    Optional<Object> referenceValue = getValue.apply(expressionEvaluation);
-    if (LOG.isTraceEnabled()) {
-      LOG.trace("with result: {}", referenceValue.orElse("null"));
+        validateTermType(subjectMap, Set.of(BLANK_NODE, TermType.IRI, TermType.URI, TermType.UNSAFE_IRI));
+        return (TermGenerator<Resource>) createTermGenerator(subjectMap, Set.of(IRI.class));
     }
 
-    return referenceValue.map(value -> unpackEvaluatedExpression(value, generateTerm))
-        .orElse(List.of());
-  }
-
-  private TermGenerator<Value> getDatatypedLiteralGenerator(ObjectMap objectMap,
-      Function<ExpressionEvaluation, Optional<Object>> getLabelValue) {
-
-    return expressionEvaluation -> {
-      // determine label values
-      List<Value> labels = generateValues(getLabelValue, expressionEvaluation, valueFactory::createLiteral);
-
-      // determine datatypes by creating a nested term generator
-      List<IRI> datatypes = getDatatypeGenerator(objectMap.getDatatypeMap()).apply(expressionEvaluation);
-
-      // return literals for all combinations of label and datatype
-      return labels.stream()
-          .map(Value::stringValue)
-          .flatMap(label -> datatypes.stream()
-              .map(datatype -> valueFactory.createLiteral(label, datatype)))
-          .collect(Collectors.toUnmodifiableList());
-    };
-  }
-
-  private TermGenerator<Value> getLanguageTaggedLiteralGenerator(ObjectMap objectMap,
-      Function<ExpressionEvaluation, Optional<Object>> getLabelValue) {
-
-    return expressionEvaluation -> {
-      // determine label values
-      List<Value> labels = generateValues(getLabelValue, expressionEvaluation, valueFactory::createLiteral);
-
-      // determine languages by creating a nested term generator
-      // TODO languages arent really literals, but that would require some refactoring
-      List<Literal> languages = getLanguageGenerator(objectMap.getLanguageMap()).apply(expressionEvaluation);
-
-      // return literals for all combinations of label and datatype
-      return labels.stream()
-          .map(Value::stringValue)
-          .flatMap(label -> languages.stream()
-              .map(Literal::getLabel)
-              .filter(language -> {
-                if (!Literals.isValidLanguageTag(language)) {
-                  throw new TermGeneratorFactoryException(
-                      String.format("Invalid lang tag '%s' used in object map %n%s", language, objectMap));
-                }
-                return true;
-              })
-              .map(language -> valueFactory.createLiteral(label, language)))
-          .collect(Collectors.toUnmodifiableList());
-    };
-  }
-
-  @Override
-  public Optional<TermGenerator<? extends Value>> getConstantGenerator(ExpressionMap map,
-      Set<Class<? extends Value>> allowedConstantTypes) {
-    Value constant = map.getConstant();
-    if (constant == null) {
-      return Optional.empty();
-    }
-    if (allowedConstantTypes.stream()
-        .noneMatch(c -> c.isInstance(constant))) {
-      throw new TermGeneratorFactoryException(
-          "encountered constant value of type " + constant.getClass() + ", which is not allowed for this term map");
-    }
-    List<Value> constants = List.of(constant);
-    if (LOG.isTraceEnabled()) {
-      LOG.trace("Generated constant values: {}", constants);
+    private boolean isBlankSubjectMap(SubjectMap subjectMap) {
+        return subjectMap == null
+                || (subjectMap.getConstant() == null
+                        && subjectMap.getReferenceExpressionSet().isEmpty()
+                        && subjectMap.getGathers().isEmpty()
+                        && subjectMap.getFunctionExecution() == null
+                        && subjectMap.getFunctionValue() == null);
     }
 
-    return Optional.of(e -> constants);
-  }
-
-  @Override
-  public Optional<TermGenerator<? extends Value>> getReferenceGenerator(ExpressionMap map,
-      Set<TermType> allowedTermTypes) {
-
-    String reference = map.getReference();
-    if (reference == null) {
-      return Optional.empty();
+    @Override
+    @SuppressWarnings("unchecked")
+    public TermGenerator<IRI> getPredicateGenerator(PredicateMap predicateMap) {
+        validateTermType(predicateMap, Set.of(TermType.IRI, TermType.URI, TermType.UNSAFE_IRI));
+        return (TermGenerator<IRI>) createTermGenerator(predicateMap, Set.of(IRI.class));
     }
 
-    Function<ExpressionEvaluation, Optional<Object>> getValue =
-        expressionEvaluation -> expressionEvaluation.apply(reference);
+    @Override
+    @SuppressWarnings("unchecked")
+    public TermGenerator<Value> getObjectGenerator(ObjectMap objectMap) {
+        validateTermType(objectMap, Set.of(TermType.IRI, TermType.URI, TermType.UNSAFE_IRI, BLANK_NODE, LITERAL));
 
-    return Optional.of(getGenerator(map, getValue, allowedTermTypes, determineTermType(map)));
-  }
+        var generateOverrideDatatypes =
+                objectMap.getDatatypeMap() == null ? null : getDatatypeGenerator(objectMap.getDatatypeMap());
 
-  @Override
-  public Optional<TermGenerator<? extends Value>> getTemplateGenerator(ExpressionMap map,
-      Set<TermType> allowedTermTypes) {
-
-    String templateStr = map.getTemplate();
-    if (templateStr == null) {
-      return Optional.empty();
+        return (TermGenerator<Value>) createTermGenerator(
+                objectMap, Set.of(IRI.class, Literal.class), generateOverrideDatatypes, objectMap.getLanguageMap());
     }
 
-    Template template = templateParser.parse(templateStr);
-
-    TermType termType = determineTermType(map);
-
-    // for IRI term types, make template values 'IRI-safe'.
-    // otherwise, do not transform template values.
-    UnaryOperator<String> transformValue = termType == TermType.IRI ? makeIriSafe : v -> v;
-
-    Function<ExpressionEvaluation, Optional<Object>> getValue =
-        new GetTemplateValue(template, template.getExpressions(), transformValue, this::createNaturalRdfLexicalForm);
-
-    return Optional.of(getGenerator(map, getValue, allowedTermTypes, termType));
-  }
-
-  @Override
-  public Optional<TermGenerator<? extends Value>> getFunctionValueGenerator(ExpressionMap expressionMap,
-      Set<TermType> allowedTermTypes) {
-    var executionMap = expressionMap.getFunctionValue();
-    if (executionMap == null) {
-      return Optional.empty();
+    @Override
+    @SuppressWarnings("unchecked")
+    public TermGenerator<Resource> getGraphGenerator(GraphMap graphMap) {
+        validateTermType(graphMap, Set.of(TermType.IRI, TermType.URI, TermType.UNSAFE_IRI));
+        return (TermGenerator<Resource>) createTermGenerator(graphMap, Set.of(IRI.class));
     }
 
-    Function<ExpressionEvaluation, Optional<Object>> getValue =
-        expressionEvaluation -> mapFunctionExecution(expressionEvaluation, expressionMap, executionMap);
-
-    return Optional.of(getGenerator(expressionMap, getValue, allowedTermTypes, determineTermType(expressionMap)));
-  }
-
-  private Optional<Object> mapFunctionExecution(ExpressionEvaluation expressionEvaluation, ExpressionMap expressionMap,
-      TriplesMap executionMap) {
-    Resource functionExecution = valueFactory.createBNode();
-
-    var executionStatements = executionMap.getPredicateObjectMaps()
-        .stream()
-        .flatMap(pom -> getFunctionPredicateObjectMapModel(functionExecution, executionMap, pom, expressionEvaluation))
-        .collect(new ModelCollector());
-
-    var termType = determineTermType(expressionMap);
-
-    // for IRI term types, make values valid IRIs.
-    UnaryOperator<Object> returnValueAdapter = termType == TermType.IRI ? this::iriEncodeResult : v -> v;
-
-    return mapExecution(executionStatements, returnValueAdapter);
-  }
-
-  private Stream<Statement> getFunctionPredicateObjectMapModel(Resource functionExecution, TriplesMap executionMap,
-      PredicateObjectMap pom, ExpressionEvaluation expressionEvaluation) {
-    var predicateGenerators = createPredicateGenerators(pom, executionMap, this);
-    var objectGenerators = createObjectMapGenerators(pom.getObjectMaps(), executionMap, this);
-
-    Set<IRI> predicates = predicateGenerators.stream()
-        .map(g -> g.apply(expressionEvaluation))
-        .flatMap(List::stream)
-        .collect(Collectors.toUnmodifiableSet());
-
-    if (predicates.isEmpty()) {
-      return Stream.empty();
+    @SuppressWarnings("unchecked")
+    private TermGenerator<IRI> getDatatypeGenerator(DatatypeMap map) {
+        return (TermGenerator<IRI>) createTermGenerator(map, Set.of(IRI.class));
     }
 
-    Set<Value> objects = objectGenerators.map(g -> g.apply(expressionEvaluation))
-        .flatMap(List::stream)
-        .collect(Collectors.toUnmodifiableSet());
-
-    if (objects.isEmpty()) {
-      return Stream.empty();
+    private TermGenerator<? extends Value> createTermGenerator(
+            TermMap termMap, Set<Class<? extends Value>> allowedConstantTypes) {
+        return createTermGenerator(termMap, allowedConstantTypes, null, null);
     }
 
-    return streamCartesianProductStatements(Set.of(functionExecution), predicates, objects, Set.of());
-  }
-
-  private Optional<Object> mapExecution(Model executionStatements, UnaryOperator<Object> returnValueAdapter) {
-    Optional<Resource> optionalExecution = Models.subject(executionStatements);
-
-    return optionalExecution.map(execution -> {
-      IRI functionIri = getFunctionIri(execution, executionStatements);
-      ExecuteFunction function = rdfTermGeneratorConfig.getFunctions()
-          .getFunction(functionIri)
-          .orElseThrow(
-              () -> new TermGeneratorFactoryException("no function registered for function IRI [" + functionIri + "]"));
-
-      return function.execute(executionStatements, execution, returnValueAdapter);
-    });
-  }
-
-  private Object iriEncodeResult(Object result) {
-    if (result instanceof Collection<?>) {
-      return ((Collection<?>) result).stream()
-          .map(this::encodeAsIri)
-          .collect(Collectors.toUnmodifiableList());
-    } else {
-      return encodeAsIri(result);
-    }
-  }
-
-  private Object encodeAsIri(Object value) {
-    String iriValue;
-
-    if (value instanceof Value) {
-      iriValue = ((Value) value).stringValue();
-    } else {
-      iriValue = value.toString();
-    }
-
-    // perform unicode normalization
-    iriValue = Normalizer.normalize(iriValue, rdfTermGeneratorConfig.getNormalizationForm());
-
-    return ParsedIRI.create(iriValue)
-        .toString();
-  }
-
-  private IRI getFunctionIri(Resource execution, Model model) {
-    return Models.objectIRI(model.filter(execution, Rdf.Fno.executes, null))
-        .orElseGet(() -> Models.objectIRI(model.filter(execution, Rdf.Fno.old_executes, null))
-            .orElseThrow(
-                () -> new TermGeneratorFactoryException("function execution does not have fno:executes value")));
-  }
-
-  private TermType determineTermType(ExpressionMap map) {
-    if (map instanceof DatatypeMap) {
-      return TermType.IRI;
-    } else if (map instanceof LanguageMap) {
-      return TermType.LITERAL;
-    } else if (map instanceof TermMap) {
-      TermMap termMap = (TermMap) map;
-
-      TermType termType = termMap.getTermType();
-      if (termType != null) {
-        return termType;
-      }
-
-      if (map instanceof ObjectMap) {
-        ObjectMap objectMap = (ObjectMap) map;
-        if (isReferenceTermMap(termMap) || objectMap.getLanguageMap() != null || objectMap.getDatatypeMap() != null) {
-          return TermType.LITERAL;
+    private TermGenerator<? extends Value> createTermGenerator(
+            TermMap termMap,
+            Set<Class<? extends Value>> allowedConstantTypes,
+            TermGenerator<? extends Value> generateOverrideDatatypes,
+            LanguageMap languageMap) {
+        if (termMap instanceof GatherMap gatherMap && !gatherMap.getGathers().isEmpty()) {
+            return getGatherMapGenerator(gatherMap);
+        } else if (termMap.getConstant() != null) {
+            return getConstantGenerator(termMap, allowedConstantTypes);
+        } else if (termMap.getReference() != null) {
+            return getReferenceGenerator(termMap, generateOverrideDatatypes, languageMap);
+        } else if (termMap.getTemplate() != null) {
+            return getTemplateGenerator(termMap, generateOverrideDatatypes, languageMap);
+        } else if (termMap.getFunctionExecution() != null) {
+            return getFunctionExecutionGenerator(termMap, generateOverrideDatatypes, languageMap);
+        } else if (termMap.getFunctionValue() != null) {
+            return getFunctionExecutionGenerator(termMap, generateOverrideDatatypes, languageMap);
+        } else {
+            throw new TermGeneratorFactoryException(
+                    String.format("No valid expression found in %s", exception(termMap)));
         }
-      }
-
-      return TermType.IRI;
-    } else {
-      throw new IllegalStateException(String.format("Unknown expression map type %s for %s", map.getClass()
-          .getSimpleName(), map));
-    }
-  }
-
-  private boolean isReferenceTermMap(TermMap map) {
-    return map.getConstant() == null && map.getReference() != null;
-  }
-
-  private List<Value> unpackEvaluatedExpression(Object result, Function<String, ? extends Value> generateTerm) {
-    if (result instanceof Collection<?>) {
-      return ((Collection<?>) result).stream()
-          .filter(Objects::nonNull)
-          .map(i -> generateTerm.apply(createNaturalRdfLexicalForm(i)))
-          .collect(Collectors.toUnmodifiableList());
     }
 
-    Value value = generateTerm.apply(createNaturalRdfLexicalForm(result));
-
-    return value == null ? List.of() : List.of(value);
-  }
-
-  private IRI generateIriTerm(String lexicalForm) {
-    if (RdfValues.isValidIri(lexicalForm)) {
-      return valueFactory.createIRI(lexicalForm);
+    private TermGenerator<? extends Value> getGatherMapGenerator(GatherMap gatherMap) {
+        // Build the underlying generator once at factory time so per-row evaluations only carry the
+        // ExpressionEvaluation / DatatypeMapper closure args.
+        var generator = RdfListOrContainerGenerator.of(gatherMap, valueFactory, this, refObjectMapPrefixes);
+        // Mergeable gather maps participate in cross-iteration accumulation and require the eager
+        // path; only non-mergeable cartesian-product gather maps benefit from streaming emission.
+        if (generator.isMergeable()) {
+            return generator::apply;
+        }
+        return (StreamingTermGenerator<Value>) generator::applyAsStream;
     }
 
-    String iri = rdfTermGeneratorConfig.getBaseIri()
-        .stringValue() + lexicalForm;
-    if (RdfValues.isValidIri(iri)) {
-      return valueFactory.createIRI(iri);
+    private TermGenerator<? extends Value> getConstantGenerator(
+            TermMap termMap, Set<Class<? extends Value>> allowedConstantTypes) {
+        Value constant = termMap.getConstant();
+        if (allowedConstantTypes.stream().noneMatch(allowed -> allowed.isInstance(constant))) {
+            throw new TermGeneratorFactoryException(String.format(
+                    "encountered constant value of type %s, which is not allowed for this term map",
+                    constant.getClass().getSimpleName()));
+        }
+
+        // Pre-evaluate: constant terms produce the same result for every row — unless the
+        // term map has conditions that must be evaluated per row.
+        if (!termMap.getConditions().isEmpty()) {
+            return createEvaluatingGenerator(
+                    createEvaluation(termMap), termMap, null, null, null, IriTermStrategy.VALIDATE);
+        }
+        var preComputed = List.of(RdfMappedValue.of(constant, termMap.getLogicalTargets()));
+        return (expressionEvaluation, datatypeMapper) -> preComputed;
     }
 
-    throw new TermGeneratorFactoryException(String.format(
-        "Could not generate a valid iri from term lexical form [%s] as-is, or prefixed with base iri [%s]", lexicalForm,
-        rdfTermGeneratorConfig.getBaseIri()));
-  }
+    private TermGenerator<? extends Value> getReferenceGenerator(
+            TermMap termMap, TermGenerator<? extends Value> generateOverrideDatatypes, LanguageMap languageMap) {
+        var reference = termMap.getReference();
+        var evaluation = createEvaluation(termMap);
 
-  private BNode generateBNodeTerm(String lexicalForm) {
-    String id = createValidBNodeId(lexicalForm);
-    return valueFactory.createBNode(id);
-  }
+        return createEvaluatingGenerator(
+                evaluation,
+                termMap,
+                generateOverrideDatatypes,
+                languageMap,
+                (expressionEvaluation, datatypeMapper) -> datatypeMapper == null
+                        ? null
+                        : datatypeMapper.apply(reference).orElse(null),
+                IriTermStrategy.VALIDATE);
+    }
 
-  private String createValidBNodeId(String lexicalForm) {
-    return lexicalForm.replaceAll("[^a-zA-Z_0-9-]+", "");
-  }
+    private TermGenerator<? extends Value> getTemplateGenerator(
+            TermMap termMap, TermGenerator<? extends Value> generateOverrideDatatypes, LanguageMap languageMap) {
+        UnaryOperator<String> valueTransformingFunction =
+                switch (termMap.getTermType()) {
+                    case IRI -> makeIriSafe;
+                    case URI -> makeUriSafe;
+                    case UNSAFE_IRI, BLANK_NODE, LITERAL -> UnaryOperator.identity();
+                };
 
-  private String createNaturalRdfLexicalForm(Object value) {
-    // TODO https://www.w3.org/TR/r2rml/#dfn-natural-rdf-literal
-    return value.toString();
-  }
+        var evaluation = RdfExpressionMapEvaluation.builder()
+                .expressionMap(termMap)
+                .functionRegistry(rdfTermGeneratorConfig.getFunctionRegistry())
+                .normalizationForm(rdfTermGeneratorConfig.getNormalizationForm())
+                .rdfTermGeneratorFactory(this)
+                .templateReferenceValueTransformingFunction(valueTransformingFunction)
+                .iriSafeFieldNames(rdfTermGeneratorConfig.getIriSafeFieldNames())
+                .build();
 
+        // A template fixes which IRI production its rendered form matches, independently of the row,
+        // often enough that proving it once here removes a per-row parse from the hot path.
+        var iriTermStrategy = IriTermStrategy.classify(
+                termMap, rdfTermGeneratorConfig.getBaseIri(), rdfTermGeneratorConfig.getIriSafeFieldNames());
+
+        return createEvaluatingGenerator(
+                evaluation, termMap, generateOverrideDatatypes, languageMap, null, iriTermStrategy);
+    }
+
+    private TermGenerator<? extends Value> getFunctionExecutionGenerator(
+            TermMap termMap, TermGenerator<? extends Value> generateOverrideDatatypes, LanguageMap languageMap) {
+        var evaluation = createEvaluation(termMap);
+        return createEvaluatingGenerator(
+                evaluation, termMap, generateOverrideDatatypes, languageMap, null, IriTermStrategy.VALIDATE);
+    }
+
+    /**
+     * Creates a term generator that evaluates values from the pre-built evaluation, resolves
+     * override datatypes and language tags, and generates RDF terms. The optional
+     * {@code mappedDatatypeResolver} provides per-row mapped datatype lookup (for reference
+     * generators); when null, no mapped datatype is applied. {@code iriTermStrategy} says how IRI
+     * terms may be constructed from a lexical form.
+     */
+    private TermGenerator<? extends Value> createEvaluatingGenerator(
+            RdfExpressionMapEvaluation evaluation,
+            TermMap termMap,
+            TermGenerator<? extends Value> generateOverrideDatatypes,
+            LanguageMap languageMap,
+            BiFunction<ExpressionEvaluation, DatatypeMapper, IRI> mappedDatatypeResolver,
+            IriTermStrategy iriTermStrategy) {
+        var languageEvaluation = languageMap != null ? createEvaluation(languageMap) : null;
+
+        return (expressionEvaluation, datatypeMapper) -> {
+            var values = evaluation.evaluate(expressionEvaluation, datatypeMapper, Object.class);
+            var mappedDatatype = mappedDatatypeResolver != null
+                    ? mappedDatatypeResolver.apply(expressionEvaluation, datatypeMapper)
+                    : null;
+            var overrideDatatypes =
+                    getOverrideDatatypes(generateOverrideDatatypes, expressionEvaluation, datatypeMapper);
+            var languageTags = getLanguageTags(languageEvaluation, expressionEvaluation, datatypeMapper);
+            return generateTerms(values, termMap, mappedDatatype, overrideDatatypes, languageTags, iriTermStrategy);
+        };
+    }
+
+    private List<IRI> getOverrideDatatypes(
+            TermGenerator<? extends Value> generateOverrideDatatypes,
+            ExpressionEvaluation expressionEvaluation,
+            DatatypeMapper datatypeMapper) {
+        return generateOverrideDatatypes != null
+                ? generateOverrideDatatypes.apply(expressionEvaluation, datatypeMapper).stream()
+                        .map(MappedValue::getValue)
+                        .map(IRI.class::cast)
+                        .toList()
+                : List.of();
+    }
+
+    private List<String> getLanguageTags(
+            RdfExpressionMapEvaluation languageEvaluation,
+            ExpressionEvaluation expressionEvaluation,
+            DatatypeMapper datatypeMapper) {
+        if (languageEvaluation == null) {
+            return List.of();
+        }
+
+        var languageTags = languageEvaluation.evaluate(expressionEvaluation, datatypeMapper, String.class);
+        languageTags.forEach(this::requireValidLanguageTag);
+
+        return languageTags;
+    }
+
+    /**
+     * Rejects a language tag that could not be written out as itself. A tag has no escape mechanism
+     * — it is concatenated after the {@code @} verbatim — so a tag carrying a quote and a period
+     * yields a <em>well-formed</em> line that ends the statement early and asserts whatever
+     * follows. {@code rml:languageMap} is expression-valued, so that can be source data.
+     *
+     * <p>Memoized because the check is per row while a dataset's distinct tags number in the
+     * handful. Bounded against hostile input, and only tags that passed are recorded.
+     */
+    private void requireValidLanguageTag(String languageTag) {
+        if (validLanguageTags.containsKey(languageTag)) {
+            return;
+        }
+        if (!RdfValues.isValidLanguageTag(languageTag)) {
+            throw new TermGeneratorFactoryException("Encountered invalid language tag [%s]".formatted(languageTag));
+        }
+        if (validLanguageTags.size() < MAX_CACHED_LANGUAGE_TAGS) {
+            validLanguageTags.put(languageTag, Boolean.TRUE);
+        }
+    }
+
+    /**
+     * Creates a reusable {@link RdfExpressionMapEvaluation} with the factory's common configuration.
+     * The returned instance holds only immutable fields and can be reused across rows by passing
+     * per-row {@code expressionEvaluation} and {@code datatypeMapper} to
+     * {@link RdfExpressionMapEvaluation#evaluate}.
+     */
+    private RdfExpressionMapEvaluation createEvaluation(ExpressionMap expressionMap) {
+        return RdfExpressionMapEvaluation.builder()
+                .expressionMap(expressionMap)
+                .functionRegistry(rdfTermGeneratorConfig.getFunctionRegistry())
+                .normalizationForm(rdfTermGeneratorConfig.getNormalizationForm())
+                .rdfTermGeneratorFactory(this)
+                .build();
+    }
+
+    private List<MappedValue<Value>> generateTerms(
+            List<Object> values,
+            TermMap termMap,
+            IRI mappedDatatype,
+            List<IRI> overrideDatatypes,
+            List<String> languageTags,
+            IriTermStrategy iriTermStrategy) {
+        return switch (termMap.getTermType()) {
+            case IRI, URI, UNSAFE_IRI ->
+                values.stream()
+                        .map(value -> CanonicalRdfLexicalForm.get().apply(value, mappedDatatype))
+                        .map(lexicalForm -> generateIriTerm(lexicalForm, termMap, iriTermStrategy))
+                        .toList();
+            case BLANK_NODE ->
+                values.stream()
+                        .map(value -> CanonicalRdfLexicalForm.get().apply(value, mappedDatatype))
+                        .map(lexicalForm -> generateBNodeTerm(lexicalForm, termMap))
+                        .toList();
+            case LITERAL -> generateLiteralTerms(values, termMap, mappedDatatype, overrideDatatypes, languageTags);
+        };
+    }
+
+    private MappedValue<Value> generateIriTerm(String lexicalForm, TermMap termMap, IriTermStrategy iriTermStrategy) {
+        if (termMap.getTermType() == TermType.UNSAFE_IRI) {
+            return generateUnsafeIriTerm(lexicalForm, termMap);
+        }
+
+        // What makes the two shortcuts below correct is the strategy: it was proven at build time
+        // that this term map's rendered lexical form takes the same branch of the validating chain
+        // for every row. The character-class check is defence in depth on top of that, so that a
+        // change to the IRI-safe encoder's output alphabet degrades into the validating chain rather
+        // than into silently emitted garbage. Any check that does not hold falls through to that
+        // chain, which preserves the base IRI fallback and the exception's type and message exactly.
+        if (iriTermStrategy == IriTermStrategy.ABSOLUTE && RdfValues.containsOnlyIriCharacters(lexicalForm)) {
+            return RdfMappedValue.of(valueFactory.createIRI(lexicalForm), termMap.getLogicalTargets());
+        }
+
+        if (iriTermStrategy == IriTermStrategy.BASE_PREFIXED
+                && lexicalForm.indexOf(':') < 0
+                && RdfValues.containsOnlyIriCharacters(lexicalForm)) {
+            var baseIriPrefixed = rdfTermGeneratorConfig.getBaseIri().stringValue() + lexicalForm;
+            return RdfMappedValue.of(valueFactory.createIRI(baseIriPrefixed), termMap.getLogicalTargets());
+        }
+
+        if (RdfValues.isValidIri(lexicalForm)) {
+            return RdfMappedValue.of(valueFactory.createIRI(lexicalForm), termMap.getLogicalTargets());
+        }
+
+        String iri = rdfTermGeneratorConfig.getBaseIri().stringValue() + lexicalForm;
+        if (RdfValues.isValidIri(iri)) {
+            return RdfMappedValue.of(valueFactory.createIRI(iri), termMap.getLogicalTargets());
+        }
+
+        throw new TermGeneratorFactoryException(String.format(
+                "Could not generate a valid iri from term lexical form [%s] as-is, or prefixed with base iri [%s]",
+                lexicalForm, rdfTermGeneratorConfig.getBaseIri()));
+    }
+
+    private MappedValue<Value> generateUnsafeIriTerm(String lexicalForm, TermMap termMap) {
+        // SIMPLE_VALUE_FACTORY is used intentionally to bypass IRI validation, since rml:UnsafeIRI
+        // produces IRIs without percent-encoding that may contain characters invalid per RFC 3987.
+        // What it must still not do is decide the shape of the output: an unencoded '>' or newline
+        // closes the term and turns the rest of the value into further statements.
+        if (!RdfValues.isIriSerializationSafe(lexicalForm)) {
+            throw new TermGeneratorFactoryException("""
+                    Encountered unsafe IRI term lexical form [%s] containing a character that would \
+                    change the structure of the serialized output. Characters outside RFC 3987 are \
+                    allowed for term type rml:UnsafeIRI, but the term delimiters < > " , the escape \
+                    character \\ and control characters are not.""".formatted(lexicalForm));
+        }
+
+        if (lexicalForm.contains(":")) {
+            return RdfMappedValue.of(SIMPLE_VALUE_FACTORY.createIRI(lexicalForm), termMap.getLogicalTargets());
+        }
+        String unsafeIri = rdfTermGeneratorConfig.getBaseIri().stringValue() + lexicalForm;
+        return RdfMappedValue.of(SIMPLE_VALUE_FACTORY.createIRI(unsafeIri), termMap.getLogicalTargets());
+    }
+
+    private MappedValue<Value> generateBNodeTerm(String lexicalForm, TermMap termMap) {
+        String id = createValidBNodeId(lexicalForm);
+        return RdfMappedValue.of(valueFactory.createBNode(id), termMap.getLogicalTargets());
+    }
+
+    private String createValidBNodeId(String lexicalForm) {
+        return lexicalForm.replaceAll("[^a-zA-Z_0-9-]+", "");
+    }
+
+    private List<MappedValue<Value>> generateLiteralTerms(
+            List<Object> values,
+            TermMap termMap,
+            IRI mappedDatatype,
+            List<IRI> overrideDatatypes,
+            List<String> languageTags) {
+        if (!languageTags.isEmpty()) {
+            return languageTags.stream()
+                    .flatMap(languageTag -> values.stream()
+                            .map(value -> CanonicalRdfLexicalForm.get().apply(value, mappedDatatype))
+                            .map(lexicalForm -> valueFactory.createLiteral(lexicalForm, languageTag))
+                            .map(Value.class::cast))
+                    .map(value -> RdfMappedValue.of(value, termMap.getLogicalTargets()))
+                    .toList();
+        }
+
+        if (!overrideDatatypes.isEmpty()) {
+            return generateDatatypedLiterals(values, termMap, overrideDatatypes);
+        }
+
+        if (mappedDatatype != null) {
+            return generateDatatypedLiterals(values, termMap, List.of(mappedDatatype));
+        }
+
+        return values.stream()
+                .map(this::createNativeTypedLiteral)
+                .map(value -> RdfMappedValue.of(value, termMap.getLogicalTargets()))
+                .toList();
+    }
+
+    /**
+     * Creates a literal that preserves the Java type of the value. For example, an {@link Integer}
+     * value produces a {@code xsd:integer} literal rather than a plain string literal. This is
+     * important for function execution results where the Java return type carries datatype info.
+     */
+    private Value createNativeTypedLiteral(Object value) {
+        if (value instanceof Integer intVal) {
+            return valueFactory.createLiteral(intVal.toString(), XSD.INTEGER);
+        }
+        if (value instanceof Long longVal) {
+            return valueFactory.createLiteral(longVal.toString(), XSD.INTEGER);
+        }
+        if (value instanceof Double doubleVal) {
+            return valueFactory.createLiteral(doubleVal);
+        }
+        if (value instanceof Float floatVal) {
+            return valueFactory.createLiteral(floatVal);
+        }
+        if (value instanceof Boolean boolVal) {
+            return valueFactory.createLiteral(boolVal);
+        }
+        return valueFactory.createLiteral(Objects.toString(value));
+    }
+
+    private List<MappedValue<Value>> generateDatatypedLiterals(
+            List<Object> values, TermMap termMap, List<IRI> datatypes) {
+        return datatypes.stream()
+                .flatMap(datatype -> values.stream()
+                        .map(value -> CanonicalRdfLexicalForm.get().apply(value, datatype))
+                        .map(lexicalForm -> (Value) valueFactory.createLiteral(lexicalForm, datatype)))
+                .map(value -> RdfMappedValue.of(value, termMap.getLogicalTargets()))
+                .toList();
+    }
 }

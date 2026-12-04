@@ -1,0 +1,46 @@
+name: Docs
+
+# Builds the documentation site (Material for MkDocs) and publishes it to the
+# `gh-pages` branch, which GitHub Pages serves at https://carml.github.io/carml/.
+#
+# One-time setup: in the repo's Settings → Pages, set "Build and deployment" →
+# "Source" to "Deploy from a branch", branch `gh-pages` / root.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'mkdocs.yml'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write  # required to push the built site to the gh-pages branch
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # full history so gh-deploy / mike can manage gh-pages
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+
+      - run: pip install -r docs/requirements.txt
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Deploy
+        run: mkdocs gh-deploy --force --clean
+        # When you start cutting releases, switch to versioned docs with mike, e.g.:
+        #   mike deploy --push --update-aliases 1.0 latest
+        #   mike set-default --push latest
