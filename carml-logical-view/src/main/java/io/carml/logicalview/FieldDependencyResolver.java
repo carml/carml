@@ -60,13 +60,17 @@ public final class FieldDependencyResolver {
         var dependencies = new LinkedHashSet<FieldDependency>();
 
         for (var annotation : annotations) {
-            if (annotation instanceof PrimaryKeyAnnotation) {
-                extractKeyDependency(annotation, allFieldNames).ifPresent(dependencies::add);
-            } else if (annotation instanceof UniqueAnnotation) {
-                extractUniqueKeyDependency(annotation, allFieldNames, notNullFieldNames)
-                        .ifPresent(dependencies::add);
-            } else if (annotation instanceof ForeignKeyAnnotation fk) {
-                extractForeignKeyDependency(fk, view).ifPresent(dependencies::add);
+            switch (annotation) {
+                case PrimaryKeyAnnotation primaryKey ->
+                    extractKeyDependency(primaryKey, allFieldNames).ifPresent(dependencies::add);
+                case UniqueAnnotation unique ->
+                    extractUniqueKeyDependency(unique, allFieldNames, notNullFieldNames)
+                            .ifPresent(dependencies::add);
+                case ForeignKeyAnnotation foreignKey ->
+                    extractForeignKeyDependency(foreignKey, view).ifPresent(dependencies::add);
+                default -> {
+                    // Other annotations give no field dependency
+                }
             }
         }
 

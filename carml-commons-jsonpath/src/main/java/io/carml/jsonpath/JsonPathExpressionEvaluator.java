@@ -76,7 +76,7 @@ public final class JsonPathExpressionEvaluator {
         }
 
         if (values.size() == 1) {
-            return Optional.of(values.get(0));
+            return Optional.of(values.getFirst());
         }
 
         return Optional.of(values);

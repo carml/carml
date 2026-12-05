@@ -364,7 +364,7 @@ final class JsonPathAnalyzer {
                     sb.append("@.%s%d == true".formatted(FN_PLACEHOLDER_PREFIX, placeholderIndex));
                 } else {
                     // value() function: rewrite to bare path, preserving any comparison after it
-                    sb.append(fnMatch.args.get(0));
+                    sb.append(fnMatch.args.getFirst());
                     if (fnMatch.compOp != null) {
                         sb.append(' ').append(fnMatch.compOp).append(' ').append(fnMatch.compValue);
                     }
@@ -678,7 +678,7 @@ final class JsonPathAnalyzer {
             throw new IllegalArgumentException(
                     "Function %s() requires 2 arguments, got %d".formatted(match.functionName, match.args.size()));
         }
-        var pathArg = normalizeFilterPath(match.args.get(0));
+        var pathArg = normalizeFilterPath(match.args.getFirst());
         var patternArg = unquote(match.args.get(1));
 
         if (FN_MATCH.equals(match.functionName)) {
@@ -693,7 +693,7 @@ final class JsonPathAnalyzer {
             throw new IllegalArgumentException(
                     "Function %s() requires at least 1 argument".formatted(match.functionName));
         }
-        var pathArg = normalizeFilterPath(match.args.get(0));
+        var pathArg = normalizeFilterPath(match.args.getFirst());
 
         // For count(), strip trailing [*] from the path
         if (FN_COUNT.equals(match.functionName) && pathArg.endsWith("[*]")) {
@@ -767,23 +767,20 @@ final class JsonPathAnalyzer {
     /** Recursively replaces function placeholders in a single filter condition. */
     private static FilterCondition replacePlaceholder(
             FilterCondition condition, List<FilterCondition> functionConditions) {
-        if (condition instanceof EqualBool eb) {
-            var idx = extractPlaceholderIndex(eb.fieldJsonPath());
-            if (idx >= 0 && eb.value() && idx < functionConditions.size()) {
-                return functionConditions.get(idx);
+        return switch (condition) {
+            case EqualBool(var path, var value) -> {
+                var idx = extractPlaceholderIndex(path);
+                yield idx >= 0 && value && idx < functionConditions.size() ? functionConditions.get(idx) : condition;
             }
-        } else if (condition instanceof AndFilter af) {
-            return new AndFilter(
-                    replacePlaceholder(af.left(), functionConditions),
-                    replacePlaceholder(af.right(), functionConditions));
-        } else if (condition instanceof OrFilter of) {
-            return new OrFilter(
-                    replacePlaceholder(of.left(), functionConditions),
-                    replacePlaceholder(of.right(), functionConditions));
-        } else if (condition instanceof NotFilter nf) {
-            return new NotFilter(replacePlaceholder(nf.condition(), functionConditions));
-        }
-        return condition;
+            case AndFilter(var left, var right) ->
+                new AndFilter(
+                        replacePlaceholder(left, functionConditions), replacePlaceholder(right, functionConditions));
+            case OrFilter(var left, var right) ->
+                new OrFilter(
+                        replacePlaceholder(left, functionConditions), replacePlaceholder(right, functionConditions));
+            case NotFilter(var inner) -> new NotFilter(replacePlaceholder(inner, functionConditions));
+            default -> condition;
+        };
     }
 
     /**

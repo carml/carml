@@ -53,7 +53,7 @@ public class MappedStatements {
         if (isSingleCombination(mappedSubjects, mappedPredicates, mappedObjects, mappedGraphs, graphsMultiply)) {
             var subject = only(mappedSubjects);
             var predicate = only(mappedPredicates);
-            var object = mappedObjects.get(0);
+            var object = mappedObjects.getFirst();
             var graph = graphsMultiply ? only(mappedGraphs) : null;
 
             return Flux.defer(() -> Flux.just(createMappedStatement(
@@ -95,7 +95,7 @@ public class MappedStatements {
         if (isSingleCombination(mappedSubjects, mappedPredicates, mappedObjects, mappedGraphs, emitsGraphField)) {
             var subject = only(mappedSubjects).getValue();
             var predicate = only(mappedPredicates).getValue();
-            var object = mappedObjects.get(0).getValue();
+            var object = mappedObjects.getFirst().getValue();
             // Branch on the flag, not on the term being null: which encoder method the stream
             // variant calls depends only on whether graphs are a dimension.
             var graph = emitsGraphField ? only(mappedGraphs).getValue() : null;

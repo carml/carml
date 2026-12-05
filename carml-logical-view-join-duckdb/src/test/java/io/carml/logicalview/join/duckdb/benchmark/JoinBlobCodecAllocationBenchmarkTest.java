@@ -116,8 +116,7 @@ class JoinBlobCodecAllocationBenchmarkTest {
     }
 
     private Measure measure(Supplier<Long> arm) {
-        // getId() rather than the JDK-19 threadId(), which is not visible under --release 17.
-        var threadId = Thread.currentThread().getId();
+        var threadId = Thread.currentThread().threadId();
         var bytesBefore = THREAD_MX_BEAN.getThreadAllocatedBytes(threadId);
         var nanosBefore = System.nanoTime();
         var blobBytes = arm.get();

@@ -1,6 +1,6 @@
 # Use CARML from the CLI
 
-[carml-jar](https://github.com/carml/carml-jar) is the command-line tool for CARML. It needs Java 21 or newer.
+[carml-jar](https://github.com/carml/carml-jar) is the command-line tool for CARML. It needs Java 25 or newer.
 
 It comes in two builds. `carml-jar-rdf4j` writes RDF with [RDF4J](https://rdf4j.org/) and `carml-jar-jena` with
 [Apache Jena](https://jena.apache.org/). They take the same options and differ in the output formats they offer. The

@@ -35,7 +35,7 @@ import reactor.core.publisher.Flux;
  * {@link ArrayList}s so that mergeable subclasses can implement {@code merge} in
  * O(piece-size) by appending in place rather than reconstructing a new RDF model on every merge.
  *
- * <p><b>Mutation contract for {@link #getElements()} and {@link #getNestedResults()}:</b> the
+ * <p><b>Mutation contract for {@code getElements()} and {@code getNestedResults()}:</b> the
  * returned lists are the live, mutable accumulator references. Only the {@code merge}
  * implementations of {@link MergeableRdfList} and {@link MergeableRdfContainer} are permitted to
  * mutate them (via {@code addAll}). All other callers — including engine code consuming the

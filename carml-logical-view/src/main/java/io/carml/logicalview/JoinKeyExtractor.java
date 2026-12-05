@@ -96,7 +96,7 @@ public final class JoinKeyExtractor {
                 .map(join -> isParent ? join.getParentMap() : join.getChildMap())
                 .map(expressionMap -> evaluator.evaluate(expressionMap, exprEval, datatypeMapper))
                 .takeWhile(not(List::isEmpty))
-                .map(values -> (Object) values.get(0).toString())
+                .map(values -> (Object) values.getFirst().toString())
                 .toList();
         return key.size() == conditions.size() ? key : List.of();
     }

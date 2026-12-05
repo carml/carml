@@ -1575,7 +1575,7 @@ public final class DuckDbViewCompiler {
                             : inline(segment.getValue()))
                     .toList();
             if (parts.size() == 1) {
-                return parts.get(0);
+                return parts.getFirst();
             }
             return DSL.concat(parts.toArray(org.jooq.Field[]::new));
         }
@@ -1695,7 +1695,7 @@ public final class DuckDbViewCompiler {
                 .toList();
 
         if (parts.size() == 1) {
-            return parts.get(0).as(fieldAlias(fieldName));
+            return parts.getFirst().as(fieldAlias(fieldName));
         }
 
         // Build concatenation using DSL.concat

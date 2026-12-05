@@ -425,7 +425,7 @@ public class RdfExpressionMapEvaluation {
             } else {
                 params.put(
                         paramDesc.parameterIri(),
-                        TYPE_COERCER.coerce(values.get(0).stringValue(), paramDesc.type()));
+                        TYPE_COERCER.coerce(values.getFirst().stringValue(), paramDesc.type()));
             }
         }
 

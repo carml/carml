@@ -189,6 +189,6 @@ enum IriTermStrategy {
         return compiledTemplate
                 .evaluate((expressionIndex, expression) ->
                         (presencePattern & 1 << expressionIndex) != 0 ? probeValues : emptyValues)
-                .get(0);
+                .getFirst();
     }
 }

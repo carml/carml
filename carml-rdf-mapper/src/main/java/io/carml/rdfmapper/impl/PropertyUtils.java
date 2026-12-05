@@ -35,7 +35,7 @@ class PropertyUtils {
                     "in class %s, multiple setters with name [%s] and 1 parameter were found, while expecting only 1",
                     clazz.getCanonicalName(), setterName));
         }
-        return Optional.of(setters.get(0));
+        return Optional.of(setters.getFirst());
     }
 
     // Recursively walk the class hierarchy to find the method in the super class for parameterized type details of

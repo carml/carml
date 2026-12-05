@@ -419,7 +419,7 @@ public class FnoDescriptionProvider implements FunctionProvider {
                     "Method '%s' is overloaded on class '%s' for function '%s'; declare an fno:Function with fno:expects, or use fnom:PositionParameterMapping to disambiguate"
                             .formatted(binding.methodName(), clazz.getName(), binding.functionIri()));
         }
-        return candidates.get(0);
+        return candidates.getFirst();
     }
 
     private static Integer expectedParamCount(MappingBinding binding, Integer paramCountFromFunction) {

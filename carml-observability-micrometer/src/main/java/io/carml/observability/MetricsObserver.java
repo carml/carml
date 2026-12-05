@@ -29,6 +29,7 @@ import org.eclipse.rdf4j.model.Statement;
  *
  * <p>Published metrics:
  * <table>
+ *   <caption>Meters that this observer registers</caption>
  *   <tr><th>Metric</th><th>Type</th><th>Tags</th><th>Description</th></tr>
  *   <tr><td>{@code carml.statements.generated}</td><td>Counter</td><td>{@code triples_map}</td>
  *       <td>Total statements produced per TriplesMap</td></tr>

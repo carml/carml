@@ -56,7 +56,7 @@ final class ArrowBatchEmitter {
     /**
      * Attempts to open an Arrow-backed {@link DuckDbViewIterator.BatchLoader} for the given result
      * set. Returns {@code null} if Arrow transfer is unavailable (e.g. classpath missing
-     * arrow-memory-netty), in which case the caller should fall back to JDBC row-by-row reading.
+     * arrow-memory-unsafe), in which case the caller should fall back to JDBC row-by-row reading.
      *
      * <p>If this method returns a non-null loader, the result set has been consumed by the Arrow
      * reader and JDBC fallback is no longer safe. The returned loader takes ownership of an

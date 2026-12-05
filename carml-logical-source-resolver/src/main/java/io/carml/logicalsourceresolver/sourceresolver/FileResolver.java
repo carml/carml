@@ -106,7 +106,7 @@ public class FileResolver implements SourceResolver<Mono<InputStream>> {
                                 "Multiple aspect resolvers for '%s' with the same priority.", aspectName));
                     }
                     aspectGetter
-                            .apply(aspects.get(0))
+                            .apply(aspects.getFirst())
                             .flatMap(urlFunction -> urlFunction.apply(source))
                             .ifPresent(builderConsumer);
                 });

@@ -51,7 +51,7 @@ public class TypeFromTripleTypeDecider implements TypeDecider {
             }
         }
 
-        IRI rdfType = rdfTypes.get(0);
+        IRI rdfType = rdfTypes.getFirst();
         return Set.of(mapper.getDecidableType(rdfType));
     }
 }

@@ -249,50 +249,45 @@ final class DuckDbDirectPlanCompiler {
     private record ObjectColumns(String expression, String termType, String language, String datatype) {}
 
     private static ObjectColumns objectColumns(TermRecipe recipe) {
-        if (recipe instanceof TermRecipe.ConstantIri constantIri) {
-            return new ObjectColumns(sqlString(constantIri.iri()), TERM_TYPE_IRI, NULL_VARCHAR, NULL_VARCHAR);
-        }
-        if (recipe instanceof TermRecipe.TemplateIri templateIri) {
-            return new ObjectColumns(
-                    templateExpression(templateIri.parts()), TERM_TYPE_IRI, NULL_VARCHAR, NULL_VARCHAR);
-        }
-        if (recipe instanceof TermRecipe.ConstantLiteral constantLiteral) {
-            return literal(
-                    sqlString(constantLiteral.lexicalForm()),
-                    constantLiteral
-                            .language()
-                            .map(DuckDbDirectPlanCompiler::sqlString)
-                            .orElse(NULL_VARCHAR),
-                    constantLiteral
-                            .datatypeIri()
-                            .map(DuckDbDirectPlanCompiler::sqlString)
-                            .orElse(NULL_VARCHAR));
-        }
-        if (recipe instanceof TermRecipe.TemplateLiteral templateLiteral) {
-            return literal(
-                    templateExpression(templateLiteral.parts()),
-                    templateLiteral
-                            .language()
-                            .map(DuckDbDirectPlanCompiler::sqlString)
-                            .orElse(NULL_VARCHAR),
-                    templateLiteral
-                            .datatypeIri()
-                            .map(DuckDbDirectPlanCompiler::sqlString)
-                            .orElse(NULL_VARCHAR));
-        }
-        if (recipe instanceof TermRecipe.ReferenceLiteral referenceLiteral) {
-            return literal(
-                    varcharCol(referenceLiteral.field()),
-                    referenceLiteral
-                            .language()
-                            .map(DuckDbDirectPlanCompiler::sqlString)
-                            .orElse(NULL_VARCHAR),
-                    referenceLiteral
-                            .datatypeIri()
-                            .map(DuckDbDirectPlanCompiler::sqlString)
-                            .orElse(NULL_VARCHAR));
-        }
-        throw unknownRecipe(recipe);
+        return switch (recipe) {
+            case TermRecipe.ConstantIri constantIri ->
+                new ObjectColumns(sqlString(constantIri.iri()), TERM_TYPE_IRI, NULL_VARCHAR, NULL_VARCHAR);
+            case TermRecipe.TemplateIri templateIri ->
+                new ObjectColumns(templateExpression(templateIri.parts()), TERM_TYPE_IRI, NULL_VARCHAR, NULL_VARCHAR);
+            case TermRecipe.ConstantLiteral constantLiteral ->
+                literal(
+                        sqlString(constantLiteral.lexicalForm()),
+                        constantLiteral
+                                .language()
+                                .map(DuckDbDirectPlanCompiler::sqlString)
+                                .orElse(NULL_VARCHAR),
+                        constantLiteral
+                                .datatypeIri()
+                                .map(DuckDbDirectPlanCompiler::sqlString)
+                                .orElse(NULL_VARCHAR));
+            case TermRecipe.TemplateLiteral templateLiteral ->
+                literal(
+                        templateExpression(templateLiteral.parts()),
+                        templateLiteral
+                                .language()
+                                .map(DuckDbDirectPlanCompiler::sqlString)
+                                .orElse(NULL_VARCHAR),
+                        templateLiteral
+                                .datatypeIri()
+                                .map(DuckDbDirectPlanCompiler::sqlString)
+                                .orElse(NULL_VARCHAR));
+            case TermRecipe.ReferenceLiteral referenceLiteral ->
+                literal(
+                        varcharCol(referenceLiteral.field()),
+                        referenceLiteral
+                                .language()
+                                .map(DuckDbDirectPlanCompiler::sqlString)
+                                .orElse(NULL_VARCHAR),
+                        referenceLiteral
+                                .datatypeIri()
+                                .map(DuckDbDirectPlanCompiler::sqlString)
+                                .orElse(NULL_VARCHAR));
+        };
     }
 
     private static ObjectColumns literal(String expression, String language, String datatypeIri) {
@@ -305,14 +300,13 @@ final class DuckDbDirectPlanCompiler {
      * also why the term-type columns are constants.
      */
     private static String resourceExpression(TermRecipe recipe, String position) {
-        if (recipe instanceof TermRecipe.ConstantIri constantIri) {
-            return sqlString(constantIri.iri());
-        }
-        if (recipe instanceof TermRecipe.TemplateIri templateIri) {
-            return templateExpression(templateIri.parts());
-        }
-        throw new IllegalArgumentException(
-                "The %s position holds an IRI, but the plan puts %s there".formatted(position, recipe));
+        return switch (recipe) {
+            case TermRecipe.ConstantIri constantIri -> sqlString(constantIri.iri());
+            case TermRecipe.TemplateIri templateIri -> templateExpression(templateIri.parts());
+            default ->
+                throw new IllegalArgumentException(
+                        "The %s position holds an IRI, but the plan puts %s there".formatted(position, recipe));
+        };
     }
 
     private static String templateExpression(List<TemplatePart> parts) {
@@ -323,18 +317,10 @@ final class DuckDbDirectPlanCompiler {
     }
 
     private static String templatePart(TemplatePart part) {
-        if (part instanceof TemplatePart.Literal literal) {
-            return sqlString(literal.text());
-        }
-        if (part instanceof TemplatePart.FieldRef fieldRef) {
-            return varcharCol(fieldRef.field());
-        }
-        throw unknownRecipe(part);
-    }
-
-    private static IllegalArgumentException unknownRecipe(Object recipe) {
-        return new IllegalArgumentException("Direct serialization cannot render %s"
-                .formatted(recipe.getClass().getName()));
+        return switch (part) {
+            case TemplatePart.Literal(var text) -> sqlString(text);
+            case TemplatePart.FieldRef(var field) -> varcharCol(field);
+        };
     }
 
     /**

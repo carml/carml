@@ -5,7 +5,7 @@ java -jar carml-jar-X.jar [-v] <command> [options]
 ```
 
 Two commands: `map` runs a mapping, `plan` recommends how to run one. `--help` after a command lists its options.
-The CLI needs Java 21.
+The CLI needs Java 25.
 
 There are two builds with the same options. `carml-jar-rdf4j` writes RDF with RDF4J and `carml-jar-jena` with Apache
 Jena. They differ in the output formats they offer, so run `map --help` to see the names your build accepts.

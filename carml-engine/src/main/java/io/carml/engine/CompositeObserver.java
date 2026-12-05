@@ -43,7 +43,7 @@ public final class CompositeObserver implements MappingExecutionObserver {
             return NoOpObserver.getInstance();
         }
         if (observers.size() == 1) {
-            return observers.get(0);
+            return observers.getFirst();
         }
         return new CompositeObserver(observers);
     }

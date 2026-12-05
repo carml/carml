@@ -9,7 +9,7 @@ CARML is a Java RML engine. It reads a mapping written in RML and turns JSON, XM
 PostgreSQL tables into RDF. You can run it two ways, and both use the same engine:
 
 - **carml-jar**, a command-line tool. Use it unless the user is writing Java.
-- **The library**, `io.carml:carml-engine`, from Java 17 or newer.
+- **The library**, `io.carml:carml-engine`, from Java 25 or newer.
 
 This skill describes CARML 1.0. Older versions (0.4.x) behave differently, so check which one you have.
 
@@ -29,7 +29,7 @@ Read the one that matches the task before you write anything substantial.
 Check what is already there first: a `carml-jar-*.jar` on disk, a `carml` Docker image, or `io.carml` dependencies in
 the project's build file.
 
-The build needs JDK 21 and Maven.
+The build needs JDK 25 and Maven.
 
 ```console
 git clone -b rml-cg https://github.com/carml/carml.git
@@ -40,7 +40,7 @@ git clone -b rml-cg https://github.com/carml/carml-jar.git
 ```
 
 The CLI jars are then in `carml-jar/carml-app/carml-app-rdf4j/target/` and `.../carml-app-jena/target/`. Use the
-`carml-jar-rdf4j-*.jar` or `carml-jar-jena-*.jar`, not the `original-` one. The CLI needs Java 21 to run.
+`carml-jar-rdf4j-*.jar` or `carml-jar-jena-*.jar`, not the `original-` one. The CLI needs Java 25 to run.
 
 ## The workflow
 

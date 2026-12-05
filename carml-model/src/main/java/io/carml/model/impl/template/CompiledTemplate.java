@@ -190,7 +190,7 @@ public final class CompiledTemplate {
     }
 
     private List<String> evaluateSingleExpression(ValueResolver valueResolver) {
-        var values = valueResolver.resolve(0, expressions.get(0));
+        var values = valueResolver.resolve(0, expressions.getFirst());
 
         if (values.isEmpty()) {
             return List.of();
@@ -199,7 +199,7 @@ public final class CompiledTemplate {
         // The only multi-valued slot is the expression itself, so each of its values renders once
         // and there is no product to take.
         return values.size() == 1
-                ? List.of(render(values.get(0)))
+                ? List.of(render(values.getFirst()))
                 : values.stream().map(this::render).toList();
     }
 
@@ -244,7 +244,7 @@ public final class CompiledTemplate {
         for (var segment : segments) {
             builder.append(
                     segment.isExpression()
-                            ? resolvedValues.get(segment.expressionIndex()).get(0)
+                            ? resolvedValues.get(segment.expressionIndex()).getFirst()
                             : segment.text());
         }
         return builder.toString();

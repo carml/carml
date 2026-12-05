@@ -63,6 +63,9 @@ public class CsvwSourceAspects extends AbstractFileSourceAspects {
         });
     }
 
+    // URI.toURL() rejects a URL with characters that need encoding, such as a space. Keep the URL
+    // constructor, which accepts it.
+    @SuppressWarnings("deprecation")
     private static boolean isAbsoluteUrl(String urlString) {
         try {
             new URL(urlString);

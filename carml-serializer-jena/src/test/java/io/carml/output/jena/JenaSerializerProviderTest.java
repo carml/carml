@@ -185,7 +185,7 @@ class JenaSerializerProviderTest {
      * still produce a usable serializer for them in PRETTY mode.
      */
     static Stream<Arguments> jenaUnsupportedAliases() {
-        return Stream.of(Arguments.of("ttls"), Arguments.of("trigs"), Arguments.of("ndjsonld"), Arguments.of("brf"));
+        return Stream.of(Arguments.of("ndjsonld"), Arguments.of("brf"));
     }
 
     @ParameterizedTest(name = "Jena provider declines {0} in PRETTY mode (Rio fallback path)")

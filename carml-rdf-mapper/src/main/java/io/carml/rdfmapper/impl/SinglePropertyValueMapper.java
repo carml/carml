@@ -30,7 +30,7 @@ class SinglePropertyValueMapper implements PropertyValueMapper {
         }
 
         if (!values.isEmpty()) {
-            Object result = valueTransformer.transform(model, values.get(0));
+            Object result = valueTransformer.transform(model, values.getFirst());
             return Optional.of(result);
         }
 

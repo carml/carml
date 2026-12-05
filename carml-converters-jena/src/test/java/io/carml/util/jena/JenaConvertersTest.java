@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.rdf4j.model.util.Values.bnode;
 import static org.eclipse.rdf4j.model.util.Values.iri;
 import static org.eclipse.rdf4j.model.util.Values.literal;
-import static org.eclipse.rdf4j.model.util.Values.triple;
+import static org.eclipse.rdf4j.model.util.Values.tripleTerm;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Map;
@@ -53,8 +53,8 @@ class JenaConvertersTest {
                                 Node::getLiteralDatatypeURI,
                                 "http://example.org/")),
                 Arguments.of(
-                        triple(iri("http://example.org/resource"), RDFS.LABEL, literal("bar", "nl")),
-                        (Predicate<Node>) Node::isNodeTriple,
+                        tripleTerm(iri("http://example.org/resource"), RDFS.LABEL, literal("bar", "nl")),
+                        (Predicate<Node>) Node::isTripleTerm,
                         Map.of( //
                                 (Function<Node, String>)
                                         node -> node.getTriple().getSubject().getURI(),
