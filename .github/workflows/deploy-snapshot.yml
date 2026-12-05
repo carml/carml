@@ -5,7 +5,7 @@ name: Deploy snapshot
 on:
   push:
     branches:
-      - rml-cg
+      - main
 
 jobs:
   deploy-snapshot:
