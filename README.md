@@ -8,7 +8,7 @@ CARML
 
 [![Build](https://github.com/carml/carml/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/carml/carml/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.carml/carml)](https://central.sonatype.com/artifact/io.carml/carml)
-[![License: MIT](https://img.shields.io/github/license/carml/carml)](https://github.com/carml/carml/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/github/license/carml/carml)](https://github.com/carml/carml/blob/main/LICENSE.md)
 [![Java 25+](https://img.shields.io/badge/Java-25%2B-blue)](https://carml.io/getting-started/)
 [![Docs](https://img.shields.io/badge/docs-carml.io-blue)](https://carml.io/)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=carml_carml&metric=alert_status)](https://sonarcloud.io/summary/overall?id=carml_carml)
