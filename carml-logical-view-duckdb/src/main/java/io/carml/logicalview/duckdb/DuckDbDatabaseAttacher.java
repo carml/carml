@@ -43,6 +43,10 @@ public final class DuckDbDatabaseAttacher {
     private static final String MYSQL_EXTENSION = "mysql";
     private static final String POSTGRES_EXTENSION = "postgres";
 
+    private static final Map<String, String> DISABLE_REMOTE_PUSHDOWN = Map.of(
+            MYSQL_EXTENSION, "SET GLOBAL mysql_enable_remote_pushdown = false",
+            POSTGRES_EXTENSION, "SET GLOBAL pg_enable_remote_pushdown = false");
+
     private static final Map<String, String> DRIVER_TO_EXTENSION = Map.of(
             "com.mysql.cj.jdbc.Driver", MYSQL_EXTENSION,
             "com.mysql.jdbc.Driver", MYSQL_EXTENSION,
@@ -170,11 +174,11 @@ public final class DuckDbDatabaseAttacher {
      * <p>A missing setting is not an error. The MySQL setting is not documented.
      */
     private void disableRemotePushdown(String extension) {
-        var setting = MYSQL_EXTENSION.equals(extension) ? "mysql_enable_remote_pushdown" : "pg_enable_remote_pushdown";
+        var sql = DISABLE_REMOTE_PUSHDOWN.get(extension);
         try (var stmt = connection.createStatement()) {
-            stmt.execute("SET GLOBAL %s = false".formatted(setting));
+            stmt.execute(sql);
         } catch (SQLException e) {
-            LOG.debug("Could not disable remote pushdown with {}: {}", setting, e.getMessage());
+            LOG.debug("Statement [{}] failed: {}", sql, e.getMessage());
         }
     }
 
