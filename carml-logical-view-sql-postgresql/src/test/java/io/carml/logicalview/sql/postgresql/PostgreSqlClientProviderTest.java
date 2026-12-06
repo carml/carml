@@ -19,6 +19,51 @@ class PostgreSqlClientProviderTest {
 
     private final PostgreSqlClientProvider provider = new PostgreSqlClientProvider();
 
+    // --- createConnectOptions() tests ---
+
+    @Nested
+    class CreateConnectOptions {
+
+        @Test
+        void createConnectOptions_jdbcDriverParameter_isNotSentToServer() {
+            var source = mock(DatabaseSource.class);
+            when(source.getJdbcDsn()).thenReturn("jdbc:postgresql://localhost:5432/db?loggerLevel=OFF");
+
+            var options = PostgreSqlClientProvider.createConnectOptions(source);
+
+            assertThat(options.getHost()).isEqualTo("localhost");
+            assertThat(options.getPort()).isEqualTo(5432);
+            assertThat(options.getDatabase()).isEqualTo("db");
+            assertThat(options.getProperties()).doesNotContainKey("loggerlevel");
+        }
+
+        @Test
+        void createConnectOptions_serverParameter_isKept() {
+            var source = mock(DatabaseSource.class);
+            when(source.getJdbcDsn()).thenReturn("jdbc:postgresql://localhost/db?search_path=sales&loggerLevel=OFF");
+
+            var options = PostgreSqlClientProvider.createConnectOptions(source);
+
+            assertThat(options.getProperties())
+                    .containsEntry("search_path", "sales")
+                    .containsKey("client_encoding")
+                    .doesNotContainKey("loggerlevel");
+        }
+
+        @Test
+        void createConnectOptions_sourceCredentials_replaceUrlCredentials() {
+            var source = mock(DatabaseSource.class);
+            when(source.getJdbcDsn()).thenReturn("jdbc:postgresql://localhost/db?user=urlUser");
+            when(source.getUsername()).thenReturn("sourceUser");
+            when(source.getPassword()).thenReturn("secret");
+
+            var options = PostgreSqlClientProvider.createConnectOptions(source);
+
+            assertThat(options.getUser()).isEqualTo("sourceUser");
+            assertThat(options.getPassword()).isEqualTo("secret");
+        }
+    }
+
     // --- supports() tests ---
 
     @Nested
