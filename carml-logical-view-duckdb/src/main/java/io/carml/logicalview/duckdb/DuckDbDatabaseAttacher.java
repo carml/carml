@@ -127,9 +127,7 @@ public final class DuckDbDatabaseAttacher {
                 stmt.execute("INSTALL %s".formatted(extension));
                 stmt.execute("LOAD %s".formatted(extension));
             }
-            if (MYSQL_EXTENSION.equals(extension)) {
-                disableMysqlRemotePushdown();
-            }
+            disableRemotePushdown(extension);
 
             // DETACH any lingering attachment from previous factory instances sharing the same
             // base connection (e.g., in test scenarios). Uses a separate statement because
@@ -163,18 +161,20 @@ public final class DuckDbDatabaseAttacher {
     }
 
     /**
-     * Stops the MySQL extension from sending a whole query to the MySQL server. With that pushdown,
-     * MySQL returns a string expression that contains a literal, such as {@code CONCAT(a, '', b)}, as
-     * binary data, and the value becomes an {@code xsd:hexBinary} literal. The extension reads the
-     * setting when it attaches a database, so this must run before ATTACH.
+     * Stops the extension from sending a whole query to the database server, so that DuckDB evaluates
+     * every expression. With that pushdown, the result of an expression depends on the database. For
+     * example, MySQL returns {@code CONCAT(a, '', b)} as binary data, and the value becomes an
+     * {@code xsd:hexBinary} literal. The extension reads the setting when it attaches a database, so
+     * this must run before ATTACH.
      *
-     * <p>The setting is not documented. A missing setting is not an error.
+     * <p>A missing setting is not an error. The MySQL setting is not documented.
      */
-    private void disableMysqlRemotePushdown() {
+    private void disableRemotePushdown(String extension) {
+        var setting = MYSQL_EXTENSION.equals(extension) ? "mysql_enable_remote_pushdown" : "pg_enable_remote_pushdown";
         try (var stmt = connection.createStatement()) {
-            stmt.execute("SET GLOBAL mysql_enable_remote_pushdown = false");
+            stmt.execute("SET GLOBAL %s = false".formatted(setting));
         } catch (SQLException e) {
-            LOG.debug("Could not disable MySQL remote pushdown: {}", e.getMessage());
+            LOG.debug("Could not disable remote pushdown with {}: {}", setting, e.getMessage());
         }
     }
 
