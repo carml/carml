@@ -1,10 +1,11 @@
 name: Docs
 
 # Builds the documentation site (Material for MkDocs) and publishes it to the
-# `gh-pages` branch, which GitHub Pages serves at https://carml.github.io/carml/.
+# `gh-pages` branch, which GitHub Pages serves at https://carml.io/.
 #
 # One-time setup: in the repo's Settings → Pages, set "Build and deployment" →
-# "Source" to "Deploy from a branch", branch `gh-pages` / root.
+# "Source" to "Deploy from a branch", branch `gh-pages` / root, and set the custom
+# domain to carml.io. `docs/CNAME` keeps that domain across deploys.
 
 on:
   push:

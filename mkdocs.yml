@@ -1,6 +1,6 @@
 site_name: CARML
 site_description: An RML engine that turns JSON, XML and CSV files and relational databases into RDF
-site_url: https://carml.github.io/carml/
+site_url: https://carml.io/
 repo_url: https://github.com/carml/carml
 repo_name: carml/carml
 edit_uri: edit/main/docs/
