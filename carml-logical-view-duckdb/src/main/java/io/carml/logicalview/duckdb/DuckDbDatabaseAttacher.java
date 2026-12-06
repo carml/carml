@@ -127,6 +127,7 @@ public final class DuckDbDatabaseAttacher {
                 stmt.execute("INSTALL %s".formatted(extension));
                 stmt.execute("LOAD %s".formatted(extension));
             }
+            disableRemotePushdown(extension);
 
             // DETACH any lingering attachment from previous factory instances sharing the same
             // base connection (e.g., in test scenarios). Uses a separate statement because
@@ -157,6 +158,24 @@ public final class DuckDbDatabaseAttacher {
     static String redactDsn(ParsedDsn parsed, String attachType) {
         var vendor = attachType == null ? "jdbc" : attachType.toLowerCase(java.util.Locale.ROOT);
         return "%s://%s:%d/%s".formatted(vendor, parsed.host(), parsed.port(), parsed.database());
+    }
+
+    /**
+     * Stops the extension from sending a whole query to the database server, so that DuckDB evaluates
+     * every expression. With that pushdown, the result of an expression depends on the database. For
+     * example, MySQL returns {@code CONCAT(a, '', b)} as binary data, and the value becomes an
+     * {@code xsd:hexBinary} literal. The extension reads the setting when it attaches a database, so
+     * this must run before ATTACH.
+     *
+     * <p>A missing setting is not an error. The MySQL setting is not documented.
+     */
+    private void disableRemotePushdown(String extension) {
+        var setting = MYSQL_EXTENSION.equals(extension) ? "mysql_enable_remote_pushdown" : "pg_enable_remote_pushdown";
+        try (var stmt = connection.createStatement()) {
+            stmt.execute("SET GLOBAL %s = false".formatted(setting));
+        } catch (SQLException e) {
+            LOG.debug("Could not disable remote pushdown with {}: {}", setting, e.getMessage());
+        }
     }
 
     private void doDetach(String alias) {
