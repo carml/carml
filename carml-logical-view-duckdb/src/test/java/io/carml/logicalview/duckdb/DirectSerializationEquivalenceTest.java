@@ -722,6 +722,7 @@ class DirectSerializationEquivalenceTest {
         var accepted = assertEquivalent(KROWN_FLAT_MAPPING, OutputFormat.NTRIPLES);
 
         assertThat(accepted.outcomes())
+                .isNotEmpty()
                 .allSatisfy(outcome -> assertThat(outcome).isInstanceOf(DirectSerializationOutcome.Written.class));
     }
 

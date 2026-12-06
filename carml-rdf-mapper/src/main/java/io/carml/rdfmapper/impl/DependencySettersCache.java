@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 class DependencySettersCache {
 
-    private Map<Class<?>, List<Consumer<Object>>> cache = new LinkedHashMap<>();
+    private final Map<Class<?>, List<Consumer<Object>>> cache = new LinkedHashMap<>();
 
     Optional<List<Consumer<Object>>> get(Class<?> cls) {
         return cache.containsKey(cls) ? Optional.of(cache.get(cls)) : Optional.empty();

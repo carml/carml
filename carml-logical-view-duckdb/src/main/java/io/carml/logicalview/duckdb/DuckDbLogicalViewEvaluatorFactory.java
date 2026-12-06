@@ -497,30 +497,28 @@ public class DuckDbLogicalViewEvaluatorFactory
 
     /**
      * Creates a fresh temporary directory under which the in-memory factories store transcoded
-     * NDJSON files. Falls back to the JVM temp directory if the OS-specific temp directory cannot
-     * be created.
+     * NDJSON files. Only the owner can read it. There is no fallback to the shared temp directory,
+     * because other users can read and write there.
      */
     private static Path createInMemoryNdjsonCacheDir() {
         try {
             return Files.createTempDirectory("carml-ndjson-");
         } catch (IOException e) {
-            LOG.warn("Failed to create temp directory for NDJSON cache, using java.io.tmpdir", e);
-            return Path.of(System.getProperty("java.io.tmpdir"));
+            throw new UncheckedIOException("Failed to create temporary directory for the NDJSON cache", e);
         }
     }
 
     /**
      * Creates a fresh per-factory temporary directory under which fetched HTTP sources are stored.
      * Each factory gets its own directory so concurrent factories cannot stomp on each other's
-     * downloads. Falls back to the JVM temp directory if the OS-specific temp directory cannot be
-     * created.
+     * downloads. Only the owner can read it. There is no fallback to the shared temp directory:
+     * {@link #close()} deletes this directory and all its content.
      */
     private static Path createHttpSourceCacheDir() {
         try {
             return Files.createTempDirectory("carml-duckdb-http-");
         } catch (IOException e) {
-            LOG.warn("Failed to create temp directory for HTTP source cache, using java.io.tmpdir", e);
-            return Path.of(System.getProperty("java.io.tmpdir"));
+            throw new UncheckedIOException("Failed to create temporary directory for the HTTP source cache", e);
         }
     }
 

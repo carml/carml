@@ -17,6 +17,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
@@ -416,13 +417,14 @@ public final class DuckDbJoinExecutor implements JoinExecutor {
 
     private void deleteWorkingDir() {
         try (var entries = Files.walk(workingDir)) {
-            entries.sorted((a, b) -> b.getNameCount() - a.getNameCount()).forEach(p -> {
-                try {
-                    Files.deleteIfExists(p);
-                } catch (IOException e) {
-                    LOG.warn("Failed to delete spill file {}: {}", p, e.getMessage());
-                }
-            });
+            entries.sorted(Comparator.comparingInt(Path::getNameCount).reversed())
+                    .forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException e) {
+                            LOG.warn("Failed to delete spill file {}: {}", p, e.getMessage());
+                        }
+                    });
         } catch (IOException e) {
             LOG.warn("Failed to walk spill directory {}: {}", workingDir, e.getMessage());
         }

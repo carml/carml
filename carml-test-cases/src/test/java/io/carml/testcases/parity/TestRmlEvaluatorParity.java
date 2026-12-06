@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Comparator;
 import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.impl.ValidatingValueFactory;
 import org.eclipse.rdf4j.model.util.ModelCollector;
@@ -258,13 +259,14 @@ class TestRmlEvaluatorParity {
             return;
         }
         try (var stream = Files.walk(root)) {
-            stream.sorted((a, b) -> b.getNameCount() - a.getNameCount()).forEach(p -> {
-                try {
-                    Files.deleteIfExists(p);
-                } catch (IOException e) {
-                    // best-effort cleanup; the JVM tempdir reaper will handle leftovers
-                }
-            });
+            stream.sorted(Comparator.comparingInt(Path::getNameCount).reversed())
+                    .forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException e) {
+                            // best-effort cleanup; the JVM tempdir reaper will handle leftovers
+                        }
+                    });
         }
     }
 }
