@@ -140,7 +140,7 @@ class MergeableRdfContainerTest {
         // Then
         var statements = Flux.from(merged.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(statements).isNotEqualTo(List.of());
+        assertThat(statements).isNotEmpty();
 
         // Should have rdf:type triple + two member triples + linking triple, all in graph
         var memberValues = statements.stream()

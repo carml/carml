@@ -133,7 +133,7 @@ class MergeableRdfListTest {
         // Then
         var statements = Flux.from(merged.getResults()).collectList().block();
         assertNotNull(statements);
-        assertThat(statements).isNotEqualTo(List.of());
+        assertThat(statements).isNotEmpty();
 
         // Should have structural triples + linking triple, all in graph
         var firstValues = statements.stream()
