@@ -103,7 +103,7 @@
 		<checker-qual.version>4.5.0</checker-qual.version>
 		<micrometer.version>1.18.0</micrometer.version>
 		<vertx.version>5.2.3</vertx.version>
-		<duckdb.version>1.5.6.0</duckdb.version>
+		<duckdb.version>2.0.1.0</duckdb.version>
 		<testcontainers.version>2.0.5</testcontainers.version>
 		<grel-functions-java.version>v0.10.1</grel-functions-java.version>
 		<idlab-functions-java.version>1.5.2</idlab-functions-java.version>
