@@ -540,14 +540,14 @@
 			<dependency>
 				<groupId>com.mysql</groupId>
 				<artifactId>mysql-connector-j</artifactId>
-				<version>9.2.0</version>
+				<version>26.10.0</version>
 				<scope>test</scope>
 			</dependency>
 
 			<dependency>
 				<groupId>org.postgresql</groupId>
 				<artifactId>postgresql</artifactId>
-				<version>42.7.12</version>
+				<version>42.7.15</version>
 				<scope>test</scope>
 			</dependency>
 
@@ -595,7 +595,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>
-					<version>3.15.0</version>
+					<version>3.16.0</version>
 					<configuration>
 						<!-- JDK 23 and later run classpath annotation processors only on request -->
 						<proc>full</proc>
@@ -645,14 +645,14 @@
 						<dependency>
 							<groupId>com.puppycrawl.tools</groupId>
 							<artifactId>checkstyle</artifactId>
-							<version>10.25.0</version>
+							<version>14.5.0</version>
 						</dependency>
 					</dependencies>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-enforcer-plugin</artifactId>
-					<version>3.6.3</version>
+					<version>3.7.0</version>
 					<executions>
 						<execution>
 							<id>enforce-maven</id>
@@ -676,7 +676,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
-					<version>3.5.6</version>
+					<version>3.6.1</version>
 					<configuration>
 						<argLine>-XX:+AllowRedefinitionToAddDeleteMethods</argLine>
 					</configuration>
@@ -748,7 +748,7 @@
 				<plugin>
 					<groupId>org.jacoco</groupId>
 					<artifactId>jacoco-maven-plugin</artifactId>
-					<version>0.8.15</version>
+					<version>0.8.16</version>
 					<configuration>
 						<excludes>
 							<exclude>io/carml/test/**/*</exclude>
