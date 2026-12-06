@@ -15,7 +15,7 @@ CARML is a Java library that produces RDF from structured data, following an [RM
 mapping. It supports the RML modules Core, LV, IO, FNML and CC, and still reads legacy RML and
 [R2RML](https://www.w3.org/TR/r2rml/) mappings.
 
-The documentation is at **[carml.github.io/carml](https://carml.github.io/carml/)**. To run mappings from the shell,
+The documentation is at **[carml.io](https://carml.io/)**. To run mappings from the shell,
 use the CLI, [carml-jar](https://github.com/carml/carml-jar).
 
 Quick start
@@ -93,13 +93,13 @@ Where to read more
 
 | Topic | Page |
 |-------|------|
-| Source formats and locations | [Data sources](https://carml.github.io/carml/guides/sources/) |
-| Fields, joins and annotations | [Logical views](https://carml.github.io/carml/guides/logical-views/) |
-| GREL, IDLab and your own functions | [Functions](https://carml.github.io/carml/guides/functions/) |
-| Writing to several files | [Logical targets](https://carml.github.io/carml/guides/targets/) |
-| Inputs larger than memory | [Large inputs](https://carml.github.io/carml/guides/scaling/) |
-| Builder options | [Configuration](https://carml.github.io/carml/reference/configuration/) |
-| Test results per RML module | [Conformance](https://carml.github.io/carml/conformance/) |
+| Source formats and locations | [Data sources](https://carml.io/guides/sources/) |
+| Fields, joins and annotations | [Logical views](https://carml.io/guides/logical-views/) |
+| GREL, IDLab and your own functions | [Functions](https://carml.io/guides/functions/) |
+| Writing to several files | [Logical targets](https://carml.io/guides/targets/) |
+| Inputs larger than memory | [Large inputs](https://carml.io/guides/scaling/) |
+| Builder options | [Configuration](https://carml.io/reference/configuration/) |
+| Test results per RML module | [Conformance](https://carml.io/conformance/) |
 
 Questions about RML itself are best asked at [RML questions](https://github.com/kg-construct/rml-questions).
 
