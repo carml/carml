@@ -1,5 +1,6 @@
 package io.carml.engine;
 
+import static io.carml.util.LogUtil.exception;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import io.carml.logicalview.DedupStrategy;
@@ -8,9 +9,12 @@ import io.carml.logicalview.ImplicitViewFactory;
 import io.carml.logicalview.JoinAnnotations;
 import io.carml.logicalview.ViewDecomposer;
 import io.carml.model.AbstractLogicalSource;
+import io.carml.model.BaseObjectMap;
 import io.carml.model.ExpressionField;
 import io.carml.model.ExpressionMap;
 import io.carml.model.Field;
+import io.carml.model.GatherMap;
+import io.carml.model.Input;
 import io.carml.model.Join;
 import io.carml.model.LogicalView;
 import io.carml.model.LogicalViewJoin;
@@ -33,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -98,6 +103,11 @@ public final class MappingResolver {
     private static List<ResolvedMapping> resolveOne(
             TriplesMap triplesMap, Long limit, DedupMode dedupMode, Set<TriplesMap> dependencies) {
         var logicalSource = triplesMap.getLogicalSource();
+        validateParentsHaveLogicalSource(triplesMap);
+
+        if (logicalSource == null) {
+            return List.of(resolveSourceless(triplesMap, limit, dependencies));
+        }
 
         if (logicalSource instanceof LogicalView logicalView) {
             return resolveExplicit(triplesMap, logicalView, limit, dedupMode, dependencies);
@@ -141,6 +151,93 @@ public final class MappingResolver {
                     group.emitsClassTriples()));
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * Resolves a TriplesMap without a logical source to a view without a source and without fields.
+     * The engine maps such a view with exactly one iteration.
+     *
+     * @throws RmlMapperException if a term map of the TriplesMap needs source data
+     */
+    private static ResolvedMapping resolveSourceless(TriplesMap triplesMap, Long limit, Set<TriplesMap> dependencies) {
+        validateSourceIndependent(triplesMap);
+        var sourcelessView = CarmlLogicalView.builder().fields(Set.of()).build();
+        var evaluationContext = EvaluationContext.forImplicitView(limit, Set.of(), DedupStrategy.none());
+        return ResolvedMapping.of(triplesMap, sourcelessView, true, Map.of(), evaluationContext, dependencies);
+    }
+
+    private static void validateParentsHaveLogicalSource(TriplesMap triplesMap) {
+        allObjectMaps(triplesMap)
+                .filter(RefObjectMap.class::isInstance)
+                .map(RefObjectMap.class::cast)
+                .filter(refObjectMap -> refObjectMap.getParentTriplesMap() == null
+                        || refObjectMap.getParentTriplesMap().getLogicalSource() == null)
+                .findFirst()
+                .ifPresent(refObjectMap -> {
+                    throw new RmlMapperException(("The parent triples map of a referencing object map has no logical"
+                                    + " source. Possibly the parent triples map does not exist, or the reference to"
+                                    + " it is misspelled: %s")
+                            .formatted(exception(triplesMap, refObjectMap)));
+                });
+    }
+
+    private static Stream<BaseObjectMap> allObjectMaps(TriplesMap triplesMap) {
+        return Stream.concat(
+                triplesMap.getSubjectMaps().stream().flatMap(MappingResolver::gatheredObjectMaps),
+                triplesMap.getPredicateObjectMaps().stream()
+                        .flatMap(pom -> pom.getObjectMaps().stream())
+                        .flatMap(MappingResolver::withGatheredObjectMaps));
+    }
+
+    private static void validateSourceIndependent(TriplesMap triplesMap) {
+        var objectMaps = allObjectMaps(triplesMap).toList();
+
+        var termMaps = Stream.<Stream<? extends ExpressionMap>>of(
+                        triplesMap.getSubjectMaps().stream()
+                                .flatMap(subjectMap ->
+                                        Stream.concat(Stream.of(subjectMap), subjectMap.getGraphMaps().stream())),
+                        triplesMap.getPredicateObjectMaps().stream()
+                                .flatMap(pom ->
+                                        Stream.concat(pom.getPredicateMaps().stream(), pom.getGraphMaps().stream())),
+                        objectMaps.stream()
+                                .filter(ObjectMap.class::isInstance)
+                                .map(ObjectMap.class::cast)
+                                .flatMap(objectMap -> Stream.<ExpressionMap>of(
+                                        objectMap, objectMap.getLanguageMap(), objectMap.getDatatypeMap())))
+                .<ExpressionMap>flatMap(termMapStream -> termMapStream)
+                .filter(Objects::nonNull);
+
+        if (objectMaps.stream().anyMatch(RefObjectMap.class::isInstance)
+                || !termMaps.allMatch(MappingResolver::isSourceIndependent)) {
+            throw new RmlMapperException(("A triples map without a logical source must only have constant-valued term"
+                            + " maps, or blank node term maps without an expression: %s")
+                    .formatted(exception(triplesMap)));
+        }
+    }
+
+    private static Stream<BaseObjectMap> withGatheredObjectMaps(BaseObjectMap objectMap) {
+        return objectMap instanceof GatherMap gatherMap
+                ? Stream.concat(Stream.of(objectMap), gatheredObjectMaps(gatherMap))
+                : Stream.of(objectMap);
+    }
+
+    private static Stream<BaseObjectMap> gatheredObjectMaps(GatherMap gatherMap) {
+        return gatherMap.getGathers().stream().flatMap(MappingResolver::withGatheredObjectMaps);
+    }
+
+    private static boolean isSourceIndependent(ExpressionMap expressionMap) {
+        if (expressionMap.getReference() != null
+                || expressionMap.getTemplate() != null
+                || expressionMap.getFunctionValue() != null
+                || !expressionMap.getExpressionMapExpressionSet().isEmpty()) {
+            return false;
+        }
+
+        var functionExecution = expressionMap.getFunctionExecution();
+        return functionExecution == null
+                || functionExecution.getInputs().stream()
+                        .map(Input::getInputValueMap)
+                        .allMatch(MappingResolver::isSourceIndependent);
     }
 
     private static ResolvedMapping resolveImplicit(

@@ -1977,6 +1977,7 @@ class MappingResolverTest {
         void resolve_givenExternalParent_doesNotTreatAsDependency() {
             var externalTm = mock(TriplesMap.class);
             lenient().when(externalTm.getResourceName()).thenReturn("External");
+            lenient().when(externalTm.getLogicalSource()).thenReturn(logicalSource);
 
             // tmA references externalTm, but externalTm is NOT in the input set
             var tmA = createTriplesMapWithDeps("A", externalTm);

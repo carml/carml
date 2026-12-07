@@ -551,14 +551,19 @@ public abstract class RmlMapper<T, K> {
      */
     private Flux<ViewIteration> evaluateWithObservation(
             ResolvedMapping rm, PreparedPipeline prepared, PipelineCounters counters) {
-        return logicalViewEvaluator
-                .evaluate(
+        // A view without a source belongs to a triples map without a logical source. No evaluator
+        // can match it, and it has exactly one iteration.
+        var iterations = rm.getEffectiveView().getViewOn() == null
+                ? Flux.just(ViewIteration.of(0, Map.of(), Map.of(), Map.of()))
+                : logicalViewEvaluator.evaluate(
                         rm.getEffectiveView(),
                         prepared.sourceResolver(),
                         rm.getEvaluationContext(),
                         prepared.recordCache(),
                         prepared.logicalSourcesPerSource(),
-                        prepared.expressionsPerLogicalSource())
+                        prepared.expressionsPerLogicalSource());
+
+        return iterations
                 .doOnSubscribe(sub -> {
                     counters.startNanos.set(System.nanoTime());
                     observer.onViewEvaluationStart(rm, logicalViewEvaluator);
