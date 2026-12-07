@@ -722,6 +722,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#triples-maps-without-a-logical-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Triples maps without a logical source
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-applies-to-which-mappings" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1383,6 +1394,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#triples-maps-without-a-logical-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Triples maps without a logical source
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-applies-to-which-mappings" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1434,6 +1456,21 @@ iteration, and joins to other views. A triples map can use one as its <code>rml:
     G --&gt; H["Flux&amp;lt;Statement&amp;gt;"]</code></pre>
 <p>Before evaluation CARML orders the triples maps so that a parent comes before the maps that refer to it. A cycle of
 <code>rml:parentTriplesMap</code> references is an error.</p>
+<h2 id="triples-maps-without-a-logical-source">Triples maps without a logical source<a class="headerlink" href="#triples-maps-without-a-logical-source" title="Permanent link">&para;</a></h2>
+<p>A triples map can omit <code>rml:logicalSource</code> when no term map needs source data. Each term map must be one of these:</p>
+<ul>
+<li>a constant-valued term map, which includes a function execution that has only constant inputs,</li>
+<li>a blank node term map without an expression.</li>
+</ul>
+<p>CARML maps such a triples map exactly once, and no evaluator runs for it. A template, a reference, or an
+<code>rml:parentTriplesMap</code> in such a triples map is an error.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">&lt;#Gaston&gt;</span> <span class="kt">a</span> <span class="nn">rml</span><span class="p">:</span><span class="nt">TriplesMap</span> <span class="p">;</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  <span class="nn">rml</span><span class="p">:</span><span class="nt">subjectMap</span> <span class="p">[</span> <span class="nn">rml</span><span class="p">:</span><span class="nt">constant</span> <span class="nv">&lt;http://example.com/Gaston&gt;</span> <span class="p">]</span> <span class="p">;</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  <span class="nn">rml</span><span class="p">:</span><span class="nt">predicateObjectMap</span> <span class="p">[</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="nn">rml</span><span class="p">:</span><span class="nt">predicate</span> <span class="nn">rdfs</span><span class="p">:</span><span class="nt">label</span> <span class="p">;</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="nn">rml</span><span class="p">:</span><span class="nt">objectMap</span> <span class="p">[</span> <span class="nn">rml</span><span class="p">:</span><span class="nt">constant</span> <span class="s">"Gaston Lagaffe"</span> <span class="p">;</span> <span class="nn">rml</span><span class="p">:</span><span class="nt">languageMap</span> <span class="p">[</span> <span class="nn">rml</span><span class="p">:</span><span class="nt">constant</span> <span class="s">"fr-BE"</span> <span class="p">]</span> <span class="p">]</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  <span class="p">]</span> <span class="p">.</span>
+</code></pre></div>
 <h2 id="what-applies-to-which-mappings">What applies to which mappings<a class="headerlink" href="#what-applies-to-which-mappings" title="Permanent link">&para;</a></h2>
 <p>For every mapping:</p>
 <ul>

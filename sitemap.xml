@@ -2,90 +2,90 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://carml.io/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/conformance/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/concepts/evaluators/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/concepts/logical-view-pipeline/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/concepts/rml/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/getting-started/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/getting-started/cli/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/getting-started/library/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/deduplication/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/direct-serialization/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/extensions/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/functions/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/jena/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/logical-views/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/observability/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/scaling/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/sources/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/guides/targets/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/reference/api/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/reference/cli/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/reference/configuration/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
     <url>
          <loc>https://carml.io/reference/vocabulary/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-07</lastmod>
     </url>
 </urlset>
