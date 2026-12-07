@@ -28,9 +28,11 @@ import io.carml.model.UniqueAnnotation;
 import io.carml.model.impl.CarmlTemplate;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.AccessLevel;
@@ -102,6 +104,12 @@ public final class ReactiveSqlViewCompiler {
      */
     private static final ThreadLocal<SQLDialect> CURRENT_DIALECT = new ThreadLocal<>();
 
+    /** Gives the column names of a source clause. Set by the outermost compile call. */
+    private static final ThreadLocal<Function<String, List<String>>> SOURCE_COLUMNS = new ThreadLocal<>();
+
+    /** The column names of the source of the view that is being compiled. Empty for a view on a view. */
+    private static final ThreadLocal<List<String>> VIEW_SOURCE_COLUMNS = ThreadLocal.withInitial(List::of);
+
     /**
      * Cached class reference for the none dedup strategy, used to detect whether deduplication
      * should be applied.
@@ -125,17 +133,64 @@ public final class ReactiveSqlViewCompiler {
      * @throws IllegalArgumentException if the view contains unsupported source types or cycles
      */
     public static String compile(LogicalView view, EvaluationContext context, SQLDialect dialect) {
+        return compile(view, context, dialect, sourceClause -> List.of());
+    }
+
+    /**
+     * Compiles a {@link LogicalView} into a SQL query string, and matches each reference to a column
+     * of its source. A reference that is not the exact name of a column, but differs only in case
+     * from exactly one column, becomes that column. This is how a JDBC result set finds a column.
+     *
+     * @param sourceColumns gives the column names of a source clause of {@link #sourceClauses}. An
+     *     empty list leaves the references of that source as they are.
+     */
+    public static String compile(
+            LogicalView view,
+            EvaluationContext context,
+            SQLDialect dialect,
+            Function<String, List<String>> sourceColumns) {
         var isOutermostDialectCall = CURRENT_DIALECT.get() == null;
         if (isOutermostDialectCall) {
             CURRENT_DIALECT.set(dialect);
+            SOURCE_COLUMNS.set(sourceColumns);
         }
         try {
             return doCompileWithCycleDetection(view, context);
         } finally {
             if (isOutermostDialectCall) {
                 CURRENT_DIALECT.remove();
+                SOURCE_COLUMNS.remove();
             }
         }
+    }
+
+    /**
+     * Returns the source clause of each SQL source that the view reads: its own, and those of the
+     * views it is defined on or joins with.
+     */
+    public static Set<String> sourceClauses(LogicalView view, SQLDialect dialect) {
+        CURRENT_DIALECT.set(dialect);
+        try {
+            var clauses = new LinkedHashSet<String>();
+            collectSourceClauses(view, new HashSet<>(), clauses);
+            return clauses;
+        } finally {
+            CURRENT_DIALECT.remove();
+        }
+    }
+
+    private static void collectSourceClauses(LogicalView view, Set<LogicalView> visited, Set<String> clauses) {
+        if (!visited.add(view)) {
+            return;
+        }
+        if (view.getViewOn() instanceof LogicalView innerView) {
+            collectSourceClauses(innerView, visited, clauses);
+        } else if (view.getViewOn() instanceof LogicalSource logicalSource) {
+            clauses.add(compileSourceClause(logicalSource));
+        }
+        Stream.concat(view.getLeftJoins().stream(), view.getInnerJoins().stream())
+                .map(LogicalViewJoin::getParentLogicalView)
+                .forEach(parentView -> collectSourceClauses(parentView, visited, clauses));
     }
 
     private static String doCompileWithCycleDetection(LogicalView view, EvaluationContext context) {
@@ -158,16 +213,27 @@ public final class ReactiveSqlViewCompiler {
     }
 
     private static String doCompile(LogicalView view, EvaluationContext context) {
+        var enclosingViewSourceColumns = VIEW_SOURCE_COLUMNS.get();
+        try {
+            return doCompileView(view, context);
+        } finally {
+            VIEW_SOURCE_COLUMNS.set(enclosingViewSourceColumns);
+        }
+    }
+
+    private static String doCompileView(LogicalView view, EvaluationContext context) {
         var dialect = CURRENT_DIALECT.get();
         var ctx = DSL.using(dialect);
         var viewOn = view.getViewOn();
 
         String sourceTable;
+        List<String> viewSourceColumns = List.of();
         if (viewOn instanceof LogicalView innerView) {
             var innerSql = doCompileWithCycleDetection(innerView, EvaluationContext.defaults());
             sourceTable = "(%s)".formatted(innerSql);
         } else if (viewOn instanceof LogicalSource logicalSource) {
             sourceTable = compileSourceClause(logicalSource);
+            viewSourceColumns = SOURCE_COLUMNS.get().apply(sourceTable);
         } else {
             throw new IllegalArgumentException("Unsupported viewOn target type: %s"
                     .formatted(viewOn.getClass().getName()));
@@ -177,6 +243,8 @@ public final class ReactiveSqlViewCompiler {
 
         var annotations = view.getStructuralAnnotations();
         var notNullFieldNames = extractNotNullFieldNames(annotations);
+
+        VIEW_SOURCE_COLUMNS.set(viewSourceColumns);
 
         var joinDescriptors =
                 compileJoins(view, ctx, annotations, context.getProjectedFields(), context.getAggregatingJoins());
@@ -307,7 +375,8 @@ public final class ReactiveSqlViewCompiler {
 
         var reference = exprField.getReference();
         if (reference != null) {
-            return DSL.field("{0}", field(quotedName(CTE_ALIAS, reference))).as(fieldAlias(fieldName));
+            return DSL.field("{0}", field(quotedName(CTE_ALIAS, sourceColumn(reference))))
+                    .as(fieldAlias(fieldName));
         }
 
         var template = exprField.getTemplate();
@@ -330,12 +399,23 @@ public final class ReactiveSqlViewCompiler {
                 "ExpressionField [%s] has no reference, template, or constant defined".formatted(fieldName));
     }
 
+    private static String sourceColumn(String reference) {
+        var columns = VIEW_SOURCE_COLUMNS.get();
+        if (columns.contains(reference)) {
+            return reference;
+        }
+        var matches = columns.stream()
+                .filter(column -> column.equalsIgnoreCase(reference))
+                .toList();
+        return matches.size() == 1 ? matches.getFirst() : reference;
+    }
+
     private static SelectField<?> compileTemplateExpression(Template template, String fieldName) {
         var segments = template.getSegments();
         var parts = segments.stream()
                 .map(segment -> {
                     if (segment instanceof CarmlTemplate.ExpressionSegment) {
-                        return field(quotedName(CTE_ALIAS, segment.getValue()));
+                        return field(quotedName(CTE_ALIAS, sourceColumn(segment.getValue())));
                     }
                     return inline(segment.getValue());
                 })
@@ -453,7 +533,7 @@ public final class ReactiveSqlViewCompiler {
                 .map(join -> {
                     var childRef = join.getChildMap().getReference();
                     var parentRef = join.getParentMap().getReference();
-                    var childField = field(quotedName(CTE_ALIAS, childRef));
+                    var childField = field(quotedName(CTE_ALIAS, sourceColumn(childRef)));
                     return childField.eq(field(quotedName(parentAlias, parentRef)));
                 })
                 .reduce(Condition::and)
