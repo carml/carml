@@ -134,13 +134,11 @@ class TestRmlIoRegistryTestCases extends RmlTestCaseSuite {
                 //   to rdf type [<source-iri>]
                 // ====================================================================
                 "RMLIOREGTC0008a", // Web of Things — td:Thing
-                "RMLIOREGTC0011a", // SPARQL endpoint — sd:Service
+                "RMLIOREGTC0011a", // SPARQL endpoint: unsupported reference formulation formats:SPARQL_Results_CSV
 
                 // ====================================================================
-                // Test-fixture bugs — invalid Turtle syntax. The mapping uses `;`
-                // instead of `.` to terminate `@prefix` directives (lines 3-5),
-                // which is not legal Turtle. The mapping never parses:
-                //   RDFParseException: Expected '.', found ';' [line 3]
+                // Kafka and MQTT sources described with Web of Things (td:Thing), which
+                // CARML does not support. Same cause as RMLIOREGTC0008a.
                 // ====================================================================
                 "RMLIOREGTC0009a", // Kafka source via WoT
                 "RMLIOREGTC0010a", // MQTT source via WoT
@@ -167,52 +165,15 @@ class TestRmlIoRegistryTestCases extends RmlTestCaseSuite {
                 "RMLIOREGTC0005d", // PostgreSQL row with NULL DateOfBirth
 
                 // ====================================================================
-                // Test-fixture bug — namespace URI mismatch. The XML document
-                // declares `xmlns="http://example.org/"` (trailing slash), but the
-                // mapping's `rml:namespaceURL` is `"http://example.org"` (no
-                // slash). XPath does not match any elements; the expected
-                // `<http://example.com/Venus>` triple is missing.
-                // ====================================================================
-                "RMLIOREGTC0003d",
-
-                // ====================================================================
-                // Test-fixture bug — references a non-existent column in the SQL
-                // SELECT list. The mapping's `rml:iterator` is
-                // `SELECT NoColumnName, ID, Name FROM student`, but the schema only
-                // has `ID` and `Name`; MySQL rejects with "Unknown column", which
-                // surfaces as:
-                //   RuntimeException: Failed to execute reactive SQL query
-                // ====================================================================
-                "RMLIOREGTC0004l",
-
-                // ====================================================================
-                // Test-fixture bugs — PostgreSQL column-name case-sensitivity.
-                // Schemas declare double-quoted identifiers `"ID"`, `"Name"`, which
-                // PostgreSQL stores case-sensitively, but the mappings' `rml:iterator`
-                // uses unquoted `SELECT ID, Name FROM student`, which PostgreSQL
-                // folds to lower case → "column id does not exist". Surfaces as:
-                //   RuntimeException: Failed to execute reactive SQL query
+                // PostgreSQL identifier case folding. The schema declares unquoted
+                // `ID`, `Name`, which PostgreSQL folds to `id`, `name`. The mapping
+                // references `ID` and `Name`, and the reactive evaluator quotes them
+                // as written:
+                //   PgException: column view_source.Name does not exist
+                // The DuckDB evaluator passes both cases.
                 // ====================================================================
                 "RMLIOREGTC0005k",
                 "RMLIOREGTC0005l",
-
-                // ====================================================================
-                // Test-fixture bug — typed-vs-plain integer in expected output. The
-                // SQL column is `INTEGER`, which RML-IO maps to `xsd:integer`, and
-                // CARML correctly emits `"10"^^xsd:integer`. The fixture's
-                // expected output writes a plain literal `"10"`.
-                // ====================================================================
-                "RMLIOREGTC0004k",
-
-                // ====================================================================
-                // Test-fixture bug — typed-vs-plain integer, JSON variant. JSON's
-                // numeric values map to `xsd:integer` per RML natural typing, and
-                // CARML correctly emits `"33"^^xsd:integer` for the `age` field of a
-                // `dcat:Distribution` JSON source fetched over HTTP. The fixture's
-                // expected output writes plain string literals (`"33"`). Same root
-                // cause as RMLIOREGTC0004k above.
-                // ====================================================================
-                "RMLIOREGTC0007a",
 
                 // ====================================================================
                 // xsd:double canonical-form mismatch. CARML's

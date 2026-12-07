@@ -12,7 +12,11 @@
 ```
 {
   "students": [
-    {"Name": "Zoë Krüger"}
+    {"Name": "Zoë Krüger"},
+    {"Name": "Périgord"},
+    {"Name": "São Paulo"},
+    {"Name": "Ærøskøbing"},
+    {"Name": "東京"}
   ]
 }
 
@@ -47,6 +51,10 @@
 **Output**
 ```
 <http://example.com/Person/Zoë%20Krüger> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+<http://example.com/Person/Périgord> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+<http://example.com/Person/São%20Paulo> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+<http://example.com/Person/Ærøskøbing> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
+<http://example.com/Person/東京> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://xmlns.com/foaf/0.1/Person> .
 
 
 ```

@@ -106,31 +106,17 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 "RMLIOREGTC0003e", // XML namespace + XPath functions
 
                 // ====================================================================
-                // Test-fixture bug — typed-vs-plain integer, JSON variant. JSON's
-                // numeric values map to xsd:integer per RML natural typing, and
-                // CARML correctly emits "33"^^xsd:integer for the `age` field of a
-                // dcat:Distribution JSON source (DuckDB now fetches the URL via
-                // DuckDbHttpSourceCache + FileSourceAspects and feeds the local
-                // copy through json_extract_string + json_type, producing the same
-                // xsd:integer the reactive evaluator does). The fixture's expected
-                // output writes plain string literals ("33"). Same root cause as
-                // RMLIOREGTC0004k / RMLIOREGTC0007a in the reactive suite.
-                // ====================================================================
-                "RMLIOREGTC0007a",
-
-                // ====================================================================
                 // Source vocabularies CARML's RDF mapper does not bind to a Java
                 // type — same as the reactive suite:
                 //   CarmlMapperException: could not find a java type corresponding
                 //   to rdf type [<source-iri>]
                 // ====================================================================
                 "RMLIOREGTC0008a", // td:Thing (Web of Things)
-                "RMLIOREGTC0011a", // sd:Service (SPARQL endpoint)
+                "RMLIOREGTC0011a", // SPARQL endpoint: unsupported reference formulation formats:SPARQL_Results_CSV
 
                 // ====================================================================
-                // Test-fixture bugs — invalid Turtle (`@prefix` lines terminated
-                // with `;` instead of `.`):
-                //   RDFParseException: Expected '.', found ';' [line 3]
+                // Kafka and MQTT sources described with Web of Things (td:Thing), which
+                // CARML does not support. Same cause as RMLIOREGTC0008a.
                 // ====================================================================
                 "RMLIOREGTC0009a", // Kafka source via WoT
                 "RMLIOREGTC0010a", // MQTT source via WoT
@@ -147,30 +133,6 @@ class TestRmlIoRegistryTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 // even though they are in the reactive one.)
                 // ====================================================================
                 "RMLIOREGTC0002b",
-
-                // ====================================================================
-                // Test-fixture bugs — the iterator query is
-                //   SELECT NoColumnName, ID, Name FROM student
-                // but the schema only has `ID` and `Name`. The reactive suite skips
-                // both (`TestRmlIoRegistryTestCases` lines 186 / 197) for the same
-                // reason: MySQL / PostgreSQL reject with "Unknown column" /
-                // "column does not exist". Here DuckDB's binder rejects with:
-                //   Binder Error: Referenced column "NoColumnName" not found in FROM clause!
-                // (For 0005l the query also depends on PostgreSQL's case-folding —
-                // unquoted `ID, Name` fold to lower case but the schema declares
-                // double-quoted `"ID"`, `"Name"`.) Same root cause as the reactive
-                // skips; not a DuckDB / jOOQ translation issue.
-                // ====================================================================
-                "RMLIOREGTC0004l",
-                "RMLIOREGTC0005l",
-
-                // ====================================================================
-                // Test-fixture bug — typed-vs-plain integer in expected output.
-                // Integer columns map to xsd:integer per RML-IO; CARML emits
-                // `"10"^^xsd:integer`. The fixtures expect a plain literal `"10"`.
-                // ====================================================================
-                "RMLIOREGTC0004k",
-                "RMLIOREGTC0005k",
 
                 // ====================================================================
                 // xsd:double canonical-form mismatch. CARML's

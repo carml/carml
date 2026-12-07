@@ -52,38 +52,6 @@ class TestRmlIoTestCases extends RmlTestCaseSuite {
                 // "RMLSTC0004a",  // re-check after upstream fix
 
                 // ====================================================================
-                // Upstream test fixture bug — incomplete natural-typing fix coverage.
-                //
-                // Per `rml-io-registry/json-path/section/natural-rdf-mapping.md`, JSON
-                // `number` without fraction maps to `xsd:integer`. CARML emits the
-                // spec-correct `"33"^^xsd:integer` for the JSON `"age": 33` field in
-                // `Friends.json`. Upstream commit d35ce9a ("fix: Add natural datatype
-                // integer in the expected output", 2026-04-29) updated many TTC fixtures
-                // but missed the sibling variants below. These are the same mapping in
-                // alternative output formats / encodings / compressions — fixed nq sibling
-                // listed for each.
-                //
-                // Pattern: missing plain `"33"`, unexpected `"33"^^xsd:integer`.
-                // ====================================================================
-                "RMLTTC0004a", // .jsonld variant of 0004d.dump1.nq (fixed)
-                "RMLTTC0004c", // .nt variant of 0004d
-                "RMLTTC0004f", // .rdfxml variant of 0004d
-                "RMLTTC0004g", // .ttl variant of 0004d
-                "RMLTTC0005b", // UTF-16 variant of 0005a (fixed)
-                "RMLTTC0006b", // gzip variant of 0006a (fixed)
-                "RMLTTC0006c", // zip variant of 0006a
-                "RMLTTC0006d", // tar.xz variant of 0006a
-                "RMLTTC0006e", // tar.gz variant of 0006a
-
-                // RMLTTC0004e: RDF/JSON variant of 0004d. Upstream commit 35eb678 added
-                // the required `"type": "literal"` so RDF4J's RDF/JSON parser no longer
-                // rejects the file, but two issues remain: each value is still a JSON
-                // number (`"value": 33`) instead of a string (`"value": "33"`), and no
-                // `"datatype"` field is present. Once parsed the literals are plain
-                // strings, so the same `xsd:integer` mismatch applies.
-                "RMLTTC0004e",
-
-                // ====================================================================
                 // Test-case bugs — individual fixture issues, each with a distinct cause.
                 // ====================================================================
 

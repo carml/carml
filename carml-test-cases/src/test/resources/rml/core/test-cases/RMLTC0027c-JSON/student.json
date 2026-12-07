@@ -1,5 +1,9 @@
 {
   "students": [
-    {"Name": "Zoë Krüger"}
+    {"Name": "Zoë Krüger"},
+    {"Name": "Périgord"},
+    {"Name": "São Paulo"},
+    {"Name": "Ærøskøbing"},
+    {"Name": "東京"}
   ]
 }
