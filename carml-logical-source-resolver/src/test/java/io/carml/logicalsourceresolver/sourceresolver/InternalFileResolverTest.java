@@ -56,14 +56,15 @@ class InternalFileResolverTest {
     }
 
     @Test
-    void givenAbsolutePathStringAndBasePath_whenResolve_thenReturnExpected(@TempDir Path basePath) {
+    void givenAbsolutePathStringAndBasePath_whenResolve_thenUsesAbsolutePath(
+            @TempDir Path basePath, @TempDir Path otherDir) {
         // Given
-        createTestFile(basePath, "input.csv");
+        createTestFile(otherDir, "input.csv");
         var source = CarmlDcatDistribution.builder().build();
         var mapping = Mapping.builder().build();
         var resolver = InternalFileResolver.builder()
                 .basePath(basePath)
-                .pathString("/input.csv")
+                .pathString(otherDir.resolve("input.csv").toAbsolutePath().toString())
                 .build();
 
         // When
@@ -323,7 +324,7 @@ class InternalFileResolverTest {
         var source = CarmlFilePath.builder().build();
         var mapping = Mapping.builder().build();
         var resolver = InternalFileResolver.builder()
-                .pathString("/src/test/resources/emptyBaseInput.csv")
+                .pathString("src/test/resources/emptyBaseInput.csv")
                 .build();
 
         // When
