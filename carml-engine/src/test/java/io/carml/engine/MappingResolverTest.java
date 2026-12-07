@@ -63,6 +63,7 @@ class MappingResolverTest {
     @BeforeEach
     void setUp() {
         lenient().when(logicalView.getFields()).thenReturn(Set.of());
+        lenient().when(logicalView.getViewOn()).thenReturn(logicalSource);
         lenient().when(logicalView.getLeftJoins()).thenReturn(Set.of());
         lenient().when(logicalView.getInnerJoins()).thenReturn(Set.of());
         lenient().when(logicalView.getStructuralAnnotations()).thenReturn(Set.of());
@@ -679,6 +680,7 @@ class MappingResolverTest {
         private LogicalView mockLogicalViewForDecomposition(
                 Set<Field> fields, Set<? extends StructuralAnnotation> annotations, Set<LogicalViewJoin> leftJoins) {
             var view = mock(LogicalView.class);
+            lenient().when(view.getViewOn()).thenReturn(logicalSource);
             lenient().when(view.getFields()).thenReturn(fields);
             @SuppressWarnings("unchecked")
             var typedAnnotations = (Set<StructuralAnnotation>) annotations;

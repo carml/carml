@@ -39,14 +39,9 @@ class TestRmlIoTestCasesWithDuckDb extends DuckDbTestCaseSuite {
 
                 // D2RQ-database source. The mapping declares
                 // `rml:referenceFormulation rml:SQL2008Table` over a `d2rq:Database` source
-                // but does NOT declare `d2rq:jdbcDriver` (and the DSN is the placeholder
-                // `$CONNECTIONDSN`). The DuckDB attacher needs a driver to pick a scanner
-                // extension; with `dbSource.getJdbcDriver()` returning null the lookup in
-                // its driver→extension map blows up:
-                //   NullPointerException at DuckDbDatabaseAttacher.doAttach
-                // Even with a driver declared, the rml-io suite has no live database for
-                // the placeholder DSN — SQL test fixtures live in the rml-io-registry suite
-                // which spins up real databases.
+                // with a MySQL driver and a `resource.sql`. The rml-io suite has no live
+                // database. SQL test fixtures live in the rml-io-registry suite, which starts
+                // real databases.
                 "RMLSTC0006a",
 
                 // XML / XPath sources are not handled by the DuckDB evaluator (no native XML
@@ -67,6 +62,9 @@ class TestRmlIoTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 // Test-case bugs — individual fixture issues; same root causes as the
                 // baseline IO suite. See TestRmlIoTestCases for the per-test rationale.
                 // ====================================================================
+                // The upstream README and metadata.csv now expect output and no error, but the
+                // upstream manifest.ttl still declares `hasError=true`. Remove this skip when the
+                // manifest follows.
                 "RMLSTC0009a");
     }
 }

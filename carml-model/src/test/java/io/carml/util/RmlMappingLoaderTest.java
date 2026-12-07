@@ -7,6 +7,9 @@ import io.carml.model.FilePath;
 import io.carml.model.LogicalTarget;
 import io.carml.model.Target;
 import io.carml.model.TriplesMap;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.eclipse.rdf4j.rio.RDFFormat;
@@ -153,5 +156,32 @@ class RmlMappingLoaderTest {
         assertThat(target).isNotNull().isInstanceOf(Target.class).isNotInstanceOf(FilePath.class);
         // Target-level serialization on the bare node flows through the CarmlTarget proxy.
         assertThat(target.getSerialization()).isEqualTo(iri("http://www.w3.org/ns/formats/N-Quads"));
+    }
+
+    @Test
+    void load_givenFunctionValueWithSubjectMap_doesNotSelectItAsTriplesMap() throws IOException {
+        var mapping = """
+                @prefix rml: <http://w3id.org/rml/> .
+                @prefix fnml: <http://semweb.mmlab.be/ns/fnml#> .
+                @prefix ex: <http://example.com/> .
+
+                ex:TriplesMap a rml:TriplesMap ;
+                  rml:subjectMap [ rml:constant ex:subject ] ;
+                  rml:predicateObjectMap [
+                    rml:predicate ex:value ;
+                    rml:objectMap [
+                      fnml:functionValue [
+                        rml:subjectMap [ rml:termType rml:BlankNode ] ;
+                        rml:predicateObjectMap [ rml:predicate ex:input ; rml:object "x" ] ;
+                      ] ;
+                    ] ;
+                  ] .
+                """;
+
+        try (var mappingStream = new ByteArrayInputStream(mapping.getBytes(StandardCharsets.UTF_8))) {
+            Set<TriplesMap> triplesMaps = mappingLoader.load(RDFFormat.TURTLE, mappingStream);
+
+            assertThat(triplesMaps).hasSize(1);
+        }
     }
 }

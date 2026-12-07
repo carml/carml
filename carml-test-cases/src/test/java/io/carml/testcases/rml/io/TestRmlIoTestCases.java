@@ -27,7 +27,7 @@ class TestRmlIoTestCases extends RmlTestCaseSuite {
 
                 // D2RQ-database source. The mapping declares
                 // `rml:referenceFormulation rml:SQL2008Table` over a `d2rq:Database` source with
-                // a placeholder DSN (`$CONNECTIONDSN`/`$USERNAME`/`$PASSWORD`). CARML's
+                // a MySQL driver and a `resource.sql`. CARML's
                 // {@code CarmlLogicalSource.getReferenceFormulation()} contains a legacy
                 // R2RML compatibility shim that overrides the declared formulation to
                 // {@code ql:Rdb} whenever the source is a {@code DatabaseSource}. The plain
@@ -70,6 +70,9 @@ class TestRmlIoTestCases extends RmlTestCaseSuite {
                 // contradicts the conventional CSV interpretation. Failure:
                 // AssertionFailedError ("Expected RuntimeException to be thrown, but nothing
                 // was thrown").
+                // The upstream README and metadata.csv now expect output and no error, but the
+                // upstream manifest.ttl still declares `hasError=true`. Remove this skip when the
+                // manifest follows.
                 "RMLSTC0009a");
     }
 }

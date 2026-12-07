@@ -131,16 +131,20 @@ public class RmlMappingLoader {
     }
 
     private static Set<Resource> selectTriplesMaps(Model model) {
+        // A function value is a nested triples map. Only its logical source makes it a top-level one.
+        var functionValues = model.filter(null, Rdf.Fnml.functionValue, null).objects();
+
         return model.stream()
-                .filter(RmlMappingLoader::identifiesTriplesMap)
+                .filter(statement -> BASE_SOURCES.contains(statement.getPredicate())
+                        || (identifiesSourcelessTriplesMap(statement)
+                                && !functionValues.contains(statement.getSubject())))
                 .map(Statement::getSubject)
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    private static boolean identifiesTriplesMap(Statement statement) {
+    private static boolean identifiesSourcelessTriplesMap(Statement statement) {
         var predicate = statement.getPredicate();
-        return BASE_SOURCES.contains(predicate)
-                || SUBJECT_MAPS.contains(predicate)
+        return SUBJECT_MAPS.contains(predicate)
                 || (RDF.TYPE.equals(predicate) && Rml.TriplesMap.equals(statement.getObject()));
     }
 

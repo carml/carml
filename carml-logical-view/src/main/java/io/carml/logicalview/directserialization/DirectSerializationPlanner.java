@@ -511,6 +511,12 @@ public class DirectSerializationPlanner {
                 return Optional.of(new TermRecipe.ConstantIri(iri.stringValue()));
             }
             if (constant instanceof Literal literal && position == TermPosition.OBJECT) {
+                if (termMap instanceof ObjectMap objectMap
+                        && (objectMap.getLanguageMap() != null || objectMap.getDatatypeMap() != null)) {
+                    return reject(
+                            IneligibilityReason.CONSTANT_LITERAL_WITH_LANGUAGE_OR_DATATYPE_MAP,
+                            describe(termMap, position, "is a constant literal with a language map or datatype map"));
+                }
                 return Optional.of(constantLiteralRecipe(literal));
             }
             return reject(
@@ -523,8 +529,8 @@ public class DirectSerializationPlanner {
         }
 
         /**
-         * A constant literal is emitted as authored — the engine's constant path never reaches the
-         * declared datatype or language maps, so neither does this.
+         * A constant literal without a language map or datatype map is emitted as authored. The caller
+         * rejects one that has such a map, because the engine applies it.
          */
         private static TermRecipe.ConstantLiteral constantLiteralRecipe(Literal literal) {
             return literal.getLanguage()

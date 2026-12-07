@@ -14,7 +14,6 @@ import io.carml.model.ExpressionField;
 import io.carml.model.ExpressionMap;
 import io.carml.model.Field;
 import io.carml.model.GatherMap;
-import io.carml.model.Input;
 import io.carml.model.Join;
 import io.carml.model.LogicalView;
 import io.carml.model.LogicalViewJoin;
@@ -122,6 +121,7 @@ public final class MappingResolver {
             Long limit,
             DedupMode dedupMode,
             Set<TriplesMap> dependencies) {
+        validateViewOn(logicalView);
         validateViewAndFieldNoCycles(logicalView);
         validateNoNameCollisions(logicalView);
         var optimizedView = eliminateSelfJoins(logicalView);
@@ -164,6 +164,12 @@ public final class MappingResolver {
         var sourcelessView = CarmlLogicalView.builder().fields(Set.of()).build();
         var evaluationContext = EvaluationContext.forImplicitView(limit, Set.of(), DedupStrategy.none());
         return ResolvedMapping.of(triplesMap, sourcelessView, true, Map.of(), evaluationContext, dependencies);
+    }
+
+    private static void validateViewOn(LogicalView logicalView) {
+        if (logicalView.getViewOn() == null) {
+            throw new RmlMapperException("Logical view has no rml:viewOn: %s".formatted(exception(logicalView)));
+        }
     }
 
     private static void validateParentsHaveLogicalSource(TriplesMap triplesMap) {
@@ -234,10 +240,17 @@ public final class MappingResolver {
         }
 
         var functionExecution = expressionMap.getFunctionExecution();
-        return functionExecution == null
-                || functionExecution.getInputs().stream()
-                        .map(Input::getInputValueMap)
-                        .allMatch(MappingResolver::isSourceIndependent);
+        if (functionExecution == null) {
+            return true;
+        }
+
+        var inputMaps = functionExecution.getInputs().stream()
+                .flatMap(input -> Stream.<ExpressionMap>of(input.getParameterMap(), input.getInputValueMap()));
+        return Stream.concat(
+                        Stream.<ExpressionMap>of(functionExecution.getFunctionMap(), expressionMap.getReturnMap()),
+                        inputMaps)
+                .filter(Objects::nonNull)
+                .allMatch(MappingResolver::isSourceIndependent);
     }
 
     private static ResolvedMapping resolveImplicit(

@@ -7,6 +7,8 @@ import io.carml.engine.RmlMapperException;
 import io.carml.engine.rdf.RdfRmlMapper;
 import io.carml.model.Mapping;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.stream.Collectors;
 import org.eclipse.rdf4j.model.BNode;
@@ -31,8 +33,13 @@ class SourcelessTriplesMapTest {
 
     private static RdfRmlMapper mapperFor(String triplesMap) {
         var turtle = PREFIXES + triplesMap;
-        var mapping = Mapping.of(RDFFormat.TURTLE, new ByteArrayInputStream(turtle.getBytes(StandardCharsets.UTF_8)));
-        return RdfRmlMapper.builder().mapping(mapping).build();
+        try (var mappingStream = new ByteArrayInputStream(turtle.getBytes(StandardCharsets.UTF_8))) {
+            return RdfRmlMapper.builder()
+                    .mapping(Mapping.of(RDFFormat.TURTLE, mappingStream))
+                    .build();
+        } catch (IOException ioException) {
+            throw new UncheckedIOException(ioException);
+        }
     }
 
     @Test
@@ -144,6 +151,9 @@ class SourcelessTriplesMapTest {
                 "rml:subjectMap [ rml:constant ex:Gaston ] ;"
                         + " rml:predicateObjectMap [ rml:predicate rdfs:label ; rml:objectMap ["
                         + " rml:constant \"Gaston\" ; rml:languageMap [ rml:reference \"lang\" ] ] ]",
+                "rml:subjectMap [ rml:constant ex:Gaston ] ;"
+                        + " rml:predicateObjectMap [ rml:predicate rdfs:label ; rml:objectMap ["
+                        + " rml:functionExecution [ rml:functionMap [ rml:reference \"fn\" ] ] ] ]",
                 "rml:subjectMap [ rml:constant ex:Gaston ; rml:graphMap [ rml:template \"http://example.com/{g}\" ] ] ;"
                         + " rml:predicateObjectMap [ rml:predicate rdfs:label ; rml:object \"Gaston\" ]"
             })
@@ -240,5 +250,23 @@ class SourcelessTriplesMapTest {
 
         assertThat(model).hasSize(2);
         assertThat(model.objects()).hasSize(2).allMatch(BNode.class::isInstance);
+    }
+
+    @Test
+    void build_givenLogicalViewWithoutViewOn_throwsException() {
+        var triplesMaps = """
+                ex:View a rml:LogicalView ;
+                  rml:field [ rml:fieldName "name" ; rml:reference "name" ] .
+
+                ex:TriplesMap a rml:TriplesMap ;
+                  rml:logicalSource ex:View ;
+                  rml:subjectMap [ rml:constant ex:Gaston ] ;
+                  rml:predicateObjectMap [ rml:predicate rdfs:label ; rml:object "Gaston Lagaffe" ] .
+                """;
+
+        var exception = assertThrows(
+                RmlMapperException.class, () -> mapperFor(triplesMaps).mapToModel());
+
+        assertThat(exception).hasMessageContaining("Logical view has no rml:viewOn");
     }
 }

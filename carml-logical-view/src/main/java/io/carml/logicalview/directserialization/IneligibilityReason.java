@@ -153,6 +153,9 @@ public enum IneligibilityReason {
     /** A term-map constant whose RDF term type does not fit the position it sits in. */
     UNSUPPORTED_CONSTANT_TERM_TYPE,
 
+    /** A constant literal whose language map or datatype map the engine applies to it. */
+    CONSTANT_LITERAL_WITH_LANGUAGE_OR_DATATYPE_MAP,
+
     /** A term map with no constant, reference, template or function at all. */
     NO_TERM_EXPRESSION,
 

@@ -136,8 +136,11 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
         validateTermType(objectMap, Set.of(TermType.IRI, TermType.URI, TermType.UNSAFE_IRI, BLANK_NODE, LITERAL));
 
         if (isBlankNodeWithoutExpression(objectMap)) {
+            var conditions = createEvaluation(objectMap);
             return (expressionEvaluation, datatypeMapper) ->
-                    List.of(RdfMappedValue.of(valueFactory.createBNode(), objectMap.getLogicalTargets()));
+                    conditions.conditionsHold(expressionEvaluation, datatypeMapper)
+                            ? List.of(RdfMappedValue.of(valueFactory.createBNode(), objectMap.getLogicalTargets()))
+                            : List.of();
         }
 
         var generateOverrideDatatypes =
@@ -228,11 +231,9 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
 
         // The conditions decide per row whether the term map produces the constant.
         var evaluation = createEvaluation(termMap);
-        return (expressionEvaluation, datatypeMapper) -> evaluation
-                        .evaluate(expressionEvaluation, datatypeMapper, Value.class)
-                        .isEmpty()
-                ? List.of()
-                : generator.apply(expressionEvaluation, datatypeMapper);
+        return (expressionEvaluation, datatypeMapper) -> evaluation.conditionsHold(expressionEvaluation, datatypeMapper)
+                ? generator.apply(expressionEvaluation, datatypeMapper)
+                : List.of();
     }
 
     private TermGenerator<Value> getUnconditionalConstantGenerator(
@@ -240,21 +241,27 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
             Value constant,
             TermGenerator<? extends Value> generateOverrideDatatypes,
             LanguageMap languageMap) {
-        // A language map or datatype map applies to a constant literal as it does to a reference.
-        if (constant instanceof Literal literal && (languageMap != null || generateOverrideDatatypes != null)) {
-            var lexicalForm = List.<Object>of(literal.getLabel());
-            var languageEvaluation = languageMap != null ? createEvaluation(languageMap) : null;
-            return (expressionEvaluation, datatypeMapper) -> generateTerms(
-                    lexicalForm,
-                    termMap,
-                    null,
-                    getOverrideDatatypes(generateOverrideDatatypes, expressionEvaluation, datatypeMapper),
-                    getLanguageTags(languageEvaluation, expressionEvaluation, datatypeMapper),
-                    IriTermStrategy.VALIDATE);
-        }
-
         // A constant term is the same for every row, so it is built once.
         var preComputed = List.of(RdfMappedValue.of(constant, termMap.getLogicalTargets()));
+
+        // A language map or datatype map applies to a constant literal as it does to a reference.
+        if (constant instanceof Literal literal
+                && termMap.getTermType() == LITERAL
+                && (languageMap != null || generateOverrideDatatypes != null)) {
+            var lexicalForm = List.<Object>of(literal.getLabel());
+            var languageEvaluation = languageMap != null ? createEvaluation(languageMap) : null;
+            return (expressionEvaluation, datatypeMapper) -> {
+                var overrideDatatypes =
+                        getOverrideDatatypes(generateOverrideDatatypes, expressionEvaluation, datatypeMapper);
+                var languageTags = getLanguageTags(languageEvaluation, expressionEvaluation, datatypeMapper);
+                // A map that gives no value for this row leaves the constant as authored.
+                return overrideDatatypes.isEmpty() && languageTags.isEmpty()
+                        ? preComputed
+                        : generateTerms(
+                                lexicalForm, termMap, null, overrideDatatypes, languageTags, IriTermStrategy.VALIDATE);
+            };
+        }
+
         return (expressionEvaluation, datatypeMapper) -> preComputed;
     }
 

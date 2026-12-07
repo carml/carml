@@ -400,8 +400,12 @@ public abstract class RmlMapper<T, K> {
 
         // Use noop cache for a single view without joins to preserve lazy streaming.
         // Otherwise, use a real cache to avoid re-parsing shared sources.
-        var needsCaching = filteredMappings.size() > 1
-                || filteredMappings.stream().anyMatch(rm -> hasJoins(rm.getEffectiveView()));
+        // A mapping without a source reads no records, so it does not count.
+        var sourcedMappings = filteredMappings.stream()
+                .filter(rm -> rm.getEffectiveView().getViewOn() != null)
+                .count();
+        var needsCaching =
+                sourcedMappings > 1 || filteredMappings.stream().anyMatch(rm -> hasJoins(rm.getEffectiveView()));
         var recordCache = needsCaching ? SourceRecordCache.create() : SourceRecordCache.noop();
 
         // Resolve sources eagerly — each Source is resolved once and shared via the cache.
