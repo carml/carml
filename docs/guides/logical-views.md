@@ -26,6 +26,9 @@ A view is defined on a logical source, or on another view, with `rml:viewOn`. It
       rml:field [ a rml:ExpressionField ; rml:fieldName "type" ; rml:reference "$.type" ] ] .
 ```
 
+A field name must have only letters and digits. CARML stops with an error for a name such as `first_name`. Use
+`firstName`.
+
 ## Mapping over a view
 
 A triples map uses the view as its logical source. References and templates use field names. A field inside an

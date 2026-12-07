@@ -39,14 +39,9 @@ class TestRmlIoTestCasesWithDuckDb extends DuckDbTestCaseSuite {
 
                 // D2RQ-database source. The mapping declares
                 // `rml:referenceFormulation rml:SQL2008Table` over a `d2rq:Database` source
-                // but does NOT declare `d2rq:jdbcDriver` (and the DSN is the placeholder
-                // `$CONNECTIONDSN`). The DuckDB attacher needs a driver to pick a scanner
-                // extension; with `dbSource.getJdbcDriver()` returning null the lookup in
-                // its driver→extension map blows up:
-                //   NullPointerException at DuckDbDatabaseAttacher.doAttach
-                // Even with a driver declared, the rml-io suite has no live database for
-                // the placeholder DSN — SQL test fixtures live in the rml-io-registry suite
-                // which spins up real databases.
+                // with a MySQL driver and a `resource.sql`. The rml-io suite has no live
+                // database. SQL test fixtures live in the rml-io-registry suite, which starts
+                // real databases.
                 "RMLSTC0006a",
 
                 // XML / XPath sources are not handled by the DuckDB evaluator (no native XML
@@ -64,41 +59,12 @@ class TestRmlIoTestCasesWithDuckDb extends DuckDbTestCaseSuite {
                 "RMLSTC0012e",
 
                 // ====================================================================
-                // Upstream test fixture bug — incomplete natural-typing fix coverage.
-                //
-                // Mirrors the same skip block in {@link TestRmlIoTestCases}. Both
-                // evaluators produce identical {@code "33"^^xsd:integer} output for these
-                // fixtures (per the rml-io-registry json-path natural-rdf-mapping spec),
-                // so the divergence is on the fixture side. Upstream commit d35ce9a
-                // ("fix: Add natural datatype integer in the expected output", 2026-04-29)
-                // updated many TTC fixtures but missed the format / encoding / compression
-                // sibling variants below — the fixed canonical {@code .nq} sibling is
-                // listed for each.
-                //
-                // Pattern: missing plain `"33"`, unexpected `"33"^^xsd:integer`.
-                // ====================================================================
-                "RMLTTC0004a", // .jsonld variant of 0004d.dump1.nq (fixed)
-                "RMLTTC0004c", // .nt variant of 0004d
-                "RMLTTC0004f", // .rdfxml variant of 0004d
-                "RMLTTC0004g", // .ttl variant of 0004d
-                "RMLTTC0005b", // UTF-16 variant of 0005a (fixed)
-                "RMLTTC0006b", // gzip variant of 0006a (fixed)
-                "RMLTTC0006c", // zip variant of 0006a
-                "RMLTTC0006d", // tar.xz variant of 0006a
-                "RMLTTC0006e", // tar.gz variant of 0006a
-
-                // RMLTTC0004e: RDF/JSON variant of 0004d. Upstream commit 35eb678 added
-                // the required `"type": "literal"` so RDF4J's RDF/JSON parser no longer
-                // rejects the file, but two issues remain: each value is still a JSON
-                // number (`"value": 33`) instead of a string (`"value": "33"`), and no
-                // `"datatype"` field is present. Once parsed the literals are plain
-                // strings, so the same `xsd:integer` mismatch applies.
-                "RMLTTC0004e",
-
-                // ====================================================================
                 // Test-case bugs — individual fixture issues; same root causes as the
                 // baseline IO suite. See TestRmlIoTestCases for the per-test rationale.
                 // ====================================================================
+                // The upstream README and metadata.csv now expect output and no error, but the
+                // upstream manifest.ttl still declares `hasError=true`. Remove this skip when the
+                // manifest follows.
                 "RMLSTC0009a");
     }
 }

@@ -33,16 +33,22 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.Resource;
+import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.util.ModelCollector;
 import org.eclipse.rdf4j.model.vocabulary.DCAT;
+import org.eclipse.rdf4j.model.vocabulary.RDF;
 import org.eclipse.rdf4j.rio.RDFFormat;
 
 public class RmlMappingLoader {
 
     private static final Set<IRI> BASE_SOURCES = Set.of(Rml.logicalSource, OldRml.logicalSource, Rr.logicalTable);
+
+    // A triples map can omit its logical source, so its subject map also identifies it.
+    private static final Set<IRI> SUBJECT_MAPS = Set.of(Rml.subjectMap, Rml.subject);
 
     public static RmlMappingLoader build() {
         return new RmlMappingLoader(new RmlConstantShorthandExpander());
@@ -125,10 +131,21 @@ public class RmlMappingLoader {
     }
 
     private static Set<Resource> selectTriplesMaps(Model model) {
-        return Set.copyOf(model.stream()
-                .filter(statement -> BASE_SOURCES.contains(statement.getPredicate()))
-                .collect(new ModelCollector())
-                .subjects());
+        // A function value is a nested triples map. Only its logical source makes it a top-level one.
+        var functionValues = model.filter(null, Rdf.Fnml.functionValue, null).objects();
+
+        return model.stream()
+                .filter(statement -> BASE_SOURCES.contains(statement.getPredicate())
+                        || (identifiesSourcelessTriplesMap(statement)
+                                && !functionValues.contains(statement.getSubject())))
+                .map(Statement::getSubject)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static boolean identifiesSourcelessTriplesMap(Statement statement) {
+        var predicate = statement.getPredicate();
+        return SUBJECT_MAPS.contains(predicate)
+                || (RDF.TYPE.equals(predicate) && Rml.TriplesMap.equals(statement.getObject()));
     }
 
     private void addTermTypes(MappingCache cache) {

@@ -63,6 +63,7 @@ class MappingResolverTest {
     @BeforeEach
     void setUp() {
         lenient().when(logicalView.getFields()).thenReturn(Set.of());
+        lenient().when(logicalView.getViewOn()).thenReturn(logicalSource);
         lenient().when(logicalView.getLeftJoins()).thenReturn(Set.of());
         lenient().when(logicalView.getInnerJoins()).thenReturn(Set.of());
         lenient().when(logicalView.getStructuralAnnotations()).thenReturn(Set.of());
@@ -584,19 +585,19 @@ class MappingResolverTest {
 
         @Test
         void resolve_givenDecomposableView_returnsMultipleResolvedMappings() {
-            // PK on {id, student_id}, FK on {student_id} -> parent view
-            // Join from parent view gives us _join0.student_name
+            // PK on {id, studentId}, FK on {studentId} -> parent view
+            // Join from parent view gives us studentName
             // POM1 uses "name" (determined by full PK)
-            // POM2 uses "_join0.student_name" (determined by FK subset {student_id})
+            // POM2 uses "studentName" (determined by FK subset {studentId})
             var idField = mockField("id");
-            var studentIdField = mockField("student_id");
+            var studentIdField = mockField("studentId");
             var nameField = mockField("name");
 
             var pk = mock(PrimaryKeyAnnotation.class);
             when(pk.getOnFields()).thenReturn(List.of(idField, studentIdField));
 
             var parentView = mock(LogicalView.class);
-            var joinField = mockExpressionField("_join0.student_name");
+            var joinField = mockExpressionField("studentName");
             var join = mock(LogicalViewJoin.class);
             lenient().when(join.getParentLogicalView()).thenReturn(parentView);
             lenient().when(join.getFields()).thenReturn(Set.of(joinField));
@@ -604,19 +605,19 @@ class MappingResolverTest {
             var fk = mock(ForeignKeyAnnotation.class);
             lenient().when(fk.getOnFields()).thenReturn(List.of(studentIdField));
             lenient().when(fk.getTargetView()).thenReturn(parentView);
-            linkOnKey(join, fk, "student_id");
+            linkOnKey(join, fk, "studentId");
 
             var view = mockLogicalViewForDecomposition(
                     Set.of(idField, studentIdField, nameField), Set.of(pk, fk), Set.of(join));
 
             var pom1 = mockPom(Set.of("name"), false);
-            var pom2 = mockPom(Set.of("_join0.student_name"), false);
+            var pom2 = mockPom(Set.of("studentName"), false);
 
             var tm = mockTriplesMapForDecomposition(
                     view,
                     Set.of(pom1, pom2),
-                    Set.of("id", "student_id"),
-                    Set.of("id", "student_id", "name", "_join0.student_name"));
+                    Set.of("id", "studentId"),
+                    Set.of("id", "studentId", "name", "studentName"));
 
             var result = MappingResolver.resolve(Set.of(tm));
 
@@ -679,6 +680,7 @@ class MappingResolverTest {
         private LogicalView mockLogicalViewForDecomposition(
                 Set<Field> fields, Set<? extends StructuralAnnotation> annotations, Set<LogicalViewJoin> leftJoins) {
             var view = mock(LogicalView.class);
+            lenient().when(view.getViewOn()).thenReturn(logicalSource);
             lenient().when(view.getFields()).thenReturn(fields);
             @SuppressWarnings("unchecked")
             var typedAnnotations = (Set<StructuralAnnotation>) annotations;
@@ -1977,6 +1979,7 @@ class MappingResolverTest {
         void resolve_givenExternalParent_doesNotTreatAsDependency() {
             var externalTm = mock(TriplesMap.class);
             lenient().when(externalTm.getResourceName()).thenReturn("External");
+            lenient().when(externalTm.getLogicalSource()).thenReturn(logicalSource);
 
             // tmA references externalTm, but externalTm is NOT in the input set
             var tmA = createTriplesMapWithDeps("A", externalTm);
@@ -2030,5 +2033,31 @@ class MappingResolverTest {
         var parentIdField = mock(Field.class);
         lenient().when(parentIdField.getFieldName()).thenReturn("id");
         lenient().when(fk.getTargetFields()).thenReturn(List.of(parentIdField));
+    }
+
+    @Test
+    void resolve_givenFieldNameWithOtherCharacter_throwsException() {
+        lenient().when(triplesMap.getLogicalSource()).thenReturn(logicalView);
+        lenient().when(expressionField.getFieldName()).thenReturn("first_name");
+        lenient().when(logicalView.getFields()).thenReturn(Set.of(expressionField));
+
+        var triplesMaps = Set.of(triplesMap);
+        var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.resolve(triplesMaps));
+
+        assertThat(exception).hasMessageContaining("Invalid field name 'first_name'");
+    }
+
+    @Test
+    void resolve_givenNestedFieldNameWithOtherCharacter_throwsException() {
+        lenient().when(triplesMap.getLogicalSource()).thenReturn(logicalView);
+        lenient().when(iterableField.getFieldName()).thenReturn("items");
+        lenient().when(nestedExpressionField.getFieldName()).thenReturn("item.name");
+        lenient().when(iterableField.getFields()).thenReturn(Set.of(nestedExpressionField));
+        lenient().when(logicalView.getFields()).thenReturn(Set.of(iterableField));
+
+        var triplesMaps = Set.of(triplesMap);
+        var exception = assertThrows(RmlMapperException.class, () -> MappingResolver.resolve(triplesMaps));
+
+        assertThat(exception).hasMessageContaining("Invalid field name 'item.name'");
     }
 }

@@ -27,6 +27,25 @@ flowchart TD
 Before evaluation CARML orders the triples maps so that a parent comes before the maps that refer to it. A cycle of
 `rml:parentTriplesMap` references is an error.
 
+## Triples maps without a logical source
+
+A triples map can omit `rml:logicalSource` when no term map needs source data. Each term map must be one of these:
+
+- a constant-valued term map, which includes a function execution that has only constant inputs,
+- a blank node term map without an expression.
+
+CARML maps such a triples map exactly once, and no evaluator runs for it. A template, a reference, or an
+`rml:parentTriplesMap` in such a triples map is an error.
+
+```turtle
+<#Gaston> a rml:TriplesMap ;
+  rml:subjectMap [ rml:constant <http://example.com/Gaston> ] ;
+  rml:predicateObjectMap [
+    rml:predicate rdfs:label ;
+    rml:objectMap [ rml:constant "Gaston Lagaffe" ; rml:languageMap [ rml:constant "fr-BE" ] ]
+  ] .
+```
+
 ## What applies to which mappings
 
 For every mapping:

@@ -400,8 +400,12 @@ public abstract class RmlMapper<T, K> {
 
         // Use noop cache for a single view without joins to preserve lazy streaming.
         // Otherwise, use a real cache to avoid re-parsing shared sources.
-        var needsCaching = filteredMappings.size() > 1
-                || filteredMappings.stream().anyMatch(rm -> hasJoins(rm.getEffectiveView()));
+        // A mapping without a source reads no records, so it does not count.
+        var sourcedMappings = filteredMappings.stream()
+                .filter(rm -> rm.getEffectiveView().getViewOn() != null)
+                .count();
+        var needsCaching =
+                sourcedMappings > 1 || filteredMappings.stream().anyMatch(rm -> hasJoins(rm.getEffectiveView()));
         var recordCache = needsCaching ? SourceRecordCache.create() : SourceRecordCache.noop();
 
         // Resolve sources eagerly — each Source is resolved once and shared via the cache.
@@ -551,14 +555,19 @@ public abstract class RmlMapper<T, K> {
      */
     private Flux<ViewIteration> evaluateWithObservation(
             ResolvedMapping rm, PreparedPipeline prepared, PipelineCounters counters) {
-        return logicalViewEvaluator
-                .evaluate(
+        // A view without a source belongs to a triples map without a logical source. No evaluator
+        // can match it, and it has exactly one iteration.
+        var iterations = rm.getEffectiveView().getViewOn() == null
+                ? Flux.just(ViewIteration.of(0, Map.of(), Map.of(), Map.of()))
+                : logicalViewEvaluator.evaluate(
                         rm.getEffectiveView(),
                         prepared.sourceResolver(),
                         rm.getEvaluationContext(),
                         prepared.recordCache(),
                         prepared.logicalSourcesPerSource(),
-                        prepared.expressionsPerLogicalSource())
+                        prepared.expressionsPerLogicalSource());
+
+        return iterations
                 .doOnSubscribe(sub -> {
                     counters.startNanos.set(System.nanoTime());
                     observer.onViewEvaluationStart(rm, logicalViewEvaluator);

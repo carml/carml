@@ -962,6 +962,15 @@ class DirectSerializationPlannerTest {
                                 .build()),
                         IneligibilityReason.NO_TERM_EXPRESSION),
                 Arguments.of(
+                        "constant literal with a language map",
+                        withObjectMap(CarmlObjectMap.builder()
+                                .constant(VF.createLiteral("hello"))
+                                .languageMap(CarmlLanguageMap.builder()
+                                        .constant(VF.createLiteral("en"))
+                                        .build())
+                                .build()),
+                        IneligibilityReason.CONSTANT_LITERAL_WITH_LANGUAGE_OR_DATATYPE_MAP),
+                Arguments.of(
                         "literal constant in predicate position",
                         CarmlTriplesMap.builder()
                                 .subjectMap(templateSubject("http://example.org/item/{id}"))

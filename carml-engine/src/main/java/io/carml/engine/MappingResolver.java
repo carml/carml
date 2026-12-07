@@ -1,5 +1,6 @@
 package io.carml.engine;
 
+import static io.carml.util.LogUtil.exception;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import io.carml.logicalview.DedupStrategy;
@@ -8,9 +9,11 @@ import io.carml.logicalview.ImplicitViewFactory;
 import io.carml.logicalview.JoinAnnotations;
 import io.carml.logicalview.ViewDecomposer;
 import io.carml.model.AbstractLogicalSource;
+import io.carml.model.BaseObjectMap;
 import io.carml.model.ExpressionField;
 import io.carml.model.ExpressionMap;
 import io.carml.model.Field;
+import io.carml.model.GatherMap;
 import io.carml.model.Join;
 import io.carml.model.LogicalView;
 import io.carml.model.LogicalViewJoin;
@@ -33,9 +36,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -47,6 +52,8 @@ import java.util.stream.Stream;
  * mappings are wrapped in a synthetic LogicalView via {@link ImplicitViewFactory}.
  */
 public final class MappingResolver {
+
+    private static final Pattern ALPHANUMERIC = Pattern.compile("[A-Za-z0-9]+");
 
     private MappingResolver() {}
 
@@ -98,6 +105,11 @@ public final class MappingResolver {
     private static List<ResolvedMapping> resolveOne(
             TriplesMap triplesMap, Long limit, DedupMode dedupMode, Set<TriplesMap> dependencies) {
         var logicalSource = triplesMap.getLogicalSource();
+        validateParentsHaveLogicalSource(triplesMap);
+
+        if (logicalSource == null) {
+            return List.of(resolveSourceless(triplesMap, limit, dependencies));
+        }
 
         if (logicalSource instanceof LogicalView logicalView) {
             return resolveExplicit(triplesMap, logicalView, limit, dedupMode, dependencies);
@@ -112,7 +124,9 @@ public final class MappingResolver {
             Long limit,
             DedupMode dedupMode,
             Set<TriplesMap> dependencies) {
+        validateViewOn(logicalView);
         validateViewAndFieldNoCycles(logicalView);
+        validateFieldNames(logicalView);
         validateNoNameCollisions(logicalView);
         var optimizedView = eliminateSelfJoins(logicalView);
         var fieldOrigins = buildFieldOrigins(triplesMap, optimizedView);
@@ -141,6 +155,106 @@ public final class MappingResolver {
                     group.emitsClassTriples()));
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * Resolves a TriplesMap without a logical source to a view without a source and without fields.
+     * The engine maps such a view with exactly one iteration.
+     *
+     * @throws RmlMapperException if a term map of the TriplesMap needs source data
+     */
+    private static ResolvedMapping resolveSourceless(TriplesMap triplesMap, Long limit, Set<TriplesMap> dependencies) {
+        validateSourceIndependent(triplesMap);
+        var sourcelessView = CarmlLogicalView.builder().fields(Set.of()).build();
+        var evaluationContext = EvaluationContext.forImplicitView(limit, Set.of(), DedupStrategy.none());
+        return ResolvedMapping.of(triplesMap, sourcelessView, true, Map.of(), evaluationContext, dependencies);
+    }
+
+    private static void validateViewOn(LogicalView logicalView) {
+        if (logicalView.getViewOn() == null) {
+            throw new RmlMapperException("Logical view has no rml:viewOn: %s".formatted(exception(logicalView)));
+        }
+    }
+
+    private static void validateParentsHaveLogicalSource(TriplesMap triplesMap) {
+        allObjectMaps(triplesMap)
+                .filter(RefObjectMap.class::isInstance)
+                .map(RefObjectMap.class::cast)
+                .filter(refObjectMap -> refObjectMap.getParentTriplesMap() == null
+                        || refObjectMap.getParentTriplesMap().getLogicalSource() == null)
+                .findFirst()
+                .ifPresent(refObjectMap -> {
+                    throw new RmlMapperException(("The parent triples map of a referencing object map has no logical"
+                                    + " source. Possibly the parent triples map does not exist, or the reference to"
+                                    + " it is misspelled: %s")
+                            .formatted(exception(triplesMap, refObjectMap)));
+                });
+    }
+
+    private static Stream<BaseObjectMap> allObjectMaps(TriplesMap triplesMap) {
+        return Stream.concat(
+                triplesMap.getSubjectMaps().stream().flatMap(MappingResolver::gatheredObjectMaps),
+                triplesMap.getPredicateObjectMaps().stream()
+                        .flatMap(pom -> pom.getObjectMaps().stream())
+                        .flatMap(MappingResolver::withGatheredObjectMaps));
+    }
+
+    private static void validateSourceIndependent(TriplesMap triplesMap) {
+        var objectMaps = allObjectMaps(triplesMap).toList();
+
+        var termMaps = Stream.<Stream<? extends ExpressionMap>>of(
+                        triplesMap.getSubjectMaps().stream()
+                                .flatMap(subjectMap ->
+                                        Stream.concat(Stream.of(subjectMap), subjectMap.getGraphMaps().stream())),
+                        triplesMap.getPredicateObjectMaps().stream()
+                                .flatMap(pom ->
+                                        Stream.concat(pom.getPredicateMaps().stream(), pom.getGraphMaps().stream())),
+                        objectMaps.stream()
+                                .filter(ObjectMap.class::isInstance)
+                                .map(ObjectMap.class::cast)
+                                .flatMap(objectMap -> Stream.<ExpressionMap>of(
+                                        objectMap, objectMap.getLanguageMap(), objectMap.getDatatypeMap())))
+                .<ExpressionMap>flatMap(termMapStream -> termMapStream)
+                .filter(Objects::nonNull);
+
+        if (objectMaps.stream().anyMatch(RefObjectMap.class::isInstance)
+                || !termMaps.allMatch(MappingResolver::isSourceIndependent)) {
+            throw new RmlMapperException(("A triples map without a logical source must only have constant-valued term"
+                            + " maps, or blank node term maps without an expression: %s")
+                    .formatted(exception(triplesMap)));
+        }
+    }
+
+    private static Stream<BaseObjectMap> withGatheredObjectMaps(BaseObjectMap objectMap) {
+        return objectMap instanceof GatherMap gatherMap
+                ? Stream.concat(Stream.of(objectMap), gatheredObjectMaps(gatherMap))
+                : Stream.of(objectMap);
+    }
+
+    private static Stream<BaseObjectMap> gatheredObjectMaps(GatherMap gatherMap) {
+        return gatherMap.getGathers().stream().flatMap(MappingResolver::withGatheredObjectMaps);
+    }
+
+    private static boolean isSourceIndependent(ExpressionMap expressionMap) {
+        if (expressionMap.getReference() != null
+                || expressionMap.getTemplate() != null
+                || expressionMap.getFunctionValue() != null
+                || !expressionMap.getExpressionMapExpressionSet().isEmpty()) {
+            return false;
+        }
+
+        var functionExecution = expressionMap.getFunctionExecution();
+        if (functionExecution == null) {
+            return true;
+        }
+
+        var inputMaps = functionExecution.getInputs().stream()
+                .flatMap(input -> Stream.<ExpressionMap>of(input.getParameterMap(), input.getInputValueMap()));
+        return Stream.concat(
+                        Stream.<ExpressionMap>of(functionExecution.getFunctionMap(), expressionMap.getReturnMap()),
+                        inputMaps)
+                .filter(Objects::nonNull)
+                .allMatch(MappingResolver::isSourceIndependent);
     }
 
     private static ResolvedMapping resolveImplicit(
@@ -806,6 +920,34 @@ public final class MappingResolver {
             }
             collectFieldNamesForCollisionCheck(field.getFields(), absoluteName, seen, view);
         }
+    }
+
+    /**
+     * Validates that every declared field name of the view and of its joins is an alphanumerical
+     * string, as RML-LV requires.
+     *
+     * @throws RmlMapperException if a field name has another character, or is empty
+     */
+    static void validateFieldNames(LogicalView view) {
+        var joinFields = Stream.concat(nullSafe(view.getLeftJoins()).stream(), nullSafe(view.getInnerJoins()).stream())
+                .flatMap(join -> nullSafe(join.getFields()).stream());
+
+        Stream.concat(nullSafe(view.getFields()).stream(), joinFields)
+                .flatMap(MappingResolver::withNestedFields)
+                .map(Field::getFieldName)
+                .filter(fieldName ->
+                        fieldName != null && !ALPHANUMERIC.matcher(fieldName).matches())
+                .findFirst()
+                .ifPresent(fieldName -> {
+                    throw new RmlMapperException(
+                            "Invalid field name '%s' in logical view %s: a field name must only have letters and digits"
+                                    .formatted(fieldName, view.getResourceName()));
+                });
+    }
+
+    private static Stream<Field> withNestedFields(Field field) {
+        return Stream.concat(
+                Stream.of(field), nullSafe(field.getFields()).stream().flatMap(MappingResolver::withNestedFields));
     }
 
     private static <T> Set<T> nullSafe(Set<T> set) {

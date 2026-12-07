@@ -197,12 +197,7 @@ public class RdfExpressionMapEvaluation {
     public <T> List<T> evaluate(
             ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper, Class<T> expectedType) {
         // Gate: evaluate conditions first — if any is falsy, produce no values.
-        if (FunctionExecutionSupport.anyConditionFails(
-                expressionMap.getConditions(),
-                functionRegistry,
-                recursiveEvaluator(),
-                expressionEvaluation,
-                datatypeMapper)) {
+        if (!conditionsHold(expressionEvaluation, datatypeMapper)) {
             return List.of();
         }
 
@@ -226,6 +221,20 @@ public class RdfExpressionMapEvaluation {
             throw new RdfExpressionMapEvaluationException(
                     "Encountered expressionMap without an expression %s".formatted(exception(expressionMap)));
         }
+    }
+
+    /**
+     * Evaluates the conditions of this expression map against the given row context.
+     *
+     * @return {@code true} if there are no conditions, or if every condition holds
+     */
+    public boolean conditionsHold(ExpressionEvaluation expressionEvaluation, DatatypeMapper datatypeMapper) {
+        return !FunctionExecutionSupport.anyConditionFails(
+                expressionMap.getConditions(),
+                functionRegistry,
+                recursiveEvaluator(),
+                expressionEvaluation,
+                datatypeMapper);
     }
 
     private List<Value> evaluateConstant() {
