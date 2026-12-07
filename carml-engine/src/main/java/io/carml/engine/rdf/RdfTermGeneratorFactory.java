@@ -167,7 +167,7 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
         if (termMap instanceof GatherMap gatherMap && !gatherMap.getGathers().isEmpty()) {
             return getGatherMapGenerator(gatherMap);
         } else if (termMap.getConstant() != null) {
-            return getConstantGenerator(termMap, allowedConstantTypes);
+            return getConstantGenerator(termMap, allowedConstantTypes, generateOverrideDatatypes, languageMap);
         } else if (termMap.getReference() != null) {
             return getReferenceGenerator(termMap, generateOverrideDatatypes, languageMap);
         } else if (termMap.getTemplate() != null) {
@@ -195,7 +195,10 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
     }
 
     private TermGenerator<? extends Value> getConstantGenerator(
-            TermMap termMap, Set<Class<? extends Value>> allowedConstantTypes) {
+            TermMap termMap,
+            Set<Class<? extends Value>> allowedConstantTypes,
+            TermGenerator<? extends Value> generateOverrideDatatypes,
+            LanguageMap languageMap) {
         Value constant = termMap.getConstant();
         if (allowedConstantTypes.stream().noneMatch(allowed -> allowed.isInstance(constant))) {
             throw new TermGeneratorFactoryException(String.format(
@@ -209,6 +212,20 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
             return createEvaluatingGenerator(
                     createEvaluation(termMap), termMap, null, null, null, IriTermStrategy.VALIDATE);
         }
+
+        // A language map or datatype map applies to a constant literal as it does to a reference.
+        if (constant instanceof Literal literal && (languageMap != null || generateOverrideDatatypes != null)) {
+            var lexicalForm = List.<Object>of(literal.getLabel());
+            var languageEvaluation = languageMap != null ? createEvaluation(languageMap) : null;
+            return (expressionEvaluation, datatypeMapper) -> generateTerms(
+                    lexicalForm,
+                    termMap,
+                    null,
+                    getOverrideDatatypes(generateOverrideDatatypes, expressionEvaluation, datatypeMapper),
+                    getLanguageTags(languageEvaluation, expressionEvaluation, datatypeMapper),
+                    IriTermStrategy.VALIDATE);
+        }
+
         var preComputed = List.of(RdfMappedValue.of(constant, termMap.getLogicalTargets()));
         return (expressionEvaluation, datatypeMapper) -> preComputed;
     }
