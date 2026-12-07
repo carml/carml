@@ -220,4 +220,25 @@ class SourcelessTriplesMapTest {
 
         assertThat(exception).hasMessageContaining("A triples map without a logical source");
     }
+
+    @Test
+    void map_givenBlankNodeObjectWithoutExpression_producesBlankNodeObject() {
+        var mapper = mapperFor("""
+                ex:TriplesMap a rml:TriplesMap ;
+                  rml:subjectMap [ rml:constant ex:Gaston ] ;
+                  rml:predicateObjectMap [
+                    rml:predicate rdfs:seeAlso ;
+                    rml:objectMap [ rml:termType rml:BlankNode ] ;
+                  ] ;
+                  rml:predicateObjectMap [
+                    rml:predicate rdfs:isDefinedBy ;
+                    rml:objectMap [ rml:termType rml:BlankNode ] ;
+                  ] .
+                """);
+
+        var model = mapper.mapToModel();
+
+        assertThat(model).hasSize(2);
+        assertThat(model.objects()).hasSize(2).allMatch(BNode.class::isInstance);
+    }
 }

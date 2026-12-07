@@ -135,11 +135,26 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
     public TermGenerator<Value> getObjectGenerator(ObjectMap objectMap) {
         validateTermType(objectMap, Set.of(TermType.IRI, TermType.URI, TermType.UNSAFE_IRI, BLANK_NODE, LITERAL));
 
+        if (isBlankNodeWithoutExpression(objectMap)) {
+            return (expressionEvaluation, datatypeMapper) ->
+                    List.of(RdfMappedValue.of(valueFactory.createBNode(), objectMap.getLogicalTargets()));
+        }
+
         var generateOverrideDatatypes =
                 objectMap.getDatatypeMap() == null ? null : getDatatypeGenerator(objectMap.getDatatypeMap());
 
         return (TermGenerator<Value>) createTermGenerator(
                 objectMap, Set.of(IRI.class, Literal.class), generateOverrideDatatypes, objectMap.getLanguageMap());
+    }
+
+    private static boolean isBlankNodeWithoutExpression(ObjectMap objectMap) {
+        return objectMap.getTermType() == BLANK_NODE
+                && objectMap.getConstant() == null
+                && objectMap.getReference() == null
+                && objectMap.getTemplate() == null
+                && objectMap.getGathers().isEmpty()
+                && objectMap.getFunctionExecution() == null
+                && objectMap.getFunctionValue() == null;
     }
 
     @Override
@@ -206,13 +221,25 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
                     constant.getClass().getSimpleName()));
         }
 
-        // Pre-evaluate: constant terms produce the same result for every row — unless the
-        // term map has conditions that must be evaluated per row.
-        if (!termMap.getConditions().isEmpty()) {
-            return createEvaluatingGenerator(
-                    createEvaluation(termMap), termMap, null, null, null, IriTermStrategy.VALIDATE);
+        var generator = getUnconditionalConstantGenerator(termMap, constant, generateOverrideDatatypes, languageMap);
+        if (termMap.getConditions().isEmpty()) {
+            return generator;
         }
 
+        // The conditions decide per row whether the term map produces the constant.
+        var evaluation = createEvaluation(termMap);
+        return (expressionEvaluation, datatypeMapper) -> evaluation
+                        .evaluate(expressionEvaluation, datatypeMapper, Value.class)
+                        .isEmpty()
+                ? List.of()
+                : generator.apply(expressionEvaluation, datatypeMapper);
+    }
+
+    private TermGenerator<Value> getUnconditionalConstantGenerator(
+            TermMap termMap,
+            Value constant,
+            TermGenerator<? extends Value> generateOverrideDatatypes,
+            LanguageMap languageMap) {
         // A language map or datatype map applies to a constant literal as it does to a reference.
         if (constant instanceof Literal literal && (languageMap != null || generateOverrideDatatypes != null)) {
             var lexicalForm = List.<Object>of(literal.getLabel());
@@ -226,6 +253,7 @@ public class RdfTermGeneratorFactory implements TermGeneratorFactory<Value> {
                     IriTermStrategy.VALIDATE);
         }
 
+        // A constant term is the same for every row, so it is built once.
         var preComputed = List.of(RdfMappedValue.of(constant, termMap.getLogicalTargets()));
         return (expressionEvaluation, datatypeMapper) -> preComputed;
     }
