@@ -32,7 +32,9 @@ jobs:
           git config user.name "GitHub Actions"
 
       - name: Maven Snapshot Deploy
-        run: mvn clean deploy
+        # The conformance suites are not a library, so they stay out of the snapshot repository.
+        # The Build workflow runs them on every push.
+        run: mvn clean deploy -pl '!carml-test-cases'
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ github.token }}
