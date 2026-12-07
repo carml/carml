@@ -286,7 +286,7 @@ An annotation states a fact about a view's rows. CARML uses it to skip deduplica
 ```turtle
 <#DeptView> rml:structuralAnnotation [
     a rml:PrimaryKeyAnnotation ;
-    rml:onFields [ a rml:Field ; rml:fieldName "dept_id" ] ] .
+    rml:onFields [ a rml:Field ; rml:fieldName "deptId" ] ] .
 ```
 
 CARML does not check an annotation against the data, and acts on it:

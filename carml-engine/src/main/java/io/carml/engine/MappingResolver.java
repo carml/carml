@@ -40,6 +40,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -51,6 +52,8 @@ import java.util.stream.Stream;
  * mappings are wrapped in a synthetic LogicalView via {@link ImplicitViewFactory}.
  */
 public final class MappingResolver {
+
+    private static final Pattern ALPHANUMERIC = Pattern.compile("[A-Za-z0-9]+");
 
     private MappingResolver() {}
 
@@ -123,6 +126,7 @@ public final class MappingResolver {
             Set<TriplesMap> dependencies) {
         validateViewOn(logicalView);
         validateViewAndFieldNoCycles(logicalView);
+        validateFieldNames(logicalView);
         validateNoNameCollisions(logicalView);
         var optimizedView = eliminateSelfJoins(logicalView);
         var fieldOrigins = buildFieldOrigins(triplesMap, optimizedView);
@@ -916,6 +920,34 @@ public final class MappingResolver {
             }
             collectFieldNamesForCollisionCheck(field.getFields(), absoluteName, seen, view);
         }
+    }
+
+    /**
+     * Validates that every declared field name of the view and of its joins is an alphanumerical
+     * string, as RML-LV requires.
+     *
+     * @throws RmlMapperException if a field name has another character, or is empty
+     */
+    static void validateFieldNames(LogicalView view) {
+        var joinFields = Stream.concat(nullSafe(view.getLeftJoins()).stream(), nullSafe(view.getInnerJoins()).stream())
+                .flatMap(join -> nullSafe(join.getFields()).stream());
+
+        Stream.concat(nullSafe(view.getFields()).stream(), joinFields)
+                .flatMap(MappingResolver::withNestedFields)
+                .map(Field::getFieldName)
+                .filter(fieldName ->
+                        fieldName != null && !ALPHANUMERIC.matcher(fieldName).matches())
+                .findFirst()
+                .ifPresent(fieldName -> {
+                    throw new RmlMapperException(
+                            "Invalid field name '%s' in logical view %s: a field name must only have letters and digits"
+                                    .formatted(fieldName, view.getResourceName()));
+                });
+    }
+
+    private static Stream<Field> withNestedFields(Field field) {
+        return Stream.concat(
+                Stream.of(field), nullSafe(field.getFields()).stream().flatMap(MappingResolver::withNestedFields));
     }
 
     private static <T> Set<T> nullSafe(Set<T> set) {

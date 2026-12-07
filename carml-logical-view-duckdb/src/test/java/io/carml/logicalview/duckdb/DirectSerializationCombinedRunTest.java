@@ -147,7 +147,7 @@ class DirectSerializationCombinedRunTest {
             ex:customerView a rml:LogicalView ;
               rml:viewOn ex:customerSource ;
               rml:field [ a rml:ExpressionField ; rml:fieldName "cid" ; rml:reference "cid" ] ;
-              rml:field [ a rml:ExpressionField ; rml:fieldName "cust_name" ; rml:reference "cust_name" ] .
+              rml:field [ a rml:ExpressionField ; rml:fieldName "custName" ; rml:reference "cust_name" ] .
 
             ex:orderSource a rml:LogicalSource ;
               rml:source [ a rml:RelativePathSource ; rml:root rml:MappingDirectory ; rml:path "orders2.csv" ] ;
@@ -161,7 +161,7 @@ class DirectSerializationCombinedRunTest {
               rml:leftJoin [
                 rml:parentLogicalView ex:customerView ;
                 rml:joinCondition [ rml:parent "cid" ; rml:child "cid" ] ;
-                rml:field [ a rml:ExpressionField ; rml:fieldName "cust_name" ; rml:reference "cust_name" ] ] ;
+                rml:field [ a rml:ExpressionField ; rml:fieldName "custName" ; rml:reference "cust_name" ] ] ;
               rml:structuralAnnotation [
                 a rml:PrimaryKeyAnnotation ;
                 rml:onFields
