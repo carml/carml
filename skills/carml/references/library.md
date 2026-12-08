@@ -304,6 +304,9 @@ try (var duckDb = DuckDbLogicalViewEvaluatorFactory.createOnDisk()) {
 
 The join executor's arguments are the row threshold, whether to spill to a file, and the directory for that file.
 
+Do not put `subscribeOn(scheduler)` on the mapper's output when you use this join executor and read the output on
+another thread: the mapping stops and does not finish. Use `subscribeOn(scheduler, false)`, or `publishOn`.
+
 ## Direct serialization
 
 The library never takes the direct path by itself. Ask for it and fall back:

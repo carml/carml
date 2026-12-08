@@ -14,6 +14,10 @@ import java.nio.file.Path;
  *
  * <p>Constructed explicitly by the application — there is no {@code @AutoService} discovery, since
  * the spillable executor is opt-in via the CLI.
+ *
+ * <p>A spilled join blocks the thread that subscribes to its result while it waits for demand. A
+ * {@code subscribeOn(scheduler)} downstream sends each request from another thread to that blocked
+ * thread, and the mapping stops. Use {@code subscribeOn(scheduler, false)} there.
  */
 public final class DuckDbJoinExecutorFactory implements JoinExecutorFactory {
 
