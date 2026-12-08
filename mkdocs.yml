@@ -4,7 +4,7 @@ site_url: https://carml.io/
 repo_url: https://github.com/carml/carml
 repo_name: carml/carml
 edit_uri: edit/main/docs/
-copyright: Copyright &copy; 2017 Taxonic B.V., 2020 Skemu. MIT License.
+copyright: Released under the <a href="https://github.com/carml/carml/blob/main/LICENSE.md">MIT License</a>.
 docs_dir: docs
 
 theme:
