@@ -1612,8 +1612,9 @@ formats, an iterator.</p>
 <li>No <code>rml:root</code>, or <code>rml:CurrentWorkingDirectory</code>: the working directory.</li>
 <li><code>rml:MappingDirectory</code>: the directory of the mapping file. This needs a mapping loaded from exactly one file path.</li>
 </ul>
-<p>Without a base directory, an absolute <code>rml:path</code> is used as it is. In the library, <code>fileResolver(Path)</code> and
-<code>classPathResolver(String)</code> on the builder override <code>rml:root</code>, and in the CLI <code>-rsl</code> does.</p>
+<p>In the library, <code>fileResolver(Path)</code> and <code>classPathResolver(String)</code> on the builder override <code>rml:root</code>, and in the
+CLI <code>-rsl</code> does.</p>
+<p>An absolute <code>rml:path</code> is used as it is. <code>rml:root</code>, <code>fileResolver(Path)</code> and <code>-rsl</code> do not change it.</p>
 <h3 id="compression-and-encoding">Compression and encoding<a class="headerlink" href="#compression-and-encoding" title="Permanent link">&para;</a></h3>
 <p><code>rml:compression</code> on a source can be <code>rml:gzip</code>, <code>rml:zip</code>, <code>rml:targz</code> or <code>rml:tarxz</code>. From an archive CARML reads
 the first entry. <code>rml:encoding</code> can be <code>rml:UTF-8</code> or <code>rml:UTF-16</code>.</p>
@@ -1669,6 +1670,9 @@ missing, so that they produce no triple:</p>
 </code></pre></div>
 <p>With <code>rml:SQL2008Table</code>, <code>rml:iterator</code> holds a table name and CARML runs <code>SELECT * FROM</code> that table.</p>
 <p>The R2RML properties <code>rr:sqlQuery</code> and <code>rr:tableName</code> still work in legacy mappings.</p>
+<p>A reference names a column of the query result. CARML first looks for the exact name. If there is none, it uses the
+one column whose name differs only in case. PostgreSQL makes an unquoted column name lower case, so the reference
+<code>Name</code> finds the column <code>name</code>.</p>
 <p>MySQL and PostgreSQL are supported. Which component talks to the database depends on the
 <a href="../../concepts/evaluators/">evaluator</a>. The native SQL evaluator sends the query, joins included, to the database.
 The DuckDB evaluator attaches the database and runs the joins itself.</p>

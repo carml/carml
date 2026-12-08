@@ -1601,6 +1601,12 @@ In a container, give both places enough room. With an image built from the
 <code>carml-logical-view-join-duckdb</code>. Its arguments are the row threshold, whether to spill to a file, and the directory
 for that file. Registering either one switches off classpath discovery of evaluators. With both registered as above,
 DuckDB takes the views it can run and the reactive evaluator, with the spillable join, takes the rest.</p>
+<div class="admonition warning">
+<p class="admonition-title">Do not use <code>subscribeOn</code> with the spillable join</p>
+<p>The spillable join blocks the thread that subscribes to the mapper's output while it waits for demand. If you
+put <code>subscribeOn(scheduler)</code> on that output and read it on another thread, the mapping stops and does not
+finish. Subscribe without <code>subscribeOn</code>, or use <code>subscribeOn(scheduler, false)</code>. <code>publishOn</code> is safe.</p>
+</div>
 <h2 id="take-the-output-as-a-stream">Take the output as a stream<a class="headerlink" href="#take-the-output-as-a-stream" title="Permanent link">&para;</a></h2>
 <ul>
 <li>In the library, use <code>map()</code> or the byte methods, not <code>mapToModel()</code>. See

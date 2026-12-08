@@ -604,10 +604,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#map-one-record-from-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Map one record from memory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#builder-options" class="md-nav__link">
     <span class="md-ellipsis">
       
         Builder options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-from-carml-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade from CARML 0.4
       
     </span>
   </a>
@@ -1449,10 +1471,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#map-one-record-from-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Map one record from memory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#builder-options" class="md-nav__link">
     <span class="md-ellipsis">
       
         Builder options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-from-carml-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade from CARML 0.4
       
     </span>
   </a>
@@ -1578,15 +1622,112 @@ it only for results that fit in memory.</p>
 </code></pre></div>
 <p>Each <code>byte[]</code> is a chunk of about 64 KB, not one line. Set
 <code>byteChunkSize(0)</code> on the builder if you need one array per line.</p>
+<h2 id="map-one-record-from-memory">Map one record from memory<a class="headerlink" href="#map-one-record-from-memory" title="Permanent link">&para;</a></h2>
+<p>Use <code>mapRecord</code> when your application has the data in memory and CARML must not read a source. An example is a
+service that maps each response to RDF.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">com.fasterxml.jackson.databind.JsonNode</span><span class="p">;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">com.fasterxml.jackson.databind.ObjectMapper</span><span class="p">;</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">Set</span><span class="o">&lt;</span><span class="n">TriplesMap</span><span class="o">&gt;</span><span class="w"> </span><span class="n">triplesMaps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">RmlMappingLoader</span><span class="p">.</span><span class="na">build</span><span class="p">().</span><span class="na">load</span><span class="p">(</span><span class="n">RDFFormat</span><span class="p">.</span><span class="na">TURTLE</span><span class="p">,</span><span class="w"> </span><span class="n">Paths</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="s">"mapping.ttl"</span><span class="p">));</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="n">RdfRmlMapper</span><span class="w"> </span><span class="n">mapper</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">RdfRmlMapper</span><span class="p">.</span><span class="na">builder</span><span class="p">()</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="p">.</span><span class="na">triplesMaps</span><span class="p">(</span><span class="n">triplesMaps</span><span class="p">)</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="p">.</span><span class="na">build</span><span class="p">();</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="n">JsonNode</span><span class="w"> </span><span class="n">beer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ObjectMapper</span><span class="p">().</span><span class="na">readTree</span><span class="p">(</span><span class="s">"{\"id\": \"b1\", \"name\": \"Pale ale\"}"</span><span class="p">);</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="n">Flux</span><span class="o">&lt;</span><span class="n">Statement</span><span class="o">&gt;</span><span class="w"> </span><span class="n">statements</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mapper</span><span class="p">.</span><span class="na">mapRecord</span><span class="p">(</span><span class="n">beer</span><span class="p">,</span><span class="w"> </span><span class="n">JsonNode</span><span class="p">.</span><span class="na">class</span><span class="p">);</span>
+</code></pre></div>
+<p>Build the mapper one time and call <code>mapRecord</code> for each record.</p>
+<p>CARML uses the record in place of the source. It does not open the source that the mapping names, so the value of
+<code>rml:source</code> has no effect. The iterator and the references of each triples map apply to the record.</p>
+<p>The class of the record depends on the reference formulation:</p>
+<table>
+<thead>
+<tr>
+<th>Reference formulation</th>
+<th>Record class</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JSONPath</td>
+<td><code>com.fasterxml.jackson.databind.JsonNode</code>, or <code>java.io.InputStream</code> with JSON text</td>
+</tr>
+<tr>
+<td>XPath</td>
+<td><code>java.io.InputStream</code> with XML text</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td><code>de.siegmar.fastcsv.reader.NamedCsvRecord</code>, which is one row</td>
+</tr>
+</tbody>
+</table>
+<p>These rules apply:</p>
+<ul>
+<li>All triples maps of the mapper must have the same source. If they name more than one source, <code>mapRecord</code> stops with
+  an error.</li>
+<li><code>mapRecord</code> runs the triples maps that have a logical source. It does not run a triples map on a logical view.</li>
+<li>To run only some triples maps, pass them as the third argument:
+  <code>mapper.mapRecord(beer, JsonNode.class, Set.of(beerMap))</code>.</li>
+<li><code>mapRecordToModel</code> takes the same arguments and returns a <code>Model</code>.</li>
+</ul>
 <h2 id="builder-options">Builder options<a class="headerlink" href="#builder-options" title="Permanent link">&para;</a></h2>
 <p>Base IRI, source locations, functions, deduplication and the rest are set on the builder. They are all listed in
 <a href="../../reference/configuration/">Configuration</a>.</p>
-<div class="admonition note">
-<p class="admonition-title">Upgrading from an older CARML</p>
-<p><code>setLogicalSourceResolver(...)</code> is gone. Resolvers are found on the classpath. To leave one out, call
-<code>excludeLogicalSourceResolver("CsvResolver")</code> with the resolver's name: <code>CsvResolver</code>, <code>JsonPathResolver</code> or
-<code>XPathResolver</code>.</p>
-</div>
+<h2 id="upgrade-from-carml-04">Upgrade from CARML 0.4<a class="headerlink" href="#upgrade-from-carml-04" title="Permanent link">&para;</a></h2>
+<p>These parts of the library work as before: <code>RmlMappingLoader</code>, <code>triplesMaps(...)</code>, <code>map</code>, <code>mapToModel</code>, <code>mapRecord</code>
+and <code>addFunctions(...)</code>. Mappings in the older vocabularies (<code>rr:</code>, the old <code>rml:</code> and <code>ql:</code>) also work as before.</p>
+<p>Make these changes:</p>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Java</td>
+<td>CARML 1.0 needs Java 25 or newer. CARML 0.4 needed Java 11.</td>
+</tr>
+<tr>
+<td>RDF4J</td>
+<td>CARML 1.0 uses RDF4J 6.1. If your code uses RDF4J, move it to the same version.</td>
+</tr>
+<tr>
+<td><code>setLogicalSourceResolver(...)</code></td>
+<td>Remove the call. CARML finds the resolvers on the classpath. To leave one out, call <code>excludeLogicalSourceResolver("CsvResolver")</code> with the name of the resolver: <code>CsvResolver</code>, <code>JsonPathResolver</code> or <code>XPathResolver</code>.</td>
+</tr>
+<tr>
+<td><code>childSideJoinStoreProvider(...)</code>, <code>parentSideJoinConditionStoreProvider(...)</code></td>
+<td>Remove the calls. To change how CARML joins, use <a href="../../guides/scaling/#library"><code>joinExecutorFactory(...)</code></a>.</td>
+</tr>
+</tbody>
+</table>
+<p>Some mappings give a different result:</p>
+<table>
+<thead>
+<tr>
+<th>Mapping</th>
+<th>CARML 0.4</th>
+<th>CARML 1.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A triples map with more than one subject map</td>
+<td>Runs.</td>
+<td>Stops with an error. Call <code>allowMultipleSubjectMaps(true)</code> to run it.</td>
+</tr>
+<tr>
+<td>An absolute source path, with <code>fileResolver(Path)</code> set</td>
+<td>CARML reads the path below the base directory.</td>
+<td>CARML reads the absolute path.</td>
+</tr>
+</tbody>
+</table>
 
 
 

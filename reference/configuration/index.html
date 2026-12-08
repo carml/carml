@@ -1805,7 +1805,12 @@ datatype. For that, pass RDF4J's <code>ValidatingValueFactory::new</code> as the
 <tr>
 <td><code>mapRecord(record, Class)</code></td>
 <td><code>Flux&lt;Statement&gt;</code></td>
-<td>Maps one record you pass in. The mapping must have a single source.</td>
+<td>Maps one record from memory. See <a href="../../getting-started/library/#map-one-record-from-memory">Map one record from memory</a>.</td>
+</tr>
+<tr>
+<td><code>mapRecordToModel(record, Class)</code></td>
+<td><code>Model</code></td>
+<td>The same, collected into a <code>Model</code>.</td>
 </tr>
 <tr>
 <td><code>tryMapDirectToFile(Path, OutputFormat)</code></td>
@@ -1820,6 +1825,8 @@ datatype. For that, pass RDF4J's <code>ValidatingValueFactory::new</code> as the
 <li>a <code>Map&lt;String, InputStream&gt;</code> for named stream sources,</li>
 <li>a <code>Set&lt;TriplesMap&gt;</code> to run only those triples maps.</li>
 </ul>
+<p><code>mapRecord</code> and <code>mapRecordToModel</code> also take a <code>Set&lt;TriplesMap&gt;</code> as the last argument. In place of the <code>Class</code>, they
+accept a <code>TypeRef</code> for a record type with type parameters.</p>
 
 
 
