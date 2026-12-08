@@ -71,7 +71,7 @@ Model result = mapper.mapToModel();
 | `map()` | `Flux<Statement>` | Anything large. Streams with backpressure. |
 | `mapToModel()` | `Model` | Small results. Blocks, and holds everything in memory. |
 | `mapToNTriplesBytes()`, `mapToNQuadsBytes()` | `Flux<byte[]>` | Writing N-Triples or N-Quads fast. Chunks of about 64 KB, not lines. |
-| `mapRecord(record, Class)` | `Flux<Statement>` | Mapping one record you already hold. The mapping must have a single source. |
+| `mapRecord(record, Class)` | `Flux<Statement>` | Mapping one record from memory, such as a `JsonNode`. All triples maps must have the same source. A `Set<TriplesMap>` as the third argument runs only those. |
 | `tryMapDirectToFile(Path, OutputFormat)` | `DirectSerializationOutcome` | The fastest file output, when the mapping qualifies. |
 
 `map()` is a Project Reactor `Flux`. Nothing runs until it is subscribed. In blocking code:
