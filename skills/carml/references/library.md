@@ -71,7 +71,7 @@ Model result = mapper.mapToModel();
 | `map()` | `Flux<Statement>` | Anything large. Streams with backpressure. |
 | `mapToModel()` | `Model` | Small results. Blocks, and holds everything in memory. |
 | `mapToNTriplesBytes()`, `mapToNQuadsBytes()` | `Flux<byte[]>` | Writing N-Triples or N-Quads fast. Chunks of about 64 KB, not lines. |
-| `mapRecord(record, Class)` | `Flux<Statement>` | Mapping one record you already hold. The mapping must have a single source. |
+| `mapRecord(record, Class)` | `Flux<Statement>` | Mapping one record from memory, such as a `JsonNode`. All triples maps must have the same source. A `Set<TriplesMap>` as the third argument runs only those. |
 | `tryMapDirectToFile(Path, OutputFormat)` | `DirectSerializationOutcome` | The fastest file output, when the mapping qualifies. |
 
 `map()` is a Project Reactor `Flux`. Nothing runs until it is subscribed. In blocking code:
@@ -303,6 +303,9 @@ try (var duckDb = DuckDbLogicalViewEvaluatorFactory.createOnDisk()) {
 ```
 
 The join executor's arguments are the row threshold, whether to spill to a file, and the directory for that file.
+
+Do not put `subscribeOn(scheduler)` on the mapper's output when you use this join executor and read the output on
+another thread: the mapping stops and does not finish. Use `subscribeOn(scheduler, false)`, or `publishOn`.
 
 ## Direct serialization
 

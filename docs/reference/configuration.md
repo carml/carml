@@ -86,7 +86,8 @@ See [Functions](../guides/functions.md).
 | `map()` | `Flux<Statement>` | Streams. |
 | `mapToModel()` | `Model` | Blocks until the mapping completes and holds the whole result in memory. |
 | `mapToNTriplesBytes()`, `mapToNQuadsBytes()` | `Flux<byte[]>` | Serialized output in chunks. |
-| `mapRecord(record, Class)` | `Flux<Statement>` | Maps one record you pass in. The mapping must have a single source. |
+| `mapRecord(record, Class)` | `Flux<Statement>` | Maps one record from memory. See [Map one record from memory](../getting-started/library.md#map-one-record-from-memory). |
+| `mapRecordToModel(record, Class)` | `Model` | The same, collected into a `Model`. |
 | `tryMapDirectToFile(Path, OutputFormat)` | `DirectSerializationOutcome` | See [Direct serialization](../guides/direct-serialization.md#from-the-library). |
 
 `map` and `mapToModel` have overloads that take:
@@ -94,3 +95,6 @@ See [Functions](../guides/functions.md).
 - an `InputStream` for the unnamed [stream source](../guides/extensions.md#named-input-streams),
 - a `Map<String, InputStream>` for named stream sources,
 - a `Set<TriplesMap>` to run only those triples maps.
+
+`mapRecord` and `mapRecordToModel` also take a `Set<TriplesMap>` as the last argument. In place of the `Class`, they
+accept a `TypeRef` for a record type with type parameters.

@@ -74,6 +74,11 @@ try (var duckDb = DuckDbLogicalViewEvaluatorFactory.createOnDisk()) {
 for that file. Registering either one switches off classpath discovery of evaluators. With both registered as above,
 DuckDB takes the views it can run and the reactive evaluator, with the spillable join, takes the rest.
 
+!!! warning "Do not use `subscribeOn` with the spillable join"
+    The spillable join blocks the thread that subscribes to the mapper's output while it waits for demand. If you
+    put `subscribeOn(scheduler)` on that output and read it on another thread, the mapping stops and does not
+    finish. Subscribe without `subscribeOn`, or use `subscribeOn(scheduler, false)`. `publishOn` is safe.
+
 ## Take the output as a stream
 
 - In the library, use `map()` or the byte methods, not `mapToModel()`. See

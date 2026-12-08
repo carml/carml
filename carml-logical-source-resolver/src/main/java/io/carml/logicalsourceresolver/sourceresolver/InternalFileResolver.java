@@ -53,7 +53,8 @@ class InternalFileResolver {
 
     private Mono<InputStream> handlePathString(Source source, Mapping mapping) {
         if (basePath != null) {
-            return resolvePath(source, basePath.resolve(handleAsRelativePath(pathString)));
+            // Path.resolve returns an absolute path as it is, so the base path applies to relative paths only.
+            return resolvePath(source, basePath.resolve(pathString));
         }
         if (classPathBase != null) {
             return loadFromClasspath(source);
@@ -61,7 +62,7 @@ class InternalFileResolver {
         if (pathRelativeTo != null) {
             return resolvePath(source, resolveByAnchor(source, mapping));
         }
-        return resolvePath(source, Paths.get(handleAsRelativePath(pathString)));
+        return resolvePath(source, Paths.get(pathString));
     }
 
     private Mono<InputStream> loadFromClasspath(Source source) {
@@ -91,15 +92,14 @@ class InternalFileResolver {
         // Generic anchor resolution for any other aspect-providing source. Aspects decide WHERE to
         // anchor (PathRelativeTo); the resolver just applies it. Reference formulations such as
         // CsvwTable land here.
-        var relativePath = handleAsRelativePath(pathString);
-        if (pathRelativeTo == PathRelativeTo.MAPPING_DIRECTORY) {
-            return SourcePathResolver.resolveMappingDirectory(source, mapping).resolve(relativePath);
+        var path = Paths.get(pathString);
+        if (path.isAbsolute()) {
+            return path;
         }
-        return Paths.get("").resolve(relativePath);
-    }
-
-    private String handleAsRelativePath(String pathString) {
-        return pathString.startsWith("/") ? pathString.replaceFirst("/", "") : pathString;
+        if (pathRelativeTo == PathRelativeTo.MAPPING_DIRECTORY) {
+            return SourcePathResolver.resolveMappingDirectory(source, mapping).resolve(path);
+        }
+        return path;
     }
 
     private String getClassPathBaseTemplate(String classPathBase) {

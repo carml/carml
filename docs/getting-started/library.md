@@ -107,12 +107,70 @@ Flux<byte[]> bytes = mapper.mapToNTriplesBytes();   // or mapToNQuadsBytes()
 Each `byte[]` is a chunk of about 64 KB, not one line. Set
 `byteChunkSize(0)` on the builder if you need one array per line.
 
+## Map one record from memory
+
+Use `mapRecord` when your application has the data in memory and CARML must not read a source. An example is a
+service that maps each response to RDF.
+
+```java
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+Set<TriplesMap> triplesMaps = RmlMappingLoader.build().load(RDFFormat.TURTLE, Paths.get("mapping.ttl"));
+
+RdfRmlMapper mapper = RdfRmlMapper.builder()
+    .triplesMaps(triplesMaps)
+    .build();
+
+JsonNode beer = new ObjectMapper().readTree("{\"id\": \"b1\", \"name\": \"Pale ale\"}");
+
+Flux<Statement> statements = mapper.mapRecord(beer, JsonNode.class);
+```
+
+Build the mapper one time and call `mapRecord` for each record.
+
+CARML uses the record in place of the source. It does not open the source that the mapping names, so the value of
+`rml:source` has no effect. The iterator and the references of each triples map apply to the record.
+
+The class of the record depends on the reference formulation:
+
+| Reference formulation | Record class |
+|-----------------------|--------------|
+| JSONPath | `com.fasterxml.jackson.databind.JsonNode`, or `java.io.InputStream` with JSON text |
+| XPath | `java.io.InputStream` with XML text |
+| CSV | `de.siegmar.fastcsv.reader.NamedCsvRecord`, which is one row |
+
+These rules apply:
+
+- All triples maps of the mapper must have the same source. If they name more than one source, `mapRecord` stops with
+  an error.
+- `mapRecord` runs the triples maps that have a logical source. It does not run a triples map on a logical view.
+- To run only some triples maps, pass them as the third argument:
+  `mapper.mapRecord(beer, JsonNode.class, Set.of(beerMap))`.
+- `mapRecordToModel` takes the same arguments and returns a `Model`.
+
 ## Builder options
 
 Base IRI, source locations, functions, deduplication and the rest are set on the builder. They are all listed in
 [Configuration](../reference/configuration.md).
 
-!!! note "Upgrading from an older CARML"
-    `setLogicalSourceResolver(...)` is gone. Resolvers are found on the classpath. To leave one out, call
-    `excludeLogicalSourceResolver("CsvResolver")` with the resolver's name: `CsvResolver`, `JsonPathResolver` or
-    `XPathResolver`.
+## Upgrade from CARML 0.4
+
+These parts of the library work as before: `RmlMappingLoader`, `triplesMaps(...)`, `map`, `mapToModel`, `mapRecord`
+and `addFunctions(...)`. Mappings in the older vocabularies (`rr:`, the old `rml:` and `ql:`) also work as before.
+
+Make these changes:
+
+| Topic | Change |
+|-------|--------|
+| Java | CARML 1.0 needs Java 25 or newer. CARML 0.4 needed Java 11. |
+| RDF4J | CARML 1.0 uses RDF4J 6.1. If your code uses RDF4J, move it to the same version. |
+| `setLogicalSourceResolver(...)` | Remove the call. CARML finds the resolvers on the classpath. To leave one out, call `excludeLogicalSourceResolver("CsvResolver")` with the name of the resolver: `CsvResolver`, `JsonPathResolver` or `XPathResolver`. |
+| `childSideJoinStoreProvider(...)`, `parentSideJoinConditionStoreProvider(...)` | Remove the calls. To change how CARML joins, use [`joinExecutorFactory(...)`](../guides/scaling.md#library). |
+
+Some mappings give a different result:
+
+| Mapping | CARML 0.4 | CARML 1.0 |
+|---------|-----------|-----------|
+| A triples map with more than one subject map | Runs. | Stops with an error. Call `allowMultipleSubjectMaps(true)` to run it. |
+| An absolute source path, with `fileResolver(Path)` set | CARML reads the path below the base directory. | CARML reads the absolute path. |

@@ -165,17 +165,6 @@ class TestRmlIoRegistryTestCases extends RmlTestCaseSuite {
                 "RMLIOREGTC0005d", // PostgreSQL row with NULL DateOfBirth
 
                 // ====================================================================
-                // PostgreSQL identifier case folding. The schema declares unquoted
-                // `ID`, `Name`, which PostgreSQL folds to `id`, `name`. The mapping
-                // references `ID` and `Name`, and the reactive evaluator quotes them
-                // as written:
-                //   PgException: column view_source.Name does not exist
-                // The DuckDB evaluator passes both cases.
-                // ====================================================================
-                "RMLIOREGTC0005k",
-                "RMLIOREGTC0005l",
-
-                // ====================================================================
                 // xsd:double canonical-form mismatch. CARML's
                 // {@code ValidatingValueFactory} normalises xsd:double to its W3C
                 // XSD canonical form (`"3.0E1"`), which is the spec-correct

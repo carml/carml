@@ -26,6 +26,7 @@ import io.carml.model.Template;
 import io.carml.model.UniqueAnnotation;
 import io.carml.model.impl.CarmlTemplate;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
@@ -862,6 +863,97 @@ class ReactiveSqlViewCompilerTest {
                     annotations.apply(parentView));
 
             return ReactiveSqlViewCompiler.compile(view, EvaluationContext.defaults(), SQLDialect.POSTGRES);
+        }
+    }
+
+    // --- Source column matching tests ---
+
+    @Nested
+    class SourceColumnMatching {
+
+        private static String compileWithColumns(LogicalView view, Map<String, List<String>> columnsPerSource) {
+            return ReactiveSqlViewCompiler.compile(
+                    view,
+                    EvaluationContext.defaults(),
+                    SQLDialect.POSTGRES,
+                    sourceClause -> columnsPerSource.getOrDefault(sourceClause, List.of()));
+        }
+
+        @Test
+        void compile_referenceDiffersInCaseFromOneColumn_usesTheColumn() {
+            var view = createSqlViewWithTable("student", Set.of(expressionField("Name", "Name")));
+
+            var sql = compileWithColumns(view, Map.of("\"student\"", List.of("id", "name")));
+
+            assertThat(sql).contains("\"view_source\".\"name\" as \"Name\"");
+        }
+
+        @Test
+        void compile_referenceIsExactColumnName_keepsTheReference() {
+            var view = createSqlViewWithTable("student", Set.of(expressionField("Name", "Name")));
+
+            var sql = compileWithColumns(view, Map.of("\"student\"", List.of("name", "Name")));
+
+            assertThat(sql).contains("\"view_source\".\"Name\" as \"Name\"");
+        }
+
+        @Test
+        void compile_referenceDiffersInCaseFromTwoColumns_keepsTheReference() {
+            var view = createSqlViewWithTable("student", Set.of(expressionField("Name", "Name")));
+
+            var sql = compileWithColumns(view, Map.of("\"student\"", List.of("name", "NAME")));
+
+            assertThat(sql).contains("\"view_source\".\"Name\" as \"Name\"");
+        }
+
+        @Test
+        void compile_templateReferenceDiffersInCase_usesTheColumn() {
+            var template = mock(Template.class);
+            var segment = mock(CarmlTemplate.ExpressionSegment.class);
+            lenient().when(segment.getValue()).thenReturn("ID");
+            lenient().when(template.getSegments()).thenReturn(List.of(segment));
+            var field = mock(ExpressionField.class);
+            lenient().when(field.getFieldName()).thenReturn("iri");
+            lenient().when(field.getTemplate()).thenReturn(template);
+            var view = createSqlViewWithTable("student", Set.of(field));
+
+            var sql = compileWithColumns(view, Map.of("\"student\"", List.of("id", "name")));
+
+            assertThat(sql).contains("\"view_source\".\"id\" as \"iri\"");
+        }
+
+        @Test
+        void compile_join_matchesChildAndParentReferencesToTheirOwnSource() {
+            var parentView = createSqlViewWithTable("departments", Set.of(expressionField("deptId", "ID")));
+            var viewJoin = logicalViewJoin(
+                    parentView,
+                    Set.of(joinCondition("DeptId", "deptId")),
+                    Set.of(expressionField("department", "deptId")));
+            var view = createSqlViewWithTableAndJoins(
+                    "employees", Set.of(expressionField("empName", "Name")), Set.of(viewJoin), Set.of());
+            var columnsPerSource = Map.of("\"employees\"", List.of("name", "deptid"), "\"departments\"", List.of("id"));
+
+            var sql = compileWithColumns(view, columnsPerSource);
+
+            assertThat(sql)
+                    .contains("\"view_source\".\"id\" as \"deptId\"")
+                    .contains("\"view_source\".\"name\" as \"empName\"")
+                    .contains("\"view_source\".\"deptid\" = \"parent_0\".\"deptId\"");
+        }
+
+        @Test
+        void sourceClauses_viewWithJoin_returnsTheSourceOfEachView() {
+            var parentView = createSqlViewWithTable("departments", Set.of(expressionField("deptId", "id")));
+            var viewJoin = logicalViewJoin(
+                    parentView,
+                    Set.of(joinCondition("deptId", "deptId")),
+                    Set.of(expressionField("department", "deptId")));
+            var view = createSqlViewWithTableAndJoins(
+                    "employees", Set.of(expressionField("empName", "name")), Set.of(viewJoin), Set.of());
+
+            var sourceClauses = ReactiveSqlViewCompiler.sourceClauses(view, SQLDialect.POSTGRES);
+
+            assertThat(sourceClauses).containsExactlyInAnyOrder("\"employees\"", "\"departments\"");
         }
     }
 

@@ -403,15 +403,16 @@ class PausableFluxBridgeTest {
 
     @Test
     void givenParkBasedSource_whenFullPipelineWithFlatMap_thenAllItemsDelivered() {
-        // Given — full pattern matching the byte pipeline: limitRate + subscribeOn + flatMap
-        // (with Flux.fromIterable) + publishOn. This works because flatMap creates async inner
-        // publishers, so sink.next() returns immediately without blocking the producer thread.
-        // (flatMapIterable would deadlock here because it blocks sink.next() synchronously.)
+        // Given — limitRate + subscribeOn + flatMap (with Flux.fromIterable) + publishOn. The
+        // producer parks on the subscribeOn worker, so requests must not go through that worker:
+        // subscribeOn(scheduler) queues a request from another thread behind the parked producer,
+        // and the pipeline stops. With requestOnSeparateThread = false, the requesting thread
+        // delivers the request and unparks the producer.
         var flux = PausableFluxBridge.<Integer>builder()
                 .sourceFactory(emitter -> new ParkBasedSource(emitter, 500))
                 .flux()
                 .limitRate(64)
-                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic(), false)
                 .flatMap(i -> reactor.core.publisher.Flux.fromIterable(List.of(i * 2, i * 2 + 1)))
                 .publishOn(reactor.core.scheduler.Schedulers.boundedElastic());
 

@@ -32,8 +32,10 @@ The legacy formulations `ql:JSONPath`, `ql:XPath`, `ql:CSV` and `ql:Rdb` are acc
 - No `rml:root`, or `rml:CurrentWorkingDirectory`: the working directory.
 - `rml:MappingDirectory`: the directory of the mapping file. This needs a mapping loaded from exactly one file path.
 
-Without a base directory, an absolute `rml:path` is used as it is. In the library, `fileResolver(Path)` and
-`classPathResolver(String)` on the builder override `rml:root`, and in the CLI `-rsl` does.
+In the library, `fileResolver(Path)` and `classPathResolver(String)` on the builder override `rml:root`, and in the
+CLI `-rsl` does.
+
+An absolute `rml:path` is used as it is. `rml:root`, `fileResolver(Path)` and `-rsl` do not change it.
 
 ### Compression and encoding
 
@@ -115,6 +117,10 @@ Describe the connection as a `d2rq:Database`. Put the query in `rml:iterator`:
 With `rml:SQL2008Table`, `rml:iterator` holds a table name and CARML runs `SELECT * FROM` that table.
 
 The R2RML properties `rr:sqlQuery` and `rr:tableName` still work in legacy mappings.
+
+A reference names a column of the query result. CARML first looks for the exact name. If there is none, it uses the
+one column whose name differs only in case. PostgreSQL makes an unquoted column name lower case, so the reference
+`Name` finds the column `name`.
 
 MySQL and PostgreSQL are supported. Which component talks to the database depends on the
 [evaluator](../concepts/evaluators.md). The native SQL evaluator sends the query, joins included, to the database.

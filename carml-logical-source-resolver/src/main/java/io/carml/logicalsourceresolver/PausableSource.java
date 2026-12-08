@@ -50,6 +50,11 @@ public interface PausableSource {
      * counter, see {@link PausableFluxBridge.Emitter#outstandingDemand()}) rather than from a flag
      * that a racing pause decision can overwrite after the resume was delivered.
      *
+     * <p>Such a source blocks the thread that subscribes to the bridge. A
+     * {@code subscribeOn(scheduler)} above the bridge sends each request from another thread to
+     * that same thread, behind the parked producer, and the pipeline stops. Use
+     * {@code subscribeOn(scheduler, false)} there.
+     *
      * <p>Sources returning {@code false} (the default) follow the break-and-return model:
      * {@code start()} returns when paused, and {@code resume()} — which re-enters the read loop —
      * is only invoked after {@code start()} has returned.
