@@ -88,7 +88,7 @@
 		<jsurfer.version>1.6.5</jsurfer.version>
 		<saxon.version>13.1</saxon.version>
 		<xmldog.version>3.0.1</xmldog.version>
-		<jena.version>6.3.0</jena.version>
+		<jena.version>6.4.0</jena.version>
 		<commons-compress.version>1.28.0</commons-compress.version>
 		<xz.version>1.12</xz.version>
 		<mockito.version>5.25.0</mockito.version>
